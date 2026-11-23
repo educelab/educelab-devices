@@ -1,0 +1,55 @@
+cameras 0135BAD4, 0135BAEF, 0135D4D9, 0135D4DA, 0135D4E2; target 0135BAD4, monitor 0135BAEF; format Mono16
+0135BAEF: exposure 25.0 ms (p99.9 5104 DN at 6 ms, black ~3916, full scale 65504)
+0135BAD4: exposure 25.0 ms (p99.9 5168 DN at 6 ms, black ~3908, full scale 65504)
+
+(c) 0135BAD4: exposure ceiling by state (ms; 'restart' = after one)
+trigger  rate      limit  max now  max restart  rate Hz  kept@max implied   kept@40 implied  period ms
+Off      auto        max    52.27        52.27    19.00     52.27   52.37     39.99   40.00       52.5
+Off      auto       80.0   124.03       124.03     8.02    124.03  125.05     39.97   39.93      124.7
+Off      fixed       max    99.72        99.72    10.00     99.72  100.14     39.99   39.93      100.0
+Off      fixed      80.0   124.03       124.03     8.02    124.03  124.91     39.97   40.02      124.7
+Off      disabled    max  31981.17     31981.17    19.00    300.06  302.85     39.99   40.05      300.3
+Off      disabled   80.0  31994.50     31994.50     8.02    300.00  302.68     39.97   39.93      300.7
+Software auto        max  31981.17     31981.17     0.00    300.06  301.02     39.99   39.72      364.8
+Software auto       80.0  31994.50     31994.50     0.00    300.00  301.22     39.97   39.97      436.4
+Software fixed       max  31981.17     31981.17     0.00    300.06  302.00     39.99   40.02      363.9
+Software fixed      80.0  31994.50     31994.50     0.00    300.00  302.47     39.97   40.05      436.4
+Software disabled    max  31981.17     31981.17     0.00    300.06  302.48     39.99   40.03      364.5
+Software disabled   80.0  31994.50     31994.50     0.00    300.00  302.24     39.97   39.97      436.4
+
+(c) 0135BAD4: what each write moves (now / after a restart)
+PixelFormat Mono8 (0.13337195898930077):
+    now: ExposureTime 3.999e+04 -> 2.787e+04; AcquisitionFrameRate 19 -> 35.66; DeviceLinkThroughputLimit 190912000 -> 180864000; AutoExposureTimeUpperLimit 5.227e+04 -> 2.787e+04; ExposureMaxUsInq_Float 5.227e+04 -> 2.787e+04; PixelFormat Mono16 -> Mono8; ExposureTime.range [25.09, 5.227e+04] -> [13.35, 2.787e+04]; AcquisitionFrameRate.range [1, 19] -> [1, 35.66]; DeviceLinkThroughputLimit.range [10048000, 190912000] -> [5024000, 180864000]; AutoExposureTimeUpperLimit.range [25.09, 2.056e+05] -> [13.35, 1.096e+05]
+    after restart: -
+DeviceLinkThroughputLimit 80 (set):
+    now: ExposureTime 3.999e+04 -> 3.997e+04; AcquisitionFrameRate 19 -> 8.016; DeviceLinkThroughputLimit 190912000 -> 80384000; AutoExposureTimeUpperLimit 5.227e+04 -> 1.24e+05; ExposureMaxUsInq_Float 5.227e+04 -> 1.24e+05; ExposureTime.range [25.09, 5.227e+04] -> [59.55, 1.24e+05]; AcquisitionFrameRate.range [1, 19] -> [1, 8.016]; AutoExposureTimeUpperLimit.range [25.09, 2.056e+05] -> [59.55, 4.878e+05]
+    after restart: -
+Height half (live):
+    now: ExposureTime 3.999e+04 -> 2.536e+04; AcquisitionFrameRate 19 -> 39.01; DeviceLinkThroughputLimit 190912000 -> 195936000; AutoExposureTimeUpperLimit 5.227e+04 -> 2.536e+04; ExposureMaxUsInq_Float 5.227e+04 -> 2.536e+04; ExposureTime.range [25.09, 5.227e+04] -> [23.96, 2.536e+04]; AcquisitionFrameRate.range [1, 19] -> [1, 39.01]; DeviceLinkThroughputLimit.range [10048000, 190912000] -> [5024000, 195936000]; AutoExposureTimeUpperLimit.range [25.09, 2.056e+05] -> [23.96, 1.962e+05]
+    after restart: -
+DecimationVertical 2 (live):
+    now: ExposureTime 3.999e+04 -> 1.411e+04; AcquisitionFrameRate 19 -> 70.16; DeviceLinkThroughputLimit 190912000 -> 176960000; AutoExposureTimeUpperLimit 5.227e+04 -> 1.411e+04; ExposureMaxUsInq_Float 5.227e+04 -> 1.411e+04; ExposureTime.range [25.09, 5.227e+04] -> [13.29, 1.411e+04]; AcquisitionFrameRate.range [1, 19] -> [1, 70.17]; DeviceLinkThroughputLimit.range [10048000, 190912000] -> [2528000, 176960000]; Width.range [8, 2448] -> [8, 1224]; Height.range [2, 2048] -> [2, 1024]; AutoExposureTimeUpperLimit.range [25.09, 2.056e+05] -> [13.29, 1.093e+05]
+    after restart: -
+trigger Software (1.2537505829968723):
+    now: AcquisitionFrameRate 19 -> None; AcquisitionFrameRateAuto Continuous -> Off; AcquisitionFrameRateEnabled True -> None; AutoExposureTimeUpperLimit 5.227e+04 -> 2.056e+05; ExposureMaxUsInq_Float 5.227e+04 -> 3.198e+07; SensorShutterMode Rolling -> Global; TriggerMode Off -> On; ExposureTime.range [25.09, 5.227e+04] -> [25.09, 3.198e+07]; AcquisitionFrameRate.range [1, 19] -> None
+    after restart: -
+AcquisitionFrameRateAuto Off (live):
+    now: AcquisitionFrameRate 19 -> 10; AcquisitionFrameRateAuto Continuous -> Off; AutoExposureTimeUpperLimit 5.227e+04 -> 9.972e+04; ExposureMaxUsInq_Float 5.227e+04 -> 9.972e+04; ExposureTime.range [25.09, 5.227e+04] -> [25.09, 9.972e+04]
+    after restart: -
+AcquisitionFrameRate 10 (live):
+    now: -
+    after restart: -
+AcquisitionFrameRateEnabled false (live):
+    now: AcquisitionFrameRate 10 -> 19; AcquisitionFrameRateEnabled True -> False; AutoExposureTimeUpperLimit 9.972e+04 -> 2.056e+05; ExposureMaxUsInq_Float 9.972e+04 -> 3.198e+07; ExposureTime.range [25.09, 9.972e+04] -> [25.09, 3.198e+07]
+    after restart: -
+ExposureTime 40 ms (live):
+    now: -
+    after restart: -
+ExposureTime 40 ms, rate off (live):
+    now: -
+    after restart: -
+ExposureTime 2 ms (live):
+    now: ExposureTime 3.999e+04 -> 2008
+    after restart: -
+[c: 58 s]
+results in /Users/seth/source/educelab-devices/conductor/tracks/cm3-exposure_20261120/probe/results/20261123-095056-c

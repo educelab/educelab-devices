@@ -1,0 +1,27 @@
+cameras 0135BAD4, 0135BAEF, 0135D4D9, 0135D4DA, 0135D4E2; target 0135BAD4, monitor 0135BAEF; format Mono16
+0135BAEF: exposure 25.0 ms (p99.9 5088 DN at 6 ms, black ~3924, full scale 65504)
+0135BAD4: exposure 25.0 ms (p99.9 5176 DN at 6 ms, black ~3916, full scale 65504)
+
+(d) 0135BAD4: 40 ms asked, through geometry changes
+rate mode  geometry  exposure node    max   rate Hz  signal vs whole  implied ms  period ms
+auto       whole              39.99  52.27    19.00                        40.05       52.5
+auto       half      25.36 ->  25.36  25.36    39.01            0.632       25.32       25.6
+auto       tenth      4.89 ->   4.89   4.89   195.12            0.122        4.90        5.1
+auto       dec2      14.11 ->  14.11  14.11    70.16            0.352       14.08       14.3
+held       whole              39.99  52.32    19.00                        40.03       52.6
+held       half      40.00 ->  40.00  52.34    19.00            1.000       40.05       52.6
+held       tenth     39.99 ->  39.99  52.40    19.00            1.000       40.03       52.6
+held       dec2      40.01 ->  40.01  52.48    19.00            1.000       40.04       52.6
+fitted     whole              39.99  52.27    19.00                        40.04       52.5
+fitted     half      25.36 ->  40.00  40.22    24.69            1.001       40.07       40.5
+fitted     tenth      4.89 ->  40.01  40.25    24.69            1.000       40.05       40.5
+fitted     dec2      14.11 ->  40.01  40.33    24.69            1.000       40.05       40.5
+disabled   whole              39.99 31981.17    19.00                        40.04       52.5
+disabled   half      40.00 ->  40.00 31977.79    24.85            1.001       40.07       40.3
+disabled   tenth     39.99 ->  39.99 31983.33    24.88            1.000       40.03       40.2
+disabled   dec2      40.01 ->  40.01 31980.00    24.91            1.000       40.05       40.1
+library preview half: 1224x1024, exposure 39.99 ms, rate 19.00, signal vs whole 1.000
+library preview tenth: 244x204, exposure 39.99 ms, rate 19.00, signal vs whole 0.999
+library preview small: 408x342, exposure 40.01 ms, rate 19.00, signal vs whole 1.005
+[d: 21 s]
+results in /Users/seth/source/educelab-devices/conductor/tracks/cm3-exposure_20261120/probe/results/20261123-095316-d

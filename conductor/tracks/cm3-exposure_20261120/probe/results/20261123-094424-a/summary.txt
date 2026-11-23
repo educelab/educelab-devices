@@ -1,0 +1,18 @@
+cameras 0135BAD4, 0135BAEF, 0135D4D9, 0135D4DA, 0135D4E2; target 0135BAD4, monitor 0135BAEF; format Mono16
+0135BAEF: exposure 25.0 ms (p99.9 5096 DN at 6 ms, black ~3920, full scale 65504)
+0135BAD4: exposure 25.0 ms (p99.9 5168 DN at 6 ms, black ~3920, full scale 65504)
+
+(a) 0135BAD4, exposures [6.3, 12.5, 18.8, 25.0] ms
+state/mode        slope DN/ms  intercept  rms   x state a  levels
+a/free                 176.8       3838   3.9     1.000  1142 2231 3344 4449
+c/trigger              176.7       3839   1.8     1.000  1141 2233 3347 4446
+c/fires                176.7       3840   2.4     0.999  1142 2232 3346 4445
+b-first/fires            nan        nan   nan       nan  3349
+b-first/trigger          nan        nan   nan       nan  3367
+b/fires                177.6       3728  97.7     1.005  1052 2189 3090 4446
+b/trigger              178.6       3807  16.1     1.010  1128 2202 3369 4453
+b-last/fires             nan        nan   nan       nan  3352
+row profile b/fires/a at 25.0 ms: top 0.996, middle 0.994, bottom 0.998
+row profile c/trigger/a at 25.0 ms: top 0.999, middle 0.998, bottom 0.999
+[a: 37 s]
+results in /Users/seth/source/educelab-devices/conductor/tracks/cm3-exposure_20261120/probe/results/20261123-094424-a

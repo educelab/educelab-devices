@@ -66,6 +66,9 @@ Nothing moves during a camera's run.
   - **The other 50S5Ms:** the cross-mode comparison.
   - **The 31S4C:** the cross-mode comparison, (c) and (d), in Mono16 and RGB8.
   - **The IDS:** the cross-mode comparison, (c), (d) and (e).
+
+  2026-11-23: the five 50S5Ms are done (target 20298452, Aravis, Mono16). The 31S4C
+  and the IDS weren't attached; they're still owed.
 - [ ] Task 1.3: Write up the findings in this plan, under Probe results, and in the
   hardware docs (`spinnaker.md`, `usb3-vision.md`, `ids-u3-36p0xcp.md`).
 
@@ -184,7 +187,97 @@ Nothing moves during a camera's run.
 
 ## Probe results
 
-_Filled in by Task 1.3._
+### CM3-U3-50S5M (2026-11-23)
+
+Five 50S5Ms (firmware 1.12.3.00) on the lab Mac through Aravis 0.8.36, Mono16, gain 0,
+auto exposure and gain off. The target was 20298452 (Aravis serial 0135BAD4), and
+20298479 (0135BAEF) was the light monitor. Every camera saw the Spectralon on paper,
+under daylight rather than the XLC2. The scene was dim (about 7 % of full scale at
+25 ms) and drifted between some readings, by up to 8 % in one camera's view. Runs are in
+`probe/results/20261123-*`.
+
+**The 2.3× bright state didn't reproduce.**
+- **States a, b and c integrate the same.** On the target, at 6.3, 12.5, 18.8 and
+  25 ms:
+  - **Fits:** slope 176.8 DN/ms free-running, 176.7 triggered by `trigger()` or by the
+    capture, and 177.6 and 178.6 idle after a swap.
+  - **Intercepts:** all at the black level (3838 DN).
+  - **Row profiles:** state b and c against a were flat (0.994 to 0.999 top to bottom),
+    so rows don't integrate until readout.
+- **No replay of pgs-scan's swap left the target bright.** Each variant read 0.998 to
+  1.022 of free-running, by the capture's trigger, by `trigger()`, and after 2 s idle:
+  - at 25 ms: the full swap among four cameras, sequential switches, no caps, caps
+    before the switches, a restart after the caps, the target switching alone, and a
+    Mono8 round trip first
+  - at 11 ms: the full swap, the leaving camera's preview (whole sensor and zoomed)
+    ended first, and all five cameras swapping, the monitor too
+  - the bright-state throughput variation never ran, since no state was bright
+- **The cross-mode comparison passes on all five.** At 11 ms the states were
+  free-running, the capture's trigger, `trigger()`, back to free-running, `trigger()`
+  again, free-running again, and idle after a swap. Against each camera's median
+  free-running reading, every steady reading was within 0.9 %. Two outliers (0.954 and
+  0.971) fell in readings whose frames spread over 1 %: the scene changed. A rerun on
+  three cameras met more drift (two readings 5–8 % off) and is provisional.
+- **Pixel formats agree.** At 11 ms, signal as a fraction of full scale above black was
+  0.0318 (Mono8), 0.0312 (Mono12Packed) and 0.0313 (Mono16), free-running and triggered
+  alike.
+
+**What limits the exposure (c).** The camera keeps whatever its range allows, and the
+signal agrees with the node within 0.5 % (1.1 % at 124 ms, extrapolated from the 12.5
+and 25 ms fit):
+
+| State | `ExposureTime` maximum | Frame rate | Kept by signal |
+| --- | --- | --- | --- |
+| Free, rate automatic, 190.9 MB/s | 52.27 ms | 19.0 Hz | 52.4 ms |
+| Free, rate automatic, 80 MB/s | 124.03 ms | 8.02 Hz | 125 ms |
+| Free, rate fixed at 10 Hz | 99.72 ms | 10.0 Hz | 100.1 ms |
+| Free, rate mode `Off` and `Enabled` false | 32 s | follows the exposure | 300 ms → 302.9 ms, 300.3 ms per frame |
+| Software trigger, any rate mode or limit | 32 s | — | 300 ms → 301–302 ms |
+
+- **Triggered, the rate nodes go away.** `AcquisitionFrameRateEnabled` and
+  `AcquisitionFrameRate` become unavailable, `AcquisitionFrameRateAuto` reads `Off`,
+  and `SensorShutterMode` reads `Global` (`Rolling` free-running). Switching back to
+  `"Off"` brings back the rate mode the camera had, whether `Continuous`, fixed at
+  5 Hz, or disabled. A trigger switch needs no rate writes from the driver.
+- **No range is stale.** Each write below moved every range at once, and a restart
+  after it moved nothing.
+- **Writes that cut a longer exposure silently** (a 40 ms exposure, rate automatic):
+  - Mono8: cut to 27.87 ms, at 35.66 Hz, and the throughput limit reset to 180.864 MB/s
+  - half the height: cut to 25.36 ms, at 39.0 Hz
+  - decimation by 2: cut to 14.11 ms, at 70.2 Hz
+
+  The node reads the cut value. These are the report's 27.872 ms and 35.66 Hz to the
+  digit: its cameras were most likely in Mono8 when the exposure was set, and kept the
+  cut value in Mono16.
+- **What else moves the limits:**
+  - **Throughput limit:** sets the automatic rate (80 MB/s gives 8.02 Hz, 124 ms) and
+    raises the minimum exposure (25.1 to 59.5 µs).
+  - **Rate mode `Off`:** keeps the last rate set by hand (10 Hz here). With
+    `AcquisitionFrameRateEnabled` false, the ceiling is 32 s.
+  - **Exposure writes within range:** move nothing else.
+
+**Long exposures through geometry changes (d)**, 40 ms asked, the node and the signal
+agreeing within 0.3 % everywhere:
+
+| Rate mode | Half height | A tenth | Decimation 2 | Period |
+| --- | --- | --- | --- | --- |
+| Automatic | cut to 25.4 ms | cut to 4.9 ms | cut to 14.1 ms | follows the image |
+| Held at 19 Hz (today's preview) | kept | kept | kept | 52.6 ms |
+| Fitted to the exposure | kept once written back | kept once written back | kept once written back | 40.5 ms |
+| Disabled (`Off`, `Enabled` false) | kept | kept | kept | 40.1–40.3 ms |
+
+Today's preview held 40 ms in all three of its regions (signal 0.999–1.005).
+
+**Trigger switch (e).**
+- **One camera:** stopping took 80–90 ms (the drain), each node write 1–2 ms, and
+  starting 13–16 ms. Priming took 81 ms, except the first switch, whose first trigger
+  was ignored (1.1 s). `set_setting("trigger", ...)` took 180 ms to `"Software"` and
+  95 ms to `"Off"`.
+- **Four cameras at once:** 1.3–1.4 s to `"Software"` (each ignored its first trigger)
+  and 130–145 ms to `"Off"`.
+
+**Not yet run:** the 31S4C and the IDS, and the cross-mode comparison under the XLC2 for
+the 3 % criterion.
 
 ---
 

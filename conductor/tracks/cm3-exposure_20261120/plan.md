@@ -3,7 +3,7 @@
 **Track ID:** cm3-exposure_20261120
 **Spec:** [spec.md](./spec.md)
 **Created:** 2026-11-20
-**Status:** [ ] Not Started
+**Status:** [~] In Progress
 
 **Phase checkpoints:** stop for maintainer verification after each phase (workflow
 default). Phase 1 ends with a decision stop. Hardware runs are batched in Phase 5, except
@@ -36,7 +36,7 @@ Nothing moves during a camera's run.
 
 ### Tasks
 
-- [ ] Task 1.1: Write the probe script with these checks:
+- [x] Task 1.1: Write the probe script with these checks:
   - **(a)** Which state is true: states a, b and c at 3 or more exposures, each level
     fitted against exposure for its intercept, and a row profile of a flat target in
     each state.
@@ -56,7 +56,12 @@ Nothing moves during a camera's run.
   - **(e)** Time a trigger switch, and how long each step of it takes.
   - **Cross-mode comparison:** one exposure, free-running against triggered, and after
     a mode switch.
-- [ ] Task 1.2: Run it:
+
+  Done as `probe/probe.py` (`nodes`, `a` to `e`, `cross`, `all`). Added while running:
+  replays that end the leaving camera's preview first (`preview`, `preview-zoom`) or
+  swap all five cameras (`five`), a reading after 2 s idle, and a `formats` check (one
+  exposure in each pixel format), after (c) showed the 27.9 ms cap is Mono8's.
+- [~] Task 1.2: Run it:
   - **One 50S5M:** everything, (a) to (e).
   - **The other 50S5Ms:** the cross-mode comparison.
   - **The 31S4C:** the cross-mode comparison, (c) and (d), in Mono16 and RGB8.

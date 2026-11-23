@@ -98,6 +98,8 @@ The camera has **no timestamp latch**, so the driver can't read the device clock
 - **Turnaround.** A software trigger's frame arrives about 130 ms after the trigger, for a 19.6 MB Mono8 frame at 162 MB/s: 5 ms of exposure, then the transfer. Switching to software trigger took 0.22–0.38 s. Verified.
 - **Busy just after a frame.** The camera ignores a trigger fired within about 3 ms of a frame arriving: all of 12 tries at 0–2.5 ms were ignored, and of 36 tries at 3–50 ms, only one (at 4.5 ms). The driver waits until 10 ms after the last frame before firing (`_TRIGGER_SETTLE_S`). Before that, 9 of 20 back-to-back captures needed a second trigger; after it, none of 20 did. Verified.
 - **Capture rate.** 20 triggered captures through `el-devices genicam` took a median 132 ms each, one trigger fired again in 20, no stale frames. Verified.
+- **Switching.** `set_setting("trigger", ...)` took 323–327 ms to `"Software"` and 96–99 ms to `"Off"`, at 240 MB/s. Of the switch to `"Software"`, stopping acquisition took 185–212 ms (about twice the CM3's), the node writes 2–8 ms, starting 9 ms and priming 109 ms. Verified 2026-11-23.
+- **Exposure is the same either way.** At 20 ms, triggered and free-running frames, and frames after switching between them, read within 0.1 % of each other. Verified 2026-11-23.
 
 ## Timing
 
@@ -132,6 +134,8 @@ Verified 2026-11-04 with `arv-tool-0.8` on macOS and through the driver on Asahi
   Above about 162 MB/s the sensor timing scales with the link rate, so a higher limit raises the frame-rate floor and lowers the longest exposure. At or below it, 1.999 s is a hard cap and a lower limit only slows frames. The datasheet's 1144 ms maximum is out of date: image levels scale linearly up to 1.999 s.
 - **A too-long write at 300 MB/s is ignored silently.** Through arv-tool, writing 1.999 s at 300 MB/s left the old exposure in place with no error. The driver's own range check refuses it with `ValueError`, since `ExposureTime`'s range already shows the 1.431 s maximum.
 - For long exposures (e.g. narrowband UV), leave the limit at 162 MB/s or below; exposure range matters more there than frame rate.
+- **Software trigger lowers the ceiling to about 0.6–0.7 s.** Under `"Software"`, `ExposureTime`'s maximum fell to 0.698 s at 240 MB/s, 0.659 s at 162 and 0.597 s at 108, and `AcquisitionFrameRate`'s maximum fell with it (11.74 to 9.33 Hz at 240). A 1.5 s exposure set free-running read 0.659 s after the switch, with no error, and frames carried 0.659 s. Writing 1.5 s back was refused (`USB3Vision write_memory error`), even with acquisition stopped, and so were rate writes. Back at `"Off"`, the 2 s ceiling and the old rate range returned. So an exposure over about 0.6 s needs free-running. Verified 2026-11-23, Aravis, Mono8.
+- **No rate mode.** `AcquisitionFrameRateAuto` and `AcquisitionFrameRateEnabled` don't exist, and `AcquisitionFrameRateTargetEnable` reads false. Height and decimation raise the rate's maximum but not the rate ([usb3-vision.md](usb3-vision.md#geometry-roi-binning-decimation)), and a 40 ms exposure was kept by signal through half height and a tenth. Verified 2026-11-23.
 
 ## State and recovery
 
@@ -145,7 +149,9 @@ Verified 2026-11-04 with `arv-tool-0.8` on macOS and through the driver on Asahi
 - **Aravis's USB mode.** In sync mode on Linux, frames arrive incomplete. In async mode on macOS, closing the camera once hung forever (in `arv_uv_stream_finalize`), and the next session got only `missing-packets` frames until a power cycle; since the driver waits for an async stream to go quiet before dropping it, 10 open/capture/close cycles and the hardware tests (23 passed, 2 skipped, 2026-10-29) closed cleanly. The driver uses async everywhere. Verified; see [usb3-vision.md](usb3-vision.md#hazards).
 - **Bandwidth.** Streaming this camera with five uncapped CM3-U3-50S5M cameras through one hub gave it only `size-mismatch` frames: about 5 × 181 MB/s plus 162 MB/s on one USB 3 upstream link. Cap the FLIR cameras' throughput when they share a link. Verified.
 - **Occasional `size-mismatch` frames** (2 of 22 and 4 of 25 frames, in two runs) with only this camera streaming. The cause is **unknown**. The driver drops them as incomplete and takes the next frame.
+- **At 280 MB/s or more beside another streaming camera**, nearly every frame is `size-mismatch`: with one CM3-U3-50S5M free-running at 80 on the same hub, 240 MB/s was clean. See [usb3-vision.md](usb3-vision.md#sharing-a-usb-link). Verified 2026-11-23.
 - **Exposure writes clamp silently.** An out-of-range `ExposureTime` write is accepted and clamped by the camera. The driver checks ranges itself, so callers get `ValueError`. Verified.
+- **Switching to software trigger cuts a long exposure silently**, to about 0.6–0.7 s (see [Frame rate](#frame-rate)). The driver's range check doesn't catch it, since the camera cuts it. Verified 2026-11-23.
 
 ## Manual check
 
@@ -169,6 +175,8 @@ ARAVIS_SERIAL=4110091493 pytest -m hardware tests/test_aravis_hardware.py -s
 6. The hardware tests pass: 20 passed, 1 skipped, with the multi-camera tests deselected or skipped when it is the only camera of its model.
 
 ### Last run
+
+2026-11-23, macOS (arm64), Python 3.12, Aravis 0.8.36, Mono8, with four CM3-U3-50S5M on the same hub: the exposure-integrity probe (`conductor/tracks/cm3-exposure_20261120/probe/`, runs `160416` and `160710`), as in [Frame rate](#frame-rate), [Software trigger](#software-trigger) and [Hazards](#hazards). The camera was left at 162 MB/s and 15 ms.
 
 2026-11-04, macOS 27 (arm64), Python 3.12.15, Aravis 0.8.36, Mono8 at 162 MB/s, through `AravisCamera` (a script, not the hardware tests): the frame-rate raise, as in [Frame rate](#frame-rate), and `gain` as 49 dB choices, each of which read back exactly; 6.0 dB was refused, and `el-devices genicam --gain 6` set 6.02 dB. `tests/test_aravis_hardware.py`: 24 passed, 2 skipped. The camera was left at 15 ms, 4.99971 Hz, factor 1, as found.
 

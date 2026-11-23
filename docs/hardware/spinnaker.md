@@ -309,13 +309,35 @@ models may use other node names. The CM3-U3-50S5M has `AcquisitionFrameRateAuto`
 holds the rate with them
 ([usb3-vision.md](usb3-vision.md#preview)).
 
-**Exposure limits** (CM3-U3-50S5M, verified 2026-10-19):
+**Exposure limits** (CM3-U3-50S5M, verified 2026-10-19 and, through Aravis with the
+exposure checked by signal, 2026-11-23; the CM3-U3-31S4C agrees except where noted):
 
-- The **maximum exposure is limited by the frame rate**: 52.27 ms at ~19 frames/s in
-  Mono16, and a 0.5 s exposure was rejected with `ValueError`. The driver doesn't expose
-  the frame-rate nodes (see [Not exposed](#not-exposed)), so a longer exposure needs a
-  lower frame rate set elsewhere, e.g. in SpinView. A lower `throughput_limit` also
-  lowers the frame rate; re-read `exposure_time` after changing it.
+- The **maximum exposure is limited by the frame rate** when free-running, and the rate
+  by the format, the geometry and `throughput_limit`. The camera keeps whatever
+  `ExposureTime`'s range allows, and the signal agrees with the node within 0.5 %:
+
+  | State | 50S5M, Mono16 | 31S4C, Mono16 | 31S4C, RGB8 |
+  |---|---|---|---|
+  | Free, rate automatic, max limit | 52.27 ms at 19.0 Hz | 32.01 ms at 31.0 Hz | 47.27 ms at 21.0 Hz |
+  | Free, rate automatic, 80 MB/s | 124.03 ms at 8.0 Hz | 76.28 ms at 13.0 Hz | 124.13 ms at 8.0 Hz |
+  | Free, `AcquisitionFrameRateAuto` `Off`, 10 Hz | 99.72 ms | 99.73 ms | 99.67 ms |
+  | Free, `Off` and `AcquisitionFrameRateEnabled` false | 32 s, frames as long as the exposure | 32 s | 32 s |
+  | Software trigger, any rate mode or limit | 32 s | 32 s | 32 s |
+
+- **Under trigger, the rate nodes go away.** `AcquisitionFrameRate` and
+  `AcquisitionFrameRateEnabled` become unavailable, `AcquisitionFrameRateAuto` reads
+  `Off`, and `SensorShutterMode` goes from `Rolling` to `Global`. Back at `"Off"`, the
+  camera brings back the rate mode it had.
+- **Writes that shrink the frame cut a longer exposure silently**, with the rate
+  automatic: on the 50S5M, Mono8 cut 40 ms to 27.87 ms (35.66 Hz), half the height to
+  25.36 ms, and vertical decimation to 14.11 ms. The node reads the cut value, so the
+  camera doesn't restore it when the frame grows back. With the rate held or disabled,
+  40 ms was kept through every geometry.
+- **No range is stale.** Each write moved every dependent range at once; a restart
+  after it moved nothing.
+- The driver doesn't expose the frame-rate nodes yet (see [Not exposed](#not-exposed)).
+  A lower `throughput_limit` lowers the frame rate; re-read `exposure_time` after
+  changing it.
 - The **minimum exposure depends on the pixel format**: 13.35 µs in the format the
   camera was in before the run, and from about 25 µs to 0.126 ms reported in Mono16
   (minimum-exposure runs set 0.126 ms, 0.119 ms, and 0.0595 ms). `el-devices spinnaker
@@ -742,6 +764,16 @@ them.
 
 ## Hazards
 
+- **A throughput-limit round trip on a triggered camera brightens its next frame**
+  (firmware 1.12.3.00, verified 2026-11-23 through Aravis and Spinnaker on a
+  CM3-U3-50S5M, and on the CM3-U3-31S4C in Mono16). On a camera on its software trigger,
+  after a frame at one limit, writing a lower limit and then the first one back with no
+  frame between makes the next frame integrate the exposure × (the limit it returned
+  to ÷ the last one written): 2.38–2.39× for 190.9 then 80 then 190.9 MB/s. The
+  nodes and frame metadata read the exposure set. One more frame, a restart, or writing
+  the limits with acquisition paused clears it; rewriting the exposure doesn't.
+  pgs-scan met it as a 2.3× brighter capture after raising an idle camera's limit for a
+  shot. Details: `conductor/tracks/cm3-exposure_20261120/plan.md`, The bright state.
 - **Clearing a camera list while iterating it** (`pgs-scan` #90): `_remove_cameras` called
   `Clear()` inside the loop over the list, so only the first camera was de-initialized and
   the rest were left initialized, which makes `ReleaseInstance()` fail and is a likely

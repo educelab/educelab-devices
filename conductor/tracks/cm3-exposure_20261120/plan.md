@@ -71,7 +71,7 @@ Nothing moves during a camera's run.
   - **The five 50S5Ms:** target 20298452, Mono16.
   - **The 31S4C:** `154837` (Mono16) and `155033` (RGB8), at 11 ms.
   - **The IDS:** `160416` for (c) to (e), and `160710` for the cross-mode comparison with five cameras open, all in Mono8 (its only plain format) and at `--target-mbps 240`. At 280 MB/s or more next to a monitor at 80, its frames come in incomplete (size-mismatch), and with three cameras open the idle share (400/3) overloads the link in (b).
-- [ ] Task 1.3: Write up the findings in this plan, under Probe results, and in the
+- [x] Task 1.3: Write up the findings in this plan, under Probe results, and in the
   hardware docs (`spinnaker.md`, `usb3-vision.md`, `ids-u3-36p0xcp.md`).
 
 ### Decision stop
@@ -287,8 +287,67 @@ Today's preview held 40 ms in all three of its regions (signal 0.999–1.005).
 - **Four cameras at once:** 1.3–1.4 s to `"Software"` (each ignored its first trigger)
   and 130–145 ms to `"Off"`.
 
-**Not yet run:** the 31S4C (beyond `limits`) and the IDS, and the cross-mode comparison
-under the XLC2 for the 3 % criterion.
+The 31S4C and the IDS are below. The cross-mode comparison under the XLC2, for the 3 %
+criterion, is owed in Phase 5.
+
+### CM3-U3-31S4C (2026-11-23)
+
+19299005 (Aravis serial 01267ABD), firmware 1.12.3.00, through Aravis, at 11 ms, with
+0135BAD4 as the monitor. Every camera saw the Spectralon under constant room light. Runs
+`154837` (Mono16) and `155033` (RGB8).
+
+- **The cross-mode comparison passes in both formats.** The target read within 0.3 % in
+  every state, and the other two cameras within 2.2 %, with no frames flagged.
+- **It behaves as the 50S5M does.** Its rate nodes go away under trigger, and
+  `SensorShutterMode` goes from `Rolling` to `Global`. With the rate disabled or under
+  trigger its ceiling is 32 s, and no range is stale. The node agrees with the signal
+  within 1 % at 40 ms. At 300 ms, extrapolated from the fit at shorter exposures, the
+  signal read 1.3–1.7 % high in Mono16 and 3.3–3.7 % in RGB8.
+- **The ceilings are lower, and in RGB8 the link sets them:**
+
+  | Format | Free, rate automatic, max limit | Free, automatic, 80 MB/s | Free, 10 Hz |
+  | --- | --- | --- | --- |
+  | Mono16 | 32.01 ms at 31.0 Hz (195.4 MB/s) | 76.28 ms at 13.0 Hz | 99.73 ms |
+  | RGB8 | 47.27 ms at 21.0 Hz (198.2 MB/s) | 124.13 ms at 8.0 Hz | 99.67 ms |
+  | Mono8 (from the write table) | 27.09 ms at 36.6 Hz (117.2 MB/s) | — | — |
+
+- **Geometry (d):** as on the 50S5M. In automatic rate mode, Mono16 cut 40 ms to the
+  frame's ceiling and below: whole 32.0, half height 15.6, a tenth 3.2, decimation by 2
+  10.7. In RGB8 the cuts were 23.4, 4.5 and 11.7. Held, fitted or disabled, 40 ms was
+  kept by signal (0.999–1.006).
+- **Today's preview loses the exposure in Mono16.** It held 32.0 ms, not the 40 asked,
+  since 40 is over the whole frame's ceiling; in RGB8 it held 40.
+
+### IDS U3-36PxXCP-M (2026-11-23)
+
+4110091493 through Aravis, Mono8 (its only plain format), gain factor 1, with 0135BAD4
+as the monitor. Runs `160416` ((c) to (e)) and `160710` (the cross-mode comparison, with
+five cameras open so the idle share is pgs-scan's 80 MB/s).
+
+- **The cross-mode comparison passes:** 0.999–1.000 in every state, and 0.995–1.004 on
+  the four 50S5Ms beside it.
+- **Its maximum overloads a shared link.** At 280 or 300 MB/s next to a 50S5M
+  free-running at 80, nearly every frame came in incomplete (`size-mismatch`); at
+  240 MB/s and below, none did. The runs used `--target-mbps 240`. The probe's three-camera
+  run failed the same way in (b), where the idle share was 400/3: a triggered IDS at 133,
+  a camera on screen at 181 and the monitor at 80.
+- **No rate mode to change.** `AcquisitionFrameRateAuto` and
+  `AcquisitionFrameRateEnabled` don't exist, so the rate is all there is, and the
+  exposure caps it, not the reverse (its doc, Frame rate). The free-running ceiling is
+  the throughput limit's: 1.40 s at 240 MB/s, 2.0 s at 108 (its minimum in Mono8).
+- **Software trigger lowers the ceiling, and cuts the exposure silently.** Switched to
+  `"Software"`, the ceiling fell to 0.698 s at 240 MB/s, 0.659 s at 162 and 0.597 s at
+  108, and the rate's maximum fell with it. A 1.5 s exposure set free-running read
+  0.659 s after the switch, and frames carried 0.659 s. Writing 1.5 s back was refused,
+  even with acquisition stopped, and so were rate writes. Back at `"Off"`, the 2 s
+  ceiling returned.
+- **Geometry (d):** 40 ms was kept by node and signal through half height and a tenth,
+  in every rate mode. Decimation's 1.37× is the probe's fault: it compared the
+  decimated frame against the whole one subsampled in both directions, but the IDS
+  decimates only the axis written.
+- **Trigger switch (e):** stopping took 185–212 ms, each node write 2–8 ms, starting
+  9 ms and priming 109 ms. `set_setting("trigger", ...)` took 323–327 ms to `"Software"`
+  and 96–99 ms to `"Off"`.
 
 ### The bright state: throughput-limit round trips
 

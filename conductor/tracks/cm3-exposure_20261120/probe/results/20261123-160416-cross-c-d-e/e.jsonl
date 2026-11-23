@@ -1,0 +1,17 @@
+{"t": 1795468003.513605, "check": "e", "kind": "swap", "on_screen": "4110091493", "variant": "full", "steps": {"triggers": {}, "caps": {"0135BAEF": 133.33333333333334}}}
+{"t": 1795468005.1095839, "check": "e", "kind": "say", "text": "\n(e) 4110091493: trigger switch steps (ms)"}
+{"t": 1795468005.975095, "check": "e", "kind": "switch-steps", "steps": {"stop": 211.95312499185093, "TriggerMode Off": 1.7822090012487024, "TriggerSource Software": 2.0849160064244643, "TriggerMode On": 7.671125000342727, "start": 9.128333986154757, "prime": 109.33870800363366}, "to_off": 97.65204199356958, "to_software": 327.4145000032149}
+{"t": 1795468005.9753458, "check": "e", "kind": "say", "text": "stop 212  TriggerMode Off 2  TriggerSource Software 2  TriggerMode On 8  start 9  prime 109  | set_setting Software 327, Off 98 / 97"}
+{"t": 1795468006.8170948, "check": "e", "kind": "switch-steps", "steps": {"stop": 189.73712499428075, "TriggerMode Off": 1.7420000076526776, "TriggerSource Software": 2.0465839916141704, "TriggerMode On": 7.650666011613794, "start": 8.988417001091875, "prime": 109.2824999941513}, "to_off": 98.70524999860208, "to_software": 325.219541991828}
+{"t": 1795468006.8173409, "check": "e", "kind": "say", "text": "stop 190  TriggerMode Off 2  TriggerSource Software 2  TriggerMode On 8  start 9  prime 109  | set_setting Software 325, Off 99 / 97"}
+{"t": 1795468007.6500921, "check": "e", "kind": "switch-steps", "steps": {"stop": 185.39499999315012, "TriggerMode Off": 1.7192500090459362, "TriggerSource Software": 2.1440839918795973, "TriggerMode On": 7.67416600137949, "start": 9.299666999140754, "prime": 109.3760000076145}, "to_off": 96.60754200012889, "to_software": 323.33287500659935}
+{"t": 1795468007.650326, "check": "e", "kind": "say", "text": "stop 185  TriggerMode Off 2  TriggerSource Software 2  TriggerMode On 8  start 9  prime 109  | set_setting Software 323, Off 97 / 96"}
+{"t": 1795468008.366842, "check": "e", "kind": "switch-concurrent", "mode": "Software", "seconds": {"4110091493": 0.7016484170017065, "total": 0.7017662090074737}}
+{"t": 1795468008.367042, "check": "e", "kind": "say", "text": "concurrent to Software: total 702 ms; 4110091493 702"}
+{"t": 1795468008.4681659, "check": "e", "kind": "switch-concurrent", "mode": "Off", "seconds": {"4110091493": 0.09929258399643004, "0135BAEF": 0.09476079099113122, "total": 0.09941700000490528}}
+{"t": 1795468008.468373, "check": "e", "kind": "say", "text": "concurrent to Off: total 99 ms; 4110091493 99, 0135BAEF 95"}
+{"t": 1795468008.9961972, "check": "e", "kind": "switch-concurrent", "mode": "Software", "seconds": {"4110091493": 0.5270276250084862, "0135BAEF": 0.16518879200157244, "total": 0.5272768330032704}}
+{"t": 1795468008.996944, "check": "e", "kind": "say", "text": "concurrent to Software: total 527 ms; 4110091493 527, 0135BAEF 165"}
+{"t": 1795468009.1002932, "check": "e", "kind": "switch-concurrent", "mode": "Off", "seconds": {"4110091493": 0.10100133300875314, "0135BAEF": 0.09376766700006556, "total": 0.10129487499943934}}
+{"t": 1795468009.101068, "check": "e", "kind": "say", "text": "concurrent to Off: total 101 ms; 4110091493 101, 0135BAEF 94"}
+{"t": 1795468009.3225331, "check": "e", "kind": "say", "text": "[e: 6 s]"}

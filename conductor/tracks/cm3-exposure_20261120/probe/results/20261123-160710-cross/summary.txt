@@ -1,0 +1,16 @@
+cameras 4110091493, 0135BAD4, 0135BAEF, 0135D4D9, 0135D4DA; target 4110091493, monitor 0135BAD4; format Mono8
+0135BAD4: exposure 25.0 ms (p99.9 18 DN at 6 ms, black ~15, full scale 255)
+
+cross-mode: each state against the median free-running one (black-subtracted, monitor-corrected; * frames spread over 1 %)
+camera             a1    c-fires  c-trigger         a2 c2-trigger         a3    b-fires  b-trigger
+4110091493: exposure 20.4 ms (p99.9 22 DN at 6 ms, black ~0, full scale 255)
+4110091493     1.000      1.000      0.999      1.000      0.999      1.000      0.999      0.999 
+0135BAD4       0.999      0.999      0.999      1.000      1.000      1.000        nan        nan 
+0135BAEF: exposure 25.0 ms (p99.9 18 DN at 6 ms, black ~15, full scale 255)
+0135BAEF       1.000      1.000      1.001      1.000      1.000      1.000      0.998      1.000 
+0135D4D9: exposure 25.0 ms (p99.9 18 DN at 6 ms, black ~15, full scale 255)
+0135D4D9       1.000      1.001      1.001      1.000      1.004      0.995      0.998      0.995 
+0135D4DA: exposure 25.0 ms (p99.9 18 DN at 6 ms, black ~15, full scale 255)
+0135D4DA       0.999      1.000      1.000      1.000      1.000      1.001      0.998      0.999 
+[cross: 68 s]
+results in /Users/seth/source/educelab-devices/conductor/tracks/cm3-exposure_20261120/probe/results/20261123-160710-cross

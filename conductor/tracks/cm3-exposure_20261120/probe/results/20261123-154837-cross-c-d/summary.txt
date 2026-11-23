@@ -1,0 +1,83 @@
+cameras 01267ABD, 0135BAD4, 0135BAEF; target 01267ABD, monitor 0135BAD4; format Mono16
+
+cross-mode: each state against the median free-running one (black-subtracted, monitor-corrected; * frames spread over 1 %)
+camera             a1    c-fires  c-trigger         a2 c2-trigger         a3    b-fires  b-trigger
+01267ABD       0.998      1.001      1.001      1.000      1.000      1.000      1.001      1.000 
+0135BAD4       1.022      0.997      0.998      1.000      0.996      0.997        nan        nan 
+0135BAEF       1.000      0.992      1.001      1.001      1.001      0.998      0.998      0.999 
+[cross: 41 s]
+
+(c) 01267ABD: exposure ceiling by state (ms; 'restart' = after one)
+trigger  rate      limit  max now  max restart  rate Hz  kept@max implied   kept@40 implied  period ms
+Off      auto        max    32.01        32.01    31.01     32.01   32.15     32.01   32.16       32.2
+Off      auto       80.0    76.28        76.28    13.01     76.28   77.10     39.98   40.23       76.8
+Off      fixed       max    99.73        99.73    10.00     99.73  101.05     40.00   40.23      100.0
+Off      fixed      80.0    99.45        99.45    10.00     99.45  100.59     39.98   39.09      100.0
+Off      disabled    max  31980.50     31980.50    31.01    300.08  303.97     40.00   40.14      300.2
+Off      disabled   80.0  31989.25     31989.25    13.01    300.05  303.87     39.98   40.23      300.5
+Software auto        max  31980.50     31980.50     0.00    300.08  305.05     40.00   40.30      344.4
+Software auto       80.0  31989.25     31989.25     0.00    300.05  305.05     39.98   40.31      388.2
+Software fixed       max  31980.50     31980.50     0.00    300.08  305.14     40.00   40.31      344.2
+Software fixed      80.0  31989.25     31989.25     0.00    300.05  305.04     39.98   40.29      388.2
+Software disabled    max  31980.50     31980.50     0.00    300.08  305.08     40.00   40.33      344.4
+Software disabled   80.0  31989.25     31989.25     0.00    300.05  305.18     39.98   40.32      389.1
+
+(c) 01267ABD: what each write moves (now / after a restart)
+PixelFormat Mono8 (0.11795529199298471):
+    now: ExposureTime 1.101e+04 -> 1.101e+04; AcquisitionFrameRate 31.01 -> 36.64; DeviceLinkThroughputLimit 195424000 -> 117216000; AutoExposureTimeUpperLimit 3.201e+04 -> 2.709e+04; ExposureMaxUsInq_Float 3.201e+04 -> 2.709e+04; PixelFormat Mono16 -> Mono8; ExposureTime.range [20.38, 3.201e+04] -> [17.23, 2.709e+04]; AcquisitionFrameRate.range [1, 31.01] -> [1, 36.64]; DeviceLinkThroughputLimit.range [6304000, 195424000] -> [3168000, 117216000]; AutoExposureTimeUpperLimit.range [20.38, 1.669e+05] -> [17.23, 1.413e+05]
+    after restart: -
+DeviceLinkThroughputLimit 80 (set):
+    now: ExposureTime 1.101e+04 -> 1.103e+04; AcquisitionFrameRate 31.01 -> 13.01; DeviceLinkThroughputLimit 195424000 -> 81952000; AutoExposureTimeUpperLimit 3.201e+04 -> 7.628e+04; ExposureMaxUsInq_Float 3.201e+04 -> 7.628e+04; ExposureTime.range [20.38, 3.201e+04] -> [48.58, 7.628e+04]; AcquisitionFrameRate.range [1, 31.01] -> [1, 13.01]; AutoExposureTimeUpperLimit.range [20.38, 1.669e+05] -> [48.58, 3.978e+05]
+    after restart: -
+Height half (live):
+    now: ExposureTime 1.101e+04 -> 1.101e+04; AcquisitionFrameRate 31.01 -> 62.99; DeviceLinkThroughputLimit 195424000 -> 199584000; AutoExposureTimeUpperLimit 3.201e+04 -> 1.563e+04; ExposureMaxUsInq_Float 3.201e+04 -> 1.563e+04; ExposureTime.range [20.38, 3.201e+04] -> [19.43, 1.563e+04]; AcquisitionFrameRate.range [1, 31.01] -> [1, 62.99]; DeviceLinkThroughputLimit.range [6304000, 195424000] -> [3168000, 199584000]; AutoExposureTimeUpperLimit.range [20.38, 1.669e+05] -> [19.43, 1.596e+05]
+    after restart: -
+DecimationVertical 2 (live):
+    now: ExposureTime 1.101e+04 -> 1.069e+04; AcquisitionFrameRate 31.01 -> 92.27; DeviceLinkThroughputLimit 195424000 -> 147200000; AutoExposureTimeUpperLimit 3.201e+04 -> 1.069e+04; ExposureMaxUsInq_Float 3.201e+04 -> 1.069e+04; ExposureTime.range [20.38, 3.201e+04] -> [13.29, 1.069e+04]; AcquisitionFrameRate.range [1, 31.01] -> [1, 92.29]; DeviceLinkThroughputLimit.range [6304000, 195424000] -> [1600000, 147200000]; Width.range [8, 2048] -> [8, 1024]; Height.range [2, 1536] -> [2, 768]; AutoExposureTimeUpperLimit.range [20.38, 1.669e+05] -> [13.29, 1.093e+05]
+    after restart: -
+trigger Software (1.1633449170039967):
+    now: AcquisitionFrameRate 31.01 -> None; AcquisitionFrameRateAuto Continuous -> Off; AcquisitionFrameRateEnabled True -> None; AutoExposureTimeUpperLimit 3.201e+04 -> 1.669e+05; ExposureMaxUsInq_Float 3.201e+04 -> 3.198e+07; SensorShutterMode Rolling -> Global; TriggerMode Off -> On; ExposureTime.range [20.38, 3.201e+04] -> [20.38, 3.198e+07]; AcquisitionFrameRate.range [1, 31.01] -> None
+    after restart: -
+AcquisitionFrameRateAuto Off (live):
+    now: AcquisitionFrameRate 31.01 -> 10; AcquisitionFrameRateAuto Continuous -> Off; AutoExposureTimeUpperLimit 3.201e+04 -> 9.973e+04; ExposureMaxUsInq_Float 3.201e+04 -> 9.973e+04; ExposureTime.range [20.38, 3.201e+04] -> [20.38, 9.973e+04]
+    after restart: -
+AcquisitionFrameRate 10 (live):
+    now: -
+    after restart: -
+AcquisitionFrameRateEnabled false (live):
+    now: AcquisitionFrameRate 10 -> 31.01; AcquisitionFrameRateEnabled True -> False; AutoExposureTimeUpperLimit 9.973e+04 -> 1.669e+05; ExposureMaxUsInq_Float 9.973e+04 -> 3.198e+07; ExposureTime.range [20.38, 9.973e+04] -> [20.38, 3.198e+07]
+    after restart: -
+ExposureTime 40 ms (live):
+    now: ExposureTime 1.101e+04 -> 4e+04
+    after restart: -
+ExposureTime 40 ms, rate off (live):
+    now: ExposureTime 1.101e+04 -> 4e+04
+    after restart: -
+ExposureTime 2 ms (live):
+    now: ExposureTime 1.101e+04 -> 1998
+    after restart: -
+[c: 43 s]
+
+(d) 01267ABD: 40 ms asked, through geometry changes
+rate mode  geometry  exposure node    max   rate Hz  signal vs whole  implied ms  period ms
+auto       whole              32.01  32.01    31.01                        32.22       32.2
+auto       half      15.63 ->  15.63  15.63    62.99            0.487       15.69       15.8
+auto       tenth      3.21 ->   3.21   3.21   294.02            0.101        3.25        3.4
+auto       dec2      10.69 ->  10.69  10.69    92.27            0.335       10.78       10.8
+held       whole              40.00  52.39    19.00                        40.27       52.6
+held       half      39.99 ->  39.99  52.39    19.00            1.000       40.28       52.6
+held       tenth     39.99 ->  39.99  52.41    19.00            1.001       40.32       52.7
+held       dec2      40.01 ->  40.01  52.48    19.00            1.005       40.49       52.6
+fitted     whole              40.00  52.39    19.00                        40.29       52.6
+fitted     half      39.99 ->  39.99  40.27    24.69            1.001       40.32       40.5
+fitted     tenth     39.99 ->  39.99  40.30    24.69            1.000       40.31       40.5
+fitted     dec2      40.01 ->  40.01  40.33    24.69            1.006       40.52       40.5
+disabled   whole              40.00 31980.50    24.88                        40.30       40.2
+disabled   half      39.99 ->  39.99 31993.21    62.99            1.000       40.31       40.2
+disabled   tenth     39.99 ->  39.99 31994.33    24.90            1.000       40.31       40.2
+disabled   dec2      40.01 ->  40.01 31980.00    92.27            1.005       40.49       40.1
+library preview half: 1024x768, exposure 32.00 ms, rate 31.01, signal vs whole 1.001
+library preview tenth: 204x152, exposure 32.00 ms, rate 31.01, signal vs whole 1.000
+library preview small: 512x384, exposure 32.00 ms, rate 31.01, signal vs whole 0.999
+[d: 18 s]
+results in /Users/seth/source/educelab-devices/conductor/tracks/cm3-exposure_20261120/probe/results/20261123-154837-cross-c-d

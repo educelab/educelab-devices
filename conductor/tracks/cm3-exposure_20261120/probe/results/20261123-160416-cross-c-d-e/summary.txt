@@ -1,0 +1,93 @@
+cameras 4110091493, 0135BAD4, 0135BAEF; target 4110091493, monitor 0135BAD4; format Mono8
+0135BAD4: exposure 25.0 ms (p99.9 18 DN at 6 ms, black ~15, full scale 255)
+
+cross-mode: each state against the median free-running one (black-subtracted, monitor-corrected; * frames spread over 1 %)
+camera             a1    c-fires  c-trigger         a2 c2-trigger         a3    b-fires  b-trigger
+4110091493: exposure 20.4 ms (p99.9 22 DN at 6 ms, black ~0, full scale 255)
+check cross failed: DeviceTimeout: <AravisCamera 4110091493> failed to get a frame: no frame in 0.0263092 s
+[cross: 44 s]
+
+(c) 4110091493: exposure ceiling by state (ms; 'restart' = after one)
+trigger  rate      limit  max now  max restart  rate Hz  kept@max implied   kept@40 implied  period ms
+Off      auto        max  1401.57      1401.57    11.74    299.99  306.45     40.00   39.45      301.3
+Off      auto       80.0  1998.98      1998.98     5.32    299.99  306.75     40.00   39.43      301.3
+Off      fixed       max  1401.57      1401.57    11.74    299.99  306.76     40.00   39.48      301.3
+Off      fixed      80.0  1998.98      1998.98     5.32    299.99  304.70     40.00   39.46      301.3
+Off      disabled    max  1401.57      1401.57    11.74    299.99  305.46     40.00   39.53      301.3
+Off      disabled   80.0  1998.98      1998.98     5.32    299.99  305.92     40.00   39.46      301.3
+Software auto        max   698.30       698.30     9.33    299.99  307.54     40.00   39.51      407.4
+Software auto       80.0   597.41       597.41     4.69    299.99  307.40     40.00   39.46      508.5
+Software fixed       max   698.30       698.30     9.33    299.99  307.66     40.00   39.49      407.4
+Software fixed      80.0   597.41       597.41     4.69    299.99  307.02     40.00   39.44      508.5
+Software disabled    max   698.30       698.30     9.33    299.99  307.07     40.00   39.48      408.4
+Software disabled   80.0   597.41       597.41     4.69    299.99  306.88     40.00   39.47      509.5
+
+(c) 4110091493: what each write moves (now / after a restart)
+PixelFormat Mono16 (refused: 'Mono16' is not a choice for 'pixel_format': ('Mono8', 'Mono10g40IDS')):
+    now: -
+    after restart: -
+DeviceLinkThroughputLimit 80 (set):
+    now: ExposureTime 2.04e+04 -> 2.04e+04; AcquisitionFrameRate 11.74 -> 5.318; DeviceLinkThroughputLimit 240000000 -> 108000000; ExposureTime.range [21.4, 1.402e+06] -> [47.56, 1.999e+06]; AcquisitionFrameRate.range [0.713, 11.74] -> [0.3209, 5.318]
+    after restart: -
+Height half (live):
+    now: AcquisitionFrameRate.range [0.713, 11.74] -> [0.713, 22.78]
+    after restart: -
+DecimationVertical 2 (live):
+    now: AcquisitionFrameRate.range [0.713, 11.74] -> [0.713, 22.87]; Height.range [2, 3856] -> [2, 1920]
+    after restart: -
+trigger Software (0.3565475420036819):
+    now: AcquisitionFrameRate 11.74 -> 9.328; TriggerMode Off -> On; ExposureTime.range [21.4, 1.402e+06] -> [21.4, 6.983e+05]; AcquisitionFrameRate.range [0.713, 11.74] -> [0.713, 9.328]
+    after restart: -
+AcquisitionFrameRateAuto Off (not writable, even stopped):
+    now: -
+    after restart: -
+AcquisitionFrameRate 10 (live):
+    now: AcquisitionFrameRate 11.74 -> 10
+    after restart: -
+AcquisitionFrameRateEnabled false (not writable, even stopped):
+    now: -
+    after restart: -
+ExposureTime 40 ms (live):
+    now: ExposureTime 2.04e+04 -> 4e+04
+    after restart: -
+ExposureTime 40 ms, rate off (live):
+    now: ExposureTime 2.04e+04 -> 4e+04
+    after restart: -
+ExposureTime 2 ms (live):
+    now: ExposureTime 2.04e+04 -> 1990
+    after restart: -
+[c: 67 s]
+
+(d) 4110091493: 40 ms asked, through geometry changes
+rate mode  geometry  exposure node    max   rate Hz  signal vs whole  implied ms  period ms
+auto       whole              40.00 1401.57    11.74                        39.47       85.3
+auto       half      40.00 ->  40.00 1401.57    11.74            1.000       39.45       85.1
+auto       tenth     40.00 ->  40.00 1401.57    11.74            1.000       39.46       85.1
+auto       dec2      40.00 ->  40.00 1401.57    11.74            1.376       54.31       85.3
+held       whole              40.00 1401.57    11.74                        39.38       85.3
+held       half      40.00 ->  40.00 1401.57    11.74            1.000       39.38       85.1
+held       tenth     40.00 ->  40.00 1401.57    11.74            0.992       39.05       85.1
+held       dec2      40.00 ->  40.00 1401.57    11.74            1.360       53.56       85.3
+fitted     whole              40.00 1401.57    11.74                        39.47       85.3
+fitted     half      40.00 ->  40.00 1401.57    11.74            1.000       39.45       85.1
+fitted     tenth     40.00 ->  40.00 1401.57    11.74            1.000       39.46       85.1
+fitted     dec2      40.00 ->  40.00 1401.57    11.74            1.371       54.10       85.3
+disabled   whole              40.00 1401.57    11.74                        39.49       85.3
+disabled   half      40.00 ->  40.00 1401.57    11.74            0.999       39.46       85.1
+disabled   tenth     40.00 ->  40.00 1401.57    11.74            0.999       39.46       85.1
+disabled   dec2      40.00 ->  40.00 1401.57    11.74            1.372       54.16       85.3
+library preview half: 2568x1928, exposure 40.00 ms, rate 22.76, signal vs whole 1.005
+library preview tenth: 512x384, exposure 40.00 ms, rate 24.39, signal vs whole 1.002
+library preview small: 512x384, exposure 40.00 ms, rate 24.38, signal vs whole 1.004
+[d: 30 s]
+
+(e) 4110091493: trigger switch steps (ms)
+stop 212  TriggerMode Off 2  TriggerSource Software 2  TriggerMode On 8  start 9  prime 109  | set_setting Software 327, Off 98 / 97
+stop 190  TriggerMode Off 2  TriggerSource Software 2  TriggerMode On 8  start 9  prime 109  | set_setting Software 325, Off 99 / 97
+stop 185  TriggerMode Off 2  TriggerSource Software 2  TriggerMode On 8  start 9  prime 109  | set_setting Software 323, Off 97 / 96
+concurrent to Software: total 702 ms; 4110091493 702
+concurrent to Off: total 99 ms; 4110091493 99, 0135BAEF 95
+concurrent to Software: total 527 ms; 4110091493 527, 0135BAEF 165
+concurrent to Off: total 101 ms; 4110091493 101, 0135BAEF 94
+[e: 6 s]
+results in /Users/seth/source/educelab-devices/conductor/tracks/cm3-exposure_20261120/probe/results/20261123-160416-cross-c-d-e

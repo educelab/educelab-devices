@@ -28,7 +28,8 @@ Levels are mean DN over fixed sets of 64-pixel blocks chosen on each camera's
 first frame: the brightest twentieth ("bright", the Spectralon where it's in
 view) and a middle band ("mid"), for exposures that saturate the bright set.
 Each camera's black level comes from a fit in state a, and ratios are taken
-after subtracting it. Results go to probe/results/<time>/<check>.jsonl, with
+after subtracting it. Pass --light with an XLC2's unit ID to hold its light on for
+the run; daylight alone drifts too much for ratios. Results go to probe/results/<time>/<check>.jsonl, with
 a summary printed as it runs. Cameras are put back as found at the end.
 """
 
@@ -131,6 +132,8 @@ EXPOSURE_RANGE_S = (0.001, 0.025)
 LONG_S = 0.040  # past the 27.9 ms cap the report found
 MAX_TESTED_S = 0.3
 SPREAD_FLAG = 0.01
+# The XLC2 is steady to 1 % from 30 ms after switching on (cm3-exposure-issue.md).
+LIGHT_SETTLE_S = 1.0
 
 
 # --- Logging --------------------------------------------------------------------
@@ -271,7 +274,12 @@ class Cam:
     masks: Masks | None = None
     black: dict[str, float] = field(default_factory=dict)
     slope: dict[str, float] = field(default_factory=dict)
-    exposure: float | None = None
+    exposure: float | None = None  # the exposure last set
+    chosen: float | None = None  # the run's exposure, from choose_exposure
+    # The pixel format the probe runs it in: --pixel-format where it has it.
+    format: str = "Mono16"
+    # What cap(None) means, where the link can't carry the camera's maximum.
+    max_mbps: float | None = None
     found: dict = field(default_factory=dict)
 
     @property
@@ -406,9 +414,15 @@ class Cam:
         self.exposure = seconds
 
     def cap(self, mbps: float | None) -> None:
-        """Set the throughput limit (None: its maximum) where it differs."""
+        """Set the throughput limit (None: its maximum, or max_mbps), clamped
+        to its range, where it differs."""
         found = self.camera.setting("throughput_limit")
-        target = found.maximum if mbps is None else min(mbps, found.maximum)
+        mbps = self.max_mbps if mbps is None else mbps
+        target = (
+            found.maximum
+            if mbps is None
+            else max(found.minimum, min(mbps, found.maximum))
+        )
         if found.value is None or abs(found.value - target) > CAP_TOLERANCE_MBPS:
             self.camera.set_setting("throughput_limit", target)
 
@@ -535,6 +549,15 @@ class Rig:
     def __init__(self, args, log: Log) -> None:
         self.args = args
         self.log = log
+        self.light = None
+        if args.light:
+            from educelab.devices.lights.xlc import XLC2
+
+            self.light = XLC2(serial_number=args.light)
+            self.light.open()
+            self.light.set_level(args.light_channel, args.light_level)
+            log.say(f"{args.light} {args.light_channel} at {args.light_level:.0%}")
+            time.sleep(LIGHT_SETTLE_S)
         cls, kwargs = open_class(args)
         serials = args.serial or [i.serial_number for i in cls.discover(**kwargs)]
         if not serials:
@@ -563,10 +586,12 @@ class Rig:
         for cam in self.cams:
             if cam not in (self.target, self.monitor):
                 cam.set("trigger", "Software")
+        self.target.max_mbps = args.target_mbps
         self.target.cap(None)
-        self.monitor.exposure = self.choose_exposure(self.monitor)
-        self.monitor.set_exposure(self.monitor.exposure)
-        self.monitor.calibrate([self.monitor.exposure / 2, self.monitor.exposure])
+        mon = self.monitor
+        mon.chosen = self.choose_exposure(mon)
+        mon.set_exposure(mon.chosen)
+        mon.calibrate([mon.chosen / 2, mon.chosen])
 
     def pick(self, serial: str | None, index: int) -> Cam:
         if serial is not None:
@@ -593,8 +618,11 @@ class Rig:
         return {n: cam.read(n) for n in names if cam.conn.has(n)}
 
     def prepare(self, cam: Cam) -> None:
-        if cam.setting("pixel_format") != self.args.pixel_format:
-            cam.set("pixel_format", self.args.pixel_format)
+        choices = cam.camera.setting("pixel_format").choices or ()
+        wanted = self.args.pixel_format
+        cam.format = wanted if wanted in choices else "Mono16"
+        if cam.setting("pixel_format") != cam.format:
+            cam.set("pixel_format", cam.format)
         for auto in ("ExposureAuto", "GainAuto"):
             if cam.setting(auto) not in (None, "Off"):
                 cam.set(auto, "Off")
@@ -661,6 +689,8 @@ class Rig:
         for cam in cams:
             found = cam.camera.setting("throughput_limit")
             target = min(BUDGET_MBPS if cam is on_screen else share, found.maximum)
+            if cam.max_mbps is not None:
+                target = min(target, cam.max_mbps)
             target = max(target, found.minimum)
             if found.value is None or abs(found.value - target) > CAP_TOLERANCE_MBPS:
                 cam.camera.set_setting("throughput_limit", target)
@@ -691,10 +721,10 @@ class Rig:
                     cam.camera.stop_preview()
                     steps["preview"] = {cam.name: str(geometry)}
         if variant == "format":
-            other = "Mono8" if self.args.pixel_format != "Mono8" else "Mono16"
+            other = "Mono8" if cam.format != "Mono8" else "Mono16"
             for cam in cams:
                 cam.set("pixel_format", other)
-                cam.set("pixel_format", self.args.pixel_format)
+                cam.set("pixel_format", cam.format)
             steps["format"] = other
         modes = {c: ("Off" if c is on_screen else "Software") for c in cams}
         if variant == "caps-first":
@@ -710,6 +740,12 @@ class Rig:
         return steps
 
     def close(self) -> None:
+        if self.light is not None:
+            try:
+                self.light.set_level(self.args.light_channel, 0.0)
+                self.light.close()
+            except DeviceError as exc:
+                self.log.say(f"{self.args.light}: not turned off: {exc}")
         for cam in self.cams:
             try:
                 self.restore(cam)
@@ -784,11 +820,11 @@ def on_screen(cam: Cam, rig: Rig) -> None:
 def baseline(cam: Cam, rig: Rig) -> dict:
     """The camera on screen, free-running: calibrated, with a base reading."""
     on_screen(cam, rig)
-    if cam.exposure is None:
-        cam.exposure = rig.choose_exposure(cam)
+    if cam.chosen is None:
+        cam.chosen = rig.choose_exposure(cam)
     if not cam.black:
-        cam.calibrate([cam.exposure / 2, cam.exposure])
-    cam.set_exposure(cam.exposure)
+        cam.calibrate([cam.chosen / 2, cam.chosen])
+    cam.set_exposure(cam.chosen)
     return cam.reading("free", monitor=rig.monitor)
 
 
@@ -814,7 +850,7 @@ def check_a(rig: Rig) -> None:
     cam, mon = rig.target, rig.monitor
     base = baseline(cam, rig)
     exposures = rig.args.exposures or [
-        round(cam.exposure * f, 4) for f in (0.25, 0.5, 0.75, 1.0)
+        round(cam.chosen * f, 4) for f in (0.25, 0.5, 0.75, 1.0)
     ]
     first = exposures[len(exposures) // 2]
     results: dict[str, list] = {}
@@ -1018,7 +1054,7 @@ def check_c(rig: Rig) -> None:
             for limit in (None, IDLE_MBPS):
                 ensure_free(cam, rig)
                 set_rate_mode(cam, "auto")
-                cam.set_exposure(cam.exposure)
+                cam.set_exposure(cam.chosen)
                 if trigger != "Off":
                     cam.set("trigger", trigger)
                 done = set_rate_mode(cam, rate_mode)
@@ -1052,14 +1088,14 @@ def check_c(rig: Rig) -> None:
                 )
     ensure_free(cam, rig)
     set_rate_mode(cam, "auto")
-    cam.set_exposure(cam.exposure)
+    cam.set_exposure(cam.chosen)
     write_effects(rig, cam)
 
 
 def write_effects(rig: Rig, cam: Cam) -> None:
     """For each write, what moved straight after it and after a restart."""
     sensor_h = cam.read("HeightMax") or cam.read("Height")
-    other = "Mono8" if rig.args.pixel_format != "Mono8" else "Mono16"
+    other = "Mono8" if cam.format != "Mono8" else "Mono16"
 
     def rate_off():
         return cam.write("AcquisitionFrameRateAuto", "Off")
@@ -1119,8 +1155,8 @@ def write_effects(rig: Rig, cam: Cam) -> None:
 
 def reset_capture_state(rig: Rig, cam: Cam) -> None:
     ensure_free(cam, rig)
-    if cam.read("PixelFormat") != rig.args.pixel_format:
-        cam.set("pixel_format", rig.args.pixel_format)
+    if cam.read("PixelFormat") != cam.format:
+        cam.set("pixel_format", cam.format)
     if cam.conn.has("DecimationVertical") and cam.read("DecimationVertical") != 1:
         cam.write("DecimationVertical", 1)
     full = cam.range("Height")
@@ -1129,7 +1165,7 @@ def reset_capture_state(rig: Rig, cam: Cam) -> None:
         cam.write("Height", full[1])
     set_rate_mode(cam, "auto")
     cam.cap(None)
-    cam.set_exposure(cam.exposure)
+    cam.set_exposure(cam.chosen)
 
 
 def diff(before: dict, after: dict) -> dict:
@@ -1407,7 +1443,7 @@ def check_cross(rig: Rig) -> None:
         if cam is not rig.monitor:
             other = next(c for c in rig.others(rig.monitor, cam))
             on_screen(cam, rig)
-            cam.set_exposure(cam.exposure)
+            cam.set_exposure(cam.chosen)
             rig.swap(other)
             for mode in ("fires", "trigger"):
                 r = cam.reading(mode, monitor=mon)
@@ -1441,7 +1477,7 @@ def check_formats(rig: Rig) -> None:
     cam, mon = rig.target, rig.monitor
     baseline(cam, rig)
     formats = [f for f in cam.conn.enum_entries("PixelFormat") if f in rig.args.formats]
-    rig.log.say(f"\n(formats) {cam} at {cam.exposure * 1e3:.1f} ms")
+    rig.log.say(f"\n(formats) {cam} at {cam.chosen * 1e3:.1f} ms")
     rig.log.say("format     mode     black   signal/full scale  x first")
     first = None
     for fmt in formats:
@@ -1450,9 +1486,9 @@ def check_formats(rig: Rig) -> None:
             cam.set("pixel_format", fmt)
             if mode == "fires":
                 cam.set("trigger", "Software")
-            cam.set_exposure(cam.exposure)
+            cam.set_exposure(cam.chosen)
             levels = []
-            for e in (cam.exposure / 2, cam.exposure):
+            for e in (cam.chosen / 2, cam.chosen):
                 cam.set_exposure(e)
                 frames = cam.shoot(mode, FRAMES)
                 full_scale = frames[0].metadata["full_scale"]
@@ -1479,8 +1515,8 @@ def check_formats(rig: Rig) -> None:
                 f"{level / first:7.3f}"
             )
     on_screen(cam, rig)
-    cam.set("pixel_format", rig.args.pixel_format)
-    cam.set_exposure(cam.exposure)
+    cam.set("pixel_format", cam.format)
+    cam.set_exposure(cam.chosen)
 
 
 # Throughput-limit writes and shots on an idle camera, from a restart at 80 MB/s:
@@ -1513,7 +1549,7 @@ def check_limits(rig: Rig) -> None:
     cam.cap(IDLE_MBPS)
     cam.restart()
     true = float(np.median([cam.signal(cam.reading("fires", n=1)) for _ in range(3)]))
-    rig.log.say(f"\n(limits) {cam} at {cam.exposure * 1e3:.1f} ms, idle at 80 MB/s")
+    rig.log.say(f"\n(limits) {cam} at {cam.chosen * 1e3:.1f} ms, idle at 80 MB/s")
 
     def write(op: str) -> None:
         value = None if op[1:] == "max" else float(op[1:])
@@ -1536,7 +1572,7 @@ def check_limits(rig: Rig) -> None:
                     "limit-shot", sequence=sequence, reading=r, ratio=found[-1]
                 )
             elif op == "exp":
-                cam.set_exposure(cam.exposure)
+                cam.set_exposure(cam.chosen)
             elif op == "restart":
                 cam.restart()
             else:
@@ -1560,7 +1596,10 @@ CHECKS = {
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("check", choices=[*CHECKS, "all"])
+    parser.add_argument(
+        "check",
+        help=f"one of {', '.join([*CHECKS, 'all'])}, or several, comma-separated",
+    )
     parser.add_argument(
         "--backend", default="aravis", choices=("aravis", "spinnaker", "gentl")
     )
@@ -1570,6 +1609,11 @@ def main() -> int:
     )
     parser.add_argument("--target", help="the camera the single-camera checks run on")
     parser.add_argument("--monitor", help="the free-running light monitor")
+    parser.add_argument(
+        "--target-mbps",
+        type=float,
+        help="the target's throughput limit in place of its maximum",
+    )
     parser.add_argument("--pixel-format", default="Mono16")
     parser.add_argument("--exposure", type=float, help="seconds, instead of choosing")
     parser.add_argument(
@@ -1588,17 +1632,23 @@ def main() -> int:
     )
     parser.add_argument("--long", type=float, default=LONG_S, help="check d's exposure")
     parser.add_argument("--variants", nargs="*", choices=B_VARIANTS)
+    parser.add_argument("--light", help="an XLC2's unit ID, held on for the run")
+    parser.add_argument("--light-channel", default="white")
+    parser.add_argument("--light-level", type=float, default=1.0)
     parser.add_argument("--out", type=Path, help="results folder")
     args = parser.parse_args()
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
-    log = Log(args.out or HERE / "results" / f"{stamp}-{args.check}")
+    log = Log(args.out or HERE / "results" / f"{stamp}-{args.check.replace(',', '-')}")
     log.write("args", args=vars(args), argv=sys.argv)
     rig = Rig(args, log)
     checks = (
         ["nodes", "a", "b", "c", "d", "e", "formats", "limits", "cross"]
         if args.check == "all"
-        else [args.check]
+        else args.check.split(",")
     )
+    unknown = [c for c in checks if c not in CHECKS]
+    if unknown:
+        parser.error(f"unknown checks {unknown}; choose from {', '.join(CHECKS)}, all")
     failed = False
     try:
         for name in checks:

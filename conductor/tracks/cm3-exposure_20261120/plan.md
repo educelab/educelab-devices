@@ -61,14 +61,16 @@ Nothing moves during a camera's run.
   replays that end the leaving camera's preview first (`preview`, `preview-zoom`) or
   swap all five cameras (`five`), a reading after 2 s idle, and a `formats` check (one
   exposure in each pixel format), after (c) showed the 27.9 ms cap is Mono8's.
-- [~] Task 1.2: Run it:
+- [x] Task 1.2: Run it:
   - **One 50S5M:** everything, (a) to (e).
   - **The other 50S5Ms:** the cross-mode comparison.
   - **The 31S4C:** the cross-mode comparison, (c) and (d), in Mono16 and RGB8.
   - **The IDS:** the cross-mode comparison, (c), (d) and (e).
 
-  2026-11-23: the five 50S5Ms are done (target 20298452, Aravis, Mono16). The 31S4C
-  and the IDS weren't attached; they're still owed.
+  2026-11-23, all through Aravis, cameras on a spectralon under room light:
+  - **The five 50S5Ms:** target 20298452, Mono16.
+  - **The 31S4C:** `154837` (Mono16) and `155033` (RGB8), at 11 ms.
+  - **The IDS:** `160416` for (c) to (e), and `160710` for the cross-mode comparison with five cameras open, all in Mono8 (its only plain format) and at `--target-mbps 240`. At 280 MB/s or more next to a monitor at 80, its frames come in incomplete (size-mismatch), and with three cameras open the idle share (400/3) overloads the link in (b).
 - [ ] Task 1.3: Write up the findings in this plan, under Probe results, and in the
   hardware docs (`spinnaker.md`, `usb3-vision.md`, `ids-u3-36p0xcp.md`).
 
@@ -83,6 +85,14 @@ Nothing moves during a camera's run.
 - [ ] Which nodes a trigger switch must set, from (a) and (b).
 - [ ] The FLIR and IDS numbers for the fake's profiles.
 - [ ] ADR 0007's amendment worded, and whether a new ADR is needed.
+- [x] Throughput-limit writes on a camera in `"Software"` trigger mode always pause
+  acquisition, so a round trip can't leave the next frame bright (maintainer,
+  2026-11-23; see [The bright state](#the-bright-state-throughput-limit-round-trips)).
+  This costs about 145 ms per write. Pausing only for raises was rejected: it rests on
+  firmware behavior that is only partly explained.
+- [x] The round trip goes into the fake as one of the CM3's known faults, and the timing
+  contract checks it by signal on hardware, since no node shows it (maintainer,
+  2026-11-23).
 
 ## Phase 2: Fake and Contracts
 

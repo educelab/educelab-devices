@@ -11,12 +11,13 @@
   },
   "tasks": {
     "total": 16,
-    "completed": 1
+    "completed": 2
   },
   "current_phase": 1,
-  "current_task": "1.2",
+  "current_task": "1.3",
   "commits": [
     "c0eacdc: Add the exposure-integrity probe (cm3-exposure_20261120)",
-    "2ea2f6c: Record the probe's runs on the five CM3-U3-50S5Ms (cm3-exposure_20261120)"
+    "2ea2f6c: Record the probe's runs on the five CM3-U3-50S5Ms (cm3-exposure_20261120)",
+    "fede1f3: Find the CM3's bright state: throughput-limit round trips (cm3-exposure_20261120)"
   ]
 }

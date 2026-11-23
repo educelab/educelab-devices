@@ -11,8 +11,12 @@
   },
   "tasks": {
     "total": 16,
-    "completed": 0
+    "completed": 1
   },
   "current_phase": 1,
-  "current_task": "1.1"
+  "current_task": "1.2",
+  "commits": [
+    "c0eacdc: Add the exposure-integrity probe (cm3-exposure_20261120)",
+    "2ea2f6c: Record the probe's runs on the five CM3-U3-50S5Ms (cm3-exposure_20261120)"
+  ]
 }

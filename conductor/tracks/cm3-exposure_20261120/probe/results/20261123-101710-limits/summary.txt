@@ -1,0 +1,19 @@
+cameras 01267ABD, 0135BAD4, 0135BAEF, 0135D4D9, 0135D4DA, 0135D4E2; target 01267ABD, monitor 0135BAD4; format Mono16
+
+(limits) 01267ABD at 11.0 ms, idle at 80 MB/s
+wmax shot                          x true: 1.00
+wmax shot w80 wmax shot            x true: 1.00 2.38
+wmax shot w80 shot                 x true: 1.00 1.00
+wmax w80 wmax shot                 x true: 1.00
+wmax shot w80 wmax exp shot        x true: 1.01 2.39
+wmax shot w80 wmax restart shot    x true: 1.01 1.01
+wmax shot w80 shot wmax shot       x true: 1.01 1.01 1.01
+w120 shot w80 w120 shot            x true: 1.01 1.47
+wmax shot w80 w120 wmax shot       x true: 1.01 1.65
+wmax shot w80 wmax shot shot       x true: 1.00 2.38 1.00
+w80 shot wmax w80 shot             x true: 1.00 1.00
+wmax shot w120 w80 shot            x true: 1.01 1.01
+wmax shot p80 pmax shot            x true: 1.00 1.00
+wmax shot w80 pmax shot            x true: 1.00 1.00
+[limits: 32 s]
+results in /Users/seth/source/educelab-devices/conductor/tracks/cm3-exposure_20261120/probe/results/20261123-101710-limits

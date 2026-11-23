@@ -196,7 +196,8 @@ under daylight rather than the XLC2. The scene was dim (about 7 % of full scale 
 25 ms) and drifted between some readings, by up to 8 % in one camera's view. Runs are in
 `probe/results/20261123-*`.
 
-**The 2.3× bright state didn't reproduce.**
+**The 2.3× bright state didn't reproduce through these swaps** (found later; see
+[The bright state](#the-bright-state-throughput-limit-round-trips)).
 - **States a, b and c integrate the same.** On the target, at 6.3, 12.5, 18.8 and
   25 ms:
   - **Fits:** slope 176.8 DN/ms free-running, 176.7 triggered by `trigger()` or by the
@@ -276,8 +277,52 @@ Today's preview held 40 ms in all three of its regions (signal 0.999–1.005).
 - **Four cameras at once:** 1.3–1.4 s to `"Software"` (each ignored its first trigger)
   and 130–145 ms to `"Off"`.
 
-**Not yet run:** the 31S4C and the IDS, and the cross-mode comparison under the XLC2 for
-the 3 % criterion.
+**Not yet run:** the 31S4C (beyond `limits`) and the IDS, and the cross-mode comparison
+under the XLC2 for the 3 % criterion.
+
+### The bright state: throughput-limit round trips
+
+pgs-scan reproduced the bright state only through its rig's out-of-scan shot (handoff,
+2026-11-23). Tracing every Aravis call in that path showed what the probe's swaps lacked.
+`CardinalDirectionRig.capture` raises an idle camera's limit just before the shot: the
+shot's cameras join the group sending at once, so 80 becomes 190.9 MB/s. `_end_shot`
+lowers it to 80 after. Each later shot then read 2.39× true.
+
+**The rule.** A camera on its software trigger, with no frame between the writes:
+
+| After a frame at | Writes | Next frame | One frame later |
+| --- | --- | --- | --- |
+| max (190.9) | 80, then max | 2.38–2.39× | true |
+| 120 | 80, then 120 | 1.47–1.50× | — |
+| max | 80, 120, then max | 1.59–1.65× | — |
+| 80 | max, then 80 | true | — |
+| max | 80, or 120 then 80 | true | — |
+| 80 (from a restart) | max, 80, then max | true | — |
+
+- **The factor is a ratio of limits.** It's the limit the frame came back to, divided by
+  the last one written before it (190.9/80 = 2.386, 120/80 = 1.50, 190.9/120 = 1.59).
+  That fits the camera counting the exposure in sensor lines for the limit it returned
+  to, while the sensor still runs at the slower line time of the last one written.
+- **The nodes can't show it.** `ExposureTime` and frame metadata read the exposure set.
+- **What clears it:**
+  - one more frame (a capture after the bright one is true)
+  - a restart after the writes
+  - a frame at the lower limit between the writes
+  - writing the limit with acquisition paused, which costs about 145 ms per write with
+    priming; only the final raise needs it
+- **What doesn't:** rewriting the exposure, or how soon the trigger follows the write (0
+  to 50 ms, library alone). Another camera streaming on the link changed nothing: the
+  pattern read the same with Bottom-Left idle, or free-running at 80, 120 or 190.9 MB/s.
+
+**Where it was seen:**
+- **20298479 (Top-Left):** through Aravis and through Spinnaker, so it's the CM3's
+  firmware, not the library.
+- **The CM3-U3-31S4C 19299005, Mono16:** through the probe's `limits` check.
+- **Free-running:** never seen, since a frame follows every write.
+- **pgs-scan's scans:** read true because their limits stay put between shots.
+
+**The report's state c** (triggered by `trigger()`, dim) was most likely shot without
+the round trip; the scan solve already shoots that way.
 
 ---
 

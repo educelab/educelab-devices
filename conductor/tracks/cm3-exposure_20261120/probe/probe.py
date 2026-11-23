@@ -14,7 +14,9 @@ Checks, from the track's plan:
     c      rate nodes, the exposure ceiling, and which writes move which ranges
     d      fit the rate to a long exposure through ROI and decimation changes
     e      time a trigger switch, step by step
-    all    nodes, then a to e on the target, then cross
+    formats  one exposure in each pixel format
+    limits   throughput-limit writes on an idle camera, and its next frame
+    all    nodes, then a to e, formats and limits on the target, then cross
 
 Every camera listed (or attached) opens. The target is --target, or the
 first. The monitor (--monitor, or the next camera) stays free-running at
@@ -1481,7 +1483,70 @@ def check_formats(rig: Rig) -> None:
     cam.set_exposure(cam.exposure)
 
 
+# Throughput-limit writes and shots on an idle camera, from a restart at 80 MB/s:
+# "w<MB/s>" writes live, "p<MB/s>" with acquisition paused, "max" is the maximum.
+LIMIT_SEQUENCES = (
+    "wmax shot",
+    "wmax shot w80 wmax shot",
+    "wmax shot w80 shot",
+    "wmax w80 wmax shot",
+    "wmax shot w80 wmax exp shot",
+    "wmax shot w80 wmax restart shot",
+    "wmax shot w80 shot wmax shot",
+    "w120 shot w80 w120 shot",
+    "wmax shot w80 w120 wmax shot",
+    "wmax shot w80 wmax shot shot",
+    "w80 shot wmax w80 shot",
+    "wmax shot w120 w80 shot",
+    "wmax shot p80 pmax shot",
+    "wmax shot w80 pmax shot",
+)
+
+
+def check_limits(rig: Rig) -> None:
+    """Which throughput-limit writes leave an idle camera's next triggered frame
+    integrating longer than its exposure (pgs-scan's out-of-scan shot raises the
+    limit before the shot and lowers it after)."""
+    cam, mon = rig.target, rig.monitor
+    baseline(cam, rig)
+    cam.set("trigger", "Software")
+    cam.cap(IDLE_MBPS)
+    cam.restart()
+    true = float(np.median([cam.signal(cam.reading("fires", n=1)) for _ in range(3)]))
+    rig.log.say(f"\n(limits) {cam} at {cam.exposure * 1e3:.1f} ms, idle at 80 MB/s")
+
+    def write(op: str) -> None:
+        value = None if op[1:] == "max" else float(op[1:])
+        if op[0] == "w":
+            cam.cap(value)
+        else:
+            with cam.paused():
+                cam.cap(value)
+
+    for sequence in rig.args.sequences or LIMIT_SEQUENCES:
+        cam.cap(IDLE_MBPS)
+        cam.restart()
+        cam.reading("fires", n=1)
+        found = []
+        for op in sequence.split():
+            if op == "shot":
+                r = cam.reading("fires", n=1, monitor=mon)
+                found.append(cam.signal(r) / true)
+                rig.log.write(
+                    "limit-shot", sequence=sequence, reading=r, ratio=found[-1]
+                )
+            elif op == "exp":
+                cam.set_exposure(cam.exposure)
+            elif op == "restart":
+                cam.restart()
+            else:
+                write(op)
+        rig.log.say(f"{sequence:34} x true: {' '.join(f'{q:.2f}' for q in found)}")
+    cam.cap(IDLE_MBPS)
+
+
 CHECKS = {
+    "limits": check_limits,
     "formats": check_formats,
     "nodes": check_nodes,
     "a": check_a,
@@ -1518,6 +1583,9 @@ def main() -> int:
         default=["Mono8", "Mono16", "Mono12Packed", "RGB8"],
         help="pixel formats the formats check compares",
     )
+    parser.add_argument(
+        "--sequences", nargs="*", help="the limits check's sequences, each quoted"
+    )
     parser.add_argument("--long", type=float, default=LONG_S, help="check d's exposure")
     parser.add_argument("--variants", nargs="*", choices=B_VARIANTS)
     parser.add_argument("--out", type=Path, help="results folder")
@@ -1527,7 +1595,7 @@ def main() -> int:
     log.write("args", args=vars(args), argv=sys.argv)
     rig = Rig(args, log)
     checks = (
-        ["nodes", "a", "b", "c", "d", "e", "cross"]
+        ["nodes", "a", "b", "c", "d", "e", "formats", "limits", "cross"]
         if args.check == "all"
         else [args.check]
     )

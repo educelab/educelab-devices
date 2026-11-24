@@ -156,28 +156,19 @@ How `start_preview(region, max_size)` maps onto a camera, on every backend:
   frame period: 27.9 ms for the whole image, 14.2 ms for half its height or for
   decimation by 2, 3.2 ms for a tenth. A smaller image cut a longer exposure to that
   (10 ms became 3.2 ms for a 0.1 region), and putting the whole image back left it
-  cut. So before the image shrinks, the driver holds the frame rate where it is:
-  - It turns `AcquisitionFrameRateAuto` `Off` and writes the rate it read to
-    `AcquisitionFrameRate`. `Off` alone brings back the last rate set by hand.
-  - The preview then runs at the whole image's rate (35.7 frames/s), and
-    `exposure_time` keeps the range it has for captures, so it can still be set
-    during the preview.
-  - Stop and close turn the automatic mode back on. A rate already set by hand is
-    left alone. A session that crashes mid-preview leaves the rate fixed, at the
-    whole image's value, until the mode is set again or the camera is power-cycled.
-  - The rate could be raised to what the exposure allows (49 frames/s held a 20 ms
-    exposure), but the exposure's limit would shrink with it; the driver doesn't.
-  - With the rate fixed after the image had shrunk, the exposure could be written
-    back; the driver fixes it first, so the exposure never moves.
-
-  **verified** (CM3 `20305122` through Spinnaker, Aravis and FLIR's GenTL producer,
-  2026-11-11).
-- **Without those nodes,** the driver re-reads the exposure after a size change. If
-  the camera no longer allows it, the driver puts the whole image back and has the
-  host crop and stride whole frames. It remembers the longest exposure of each size,
-  so the next such preview doesn't restart acquisition to find out. Unit-tested
-  only: no camera here needs it. The IDS kept its exposure through every preview
-  (**verified**, through Aravis).
+  cut.
+- **On the CM3s and the IDS, the driver fits the rate instead.** It holds
+  `frame_rate` (`AUTO` by default: the fastest the exposure allows), so a smaller
+  image runs faster but never shorter than the exposure, and the whole image comes
+  back at the exposure it had. With a fixed `frame_rate` the exposure is capped at one
+  period, which the size doesn't move. Fakes only so far (cm3-exposure_20261120;
+  hardware owed). The 2026-11-11 run held the whole image's rate (35.7 frames/s)
+  instead, and kept the exposure on CM3 `20305122` through Spinnaker, Aravis and
+  FLIR's GenTL producer (**verified**).
+- **On other cameras,** the driver leaves the rate to the camera and re-reads the
+  exposure after a size change. If the camera cut it, the driver puts the whole image
+  back and has the host crop and stride whole frames. Unit-tested only: no camera
+  here needs it.
 - **With auto exposure on,** the exposure is the camera's, and the driver leaves it.
 
 `el-devices genicam --preview [FRAMES] --region X,Y,W,H --max-size PIXELS` (and the

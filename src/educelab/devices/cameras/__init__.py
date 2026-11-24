@@ -1,6 +1,7 @@
 """Cameras: devices that capture frames or camera files."""
 
 from educelab.devices.cameras._genicam import (
+    FRAME_RATE,
     THROUGHPUT_LIMIT,
     TRIGGER,
     GenICamCamera,
@@ -47,6 +48,7 @@ __all__ = [
     "AUTO",
     "CANONICAL_UNITS",
     "EXPOSURE_TIME",
+    "FRAME_RATE",
     "GAIN",
     "HEIGHT",
     "ISO",

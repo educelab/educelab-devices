@@ -53,6 +53,7 @@ What the driver reaches, and what's missing. Verified with `arv-tool-0.8 -n <id>
 | `sensor_width`, `sensor_height` | `SensorWidth`, `SensorHeight` | 5136 × 3856. |
 | `throughput_limit` | `DeviceLinkThroughputLimit` | 108 to 300 MB/s in 2 MB/s steps in Mono8 (2026-10-22 and 2026-11-04); pgs-scan saw a 136 MB/s minimum, probably in Mono10g40IDS, so the minimum depends on the pixel format. 162 MB/s as found. `DeviceLinkSpeed` is 500 MB/s. See [Frame rate](#frame-rate). |
 | `resulting_frame_rate` | `AcquisitionFrameRate` | There is no `AcquisitionResultingFrameRate`, so the driver reports `AcquisitionFrameRate`, read-only. That is the camera's cap, not a measured rate: under a trigger, frames come only as fast as the triggers. See [Frame rate](#frame-rate). |
+| `frame_rate` | `AcquisitionFrameRate` | `AUTO` (as it opens) keeps the rate at its maximum, which the camera lowers to fit the exposure; a number is held and caps `exposure_time` at one period. Read-only under a trigger. See [Frame rate](#frame-rate). |
 | `trigger` | `TriggerSelector`, `TriggerMode`, `TriggerSource`, `TriggerSoftware` | `FrameStart` (used) and `ExposureStart`; sources `Software` and `Line0`. |
 | timestamps | `Timestamp`, `TimestampLatch` | **Missing.** See [Timestamps](#timestamps). |
 | `SharpnessEnabled` | none | **Missing**, with no gamma or lookup table either; see below. |
@@ -122,7 +123,7 @@ Verified 2026-11-04 with `arv-tool-0.8` on macOS and through the driver on Asahi
   | `AcquisitionFrameRate` = 7.98 | 7.979 Hz: accepted |
 
   So after one long exposure, every later frame took about 2 s, whatever its exposure, and PGS Spectral's captures timed out. Writing a rate above the current maximum is refused (`USB3Vision write_memory error`).
-- **What the driver does.** It raises `AcquisitionFrameRate` to its maximum at open, and after every write to `exposure_time`, `pixel_format` or `throughput_limit`. A failed raise is logged as a warning and the write still succeeds. The camera takes the rate write while acquiring. Verified 2026-11-04 on macOS through the driver: open raised 4.99971 Hz to 7.987; a 1.9 s exposure dropped it to 0.526; setting 0.1 s raised it back to 7.987, and `not_before` captures then took 0.25 s each.
+- **What the driver does.** With `frame_rate = AUTO` (as it opens), it raises `AcquisitionFrameRate` to its maximum at open, and after every write that can move the rate: `exposure_time`, `pixel_format`, `throughput_limit`, `trigger`. A failed raise is logged as a warning and the write still succeeds. A fixed `frame_rate` is written instead, and caps `exposure_time` at one period. A write that would cut the exposure (a switch to `"Software"` over the triggered ceiling, or a throughput limit whose ceiling is lower) is undone and raises `CommandRejected` (cm3-exposure_20261120; fakes so far, hardware owed). The camera takes the rate write while acquiring. Verified 2026-11-04 on macOS through the driver: open raised 4.99971 Hz to 7.987; a 1.9 s exposure dropped it to 0.526; setting 0.1 s raised it back to 7.987, and `not_before` captures then took 0.25 s each.
 - **The throughput limit trades frame rate against the longest exposure.** A full Mono8 frame is 19.6 MB, so 162 MB/s caps the camera at about 8 frames/s, not the datasheet's 14. With Mono10g40IDS:
 
   | Throughput limit | Frame rate range | `ExposureTime` maximum |

@@ -15,6 +15,7 @@ from contracts import FrameCameraContract
 from educelab.devices import DeviceInfo
 from educelab.devices.cameras import (
     EXPOSURE_TIME,
+    FRAME_RATE,
     GAIN,
     HEIGHT,
     PIXEL_FORMAT,
@@ -44,7 +45,9 @@ from fakes.genicam import (
     FakeCameraError,
     FakeFrame,
     FrameSpec,
+    cm3_50s5m,
 )
+from fakes.timing import CM3_50S5M_TIMING
 
 MONO = "4108000001"
 COLOR = "4108000002"
@@ -405,13 +408,16 @@ SETTING_NODES = {
     "link_speed": {"DeviceLinkSpeed", "U3VCurrentSpeed"},
 }
 
-# A write may also raise a self-slowing camera's frame rate, and one that pauses
-# acquisition reads the exposure the backend may wait out.
+# A write that can move the frame period is followed by a timing check: it reads
+# the exposure back and, on a camera whose rate the driver sets, the trigger mode
+# and the rate. One that pauses acquisition also reads the exposure to wait out.
+TIMED = {"ExposureTime", "TriggerMode", "AcquisitionFrameRate"}
 WRITE_NODES = {
-    EXPOSURE_TIME: {"AcquisitionFrameRate"},
-    PIXEL_FORMAT: {"AcquisitionFrameRate", "ExposureTime"},
-    THROUGHPUT_LIMIT: {"AcquisitionFrameRate", "ExposureTime"},
-    TRIGGER: {"ExposureTime"},
+    EXPOSURE_TIME: TIMED,
+    "ExposureAuto": TIMED,
+    PIXEL_FORMAT: TIMED,
+    THROUGHPUT_LIMIT: TIMED,
+    TRIGGER: TIMED,
 }
 
 
@@ -540,7 +546,6 @@ def test_a_connection_that_does_not_drain_is_not_asked_for_the_exposure(
     conn.node_reads.clear()
     camera.set_setting(PIXEL_FORMAT, "Mono16")
     camera.close()
-    assert "ExposureTime" not in conn.node_reads
     assert conn.stop_exposure_times[-2:] == [0.0, 0.0]
 
 
@@ -1536,51 +1541,58 @@ def test_a_preview_keeps_an_exposure_the_smaller_image_still_allows():
         assert fake.get("ExposureTime") == 2_000.0
 
 
-def test_a_size_known_to_cut_the_exposure_is_not_tried_again(caplog):
+def test_a_shorter_exposure_lets_preview_crop_in_the_camera_again(caplog):
     fake = capped_camera(20_000.0)
     with GenICamCamera(MONO, FakeBackend([fake])) as camera:
-        camera.start_preview(QUARTER)
-        fake.writes.clear()
-        caplog.clear()
         with caplog.at_level(logging.INFO):
-            camera.start_preview(PreviewRegion(0.5, 0.5, 0.25, 0.25))
-        assert fake.writes == []
-        # Skipping the attempt still says why the frames are whole.
+            camera.start_preview(QUARTER)
         assert "cropping whole frames instead" in caplog.text
-        # A shorter exposure fits, so the camera crops again.
         camera.set_setting(EXPOSURE_TIME, 0.002)
         camera.start_preview(QUARTER)
         assert geometry_of(fake)[2:] == (616, 514)
 
 
 @pytest.mark.parametrize("request_", [(QUARTER, None), (None, 600)])
-def test_preview_holds_the_frame_rate_so_the_exposure_stays(request_):
+def test_an_unverified_cameras_automatic_rate_is_left_to_it(request_):
+    # Speeding up for the smaller image would cut the exposure, so the camera
+    # keeps sending whole frames, cropped on the host.
     fake = capped_camera(20_000.0, rate_auto=True)
     with GenICamCamera(MONO, FakeBackend([fake])) as camera:
+        assert FRAME_RATE not in camera.settings()
         camera.start_preview(*request_)
-        # The camera sends the smaller image, at the whole image's frame rate.
-        assert geometry_of(fake) != (0, 0, 2448, 2048)
-        assert fake.get("AcquisitionFrameRateAuto") == "Off"
-        assert fake.get("AcquisitionFrameRate") == fake.MAX_FRAME_RATE
-        assert fake.get("ExposureTime") == 20_000.0
-        # A longer exposure can still be set, as far as captures allow.
-        camera.set_setting(EXPOSURE_TIME, 0.028)
-        camera.stop_preview()
-        assert fake.get("AcquisitionFrameRateAuto") == "Continuous"
-        assert fake.get("ExposureTime") == 28_000.0
         assert geometry_of(fake) == (0, 0, 2448, 2048)
+        assert fake.get("ExposureTime") == 20_000.0
+        assert not [name for name, _ in fake.writes if "FrameRate" in name]
 
 
-def test_the_frame_rate_is_held_once_and_released_by_close():
-    fake = capped_camera(20_000.0, rate_auto=True)
+def cm3_camera(exposure_s):
+    """An open fake CM3-U3-50S5M with its measured timing, at ``exposure_s``."""
+    fake = cm3_50s5m(
+        MONO,
+        timing=CM3_50S5M_TIMING,
+        auto=False,
+        formats=("Mono16",),
+        **CM3,
+    )
     camera = GenICamCamera(MONO, FakeBackend([fake]))
     camera.open()
-    camera.start_preview(QUARTER)
-    camera.start_preview(QUARTER, max_size=100)
-    writes = [value for name, value in fake.writes if name.endswith("RateAuto")]
-    assert writes == ["Off"]
-    camera.close()
-    assert fake.get("AcquisitionFrameRateAuto") == "Continuous"
+    camera.set_setting(EXPOSURE_TIME, exposure_s)
+    return camera, fake
+
+
+@pytest.mark.parametrize("request_", [(QUARTER, None), (None, 600)])
+def test_a_cm3_preview_fits_the_rate_and_keeps_the_exposure(request_):
+    camera, fake = cm3_camera(0.04)
+    with camera:
+        camera.start_preview(*request_)
+        # The camera sends the smaller image, as fast as 40 ms allows.
+        assert geometry_of(fake) != (0, 0, 2448, 2048)
+        assert fake.get("ExposureTime") == pytest.approx(40_000.0)
+        assert fake.get("AcquisitionFrameRateAuto") == "Off"
+        assert 1 / fake.get("AcquisitionFrameRate") == pytest.approx(0.0402, rel=0.01)
+        camera.stop_preview()
+        assert geometry_of(fake) == (0, 0, 2448, 2048)
+        assert fake.get("ExposureTime") == pytest.approx(40_000.0)
 
 
 def test_a_frame_rate_already_set_by_hand_is_left_alone():

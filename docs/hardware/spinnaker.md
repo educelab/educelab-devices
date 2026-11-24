@@ -335,9 +335,16 @@ exposure checked by signal, 2026-11-23; the CM3-U3-31S4C agrees except where not
   40 ms was kept through every geometry.
 - **No range is stale.** Each write moved every dependent range at once; a restart
   after it moved nothing.
-- The driver doesn't expose the frame-rate nodes yet (see [Not exposed](#not-exposed)).
-  A lower `throughput_limit` lowers the frame rate; re-read `exposure_time` after
-  changing it.
+- **The driver holds the exposure and `frame_rate`** on the CM3s (cm3-exposure_20261120;
+  fakes so far, hardware owed). It turns `AcquisitionFrameRateAuto` `Off` and sets
+  `AcquisitionFrameRate` itself: for `frame_rate = AUTO`, the fastest rate the
+  exposure allows (it measures the gap between the period and the longest exposure,
+  and never writes a faster rate first, which would cut the exposure), or
+  `AcquisitionFrameRateEnabled` false for an exposure longer than the slowest rate
+  allows. After every write that can move the period (pixel format, throughput limit,
+  trigger) it reads the exposure back, and undoes a write the camera would cut it
+  for, raising `CommandRejected`. A lower `throughput_limit` still lowers the fastest
+  rate; re-read `exposure_time` and `frame_rate` after changing it.
 - The **minimum exposure depends on the pixel format**: 13.35 µs in the format the
   camera was in before the run, and from about 25 µs to 0.126 ms reported in Mono16
   (minimum-exposure runs set 0.126 ms, 0.119 ms, and 0.0595 ms). `el-devices spinnaker
@@ -618,6 +625,7 @@ once it is closed.
 | `throughput_limit` | `DeviceLinkThroughputLimit` | MB/s → bytes/s (× 10^6) | Reads `None` while `DeviceLinkThroughputLimitMode` is Off; writing sets the mode On first ([Settings](#settings)) |
 | `current_throughput` | `DeviceLinkCurrentThroughput` | MB/s ← bytes/s (÷ 10^6) | Read-only |
 | `resulting_frame_rate` | `AcquisitionResultingFrameRate` | Hz → Hz | Read-only; not on the CM3-U3-50S5M |
+| `frame_rate` | `AcquisitionFrameRateAuto`, `AcquisitionFrameRateEnabled`, `AcquisitionFrameRate` | Hz → Hz, or `AUTO` | CM3s only. Opens as found: a rate set by hand as that number, otherwise `AUTO` |
 | `link_speed` | `DeviceLinkSpeed`, else `U3VCurrentSpeed` | MB/s ← bytes/s (÷ 10^6), or the speed's nominal rate (SuperSpeed 625, HighSpeed 60, FullSpeed 1.5, LowSpeed 0.1875) | Read-only. The CM3-U3-50S5M has only `U3VCurrentSpeed` (through GenTL, 2026-11-09; untried through PySpin) |
 | `trigger` | `TriggerMode`, `TriggerSource`, `TriggerSelector` | `Off` → `TriggerMode=Off`; `Software` → `TriggerSelector=FrameStart`, `TriggerSource=Software`, `TriggerMode=On` | Reads `None` for any other trigger setup (e.g. a hardware line); changing it pauses acquisition ([Software trigger](#software-trigger-opt-in)) |
 
@@ -679,8 +687,8 @@ them.
 
 ### Not exposed
 
-- Frame rate: `AcquisitionFrameRateEnable`, `AcquisitionFrameRate`. The frame rate caps
-  the longest exposure ([Settings](#settings)).
+- Frame rate on FLIR models other than the CM3s: their rate is left to the camera,
+  and only the exposure is read back.
 - Turning `DeviceLinkThroughputLimitMode` off (set the maximum limit instead).
 - `ExposureAuto`/`GainAuto`/`BalanceWhiteAuto` `Once`, auto-exposure and auto-gain
   limits, and auto white balance regions.

@@ -40,7 +40,11 @@ def _aravis(sim, monkeypatch):
     repository = FakeRepository([sim])
     monkeypatch.setattr(aravis, "load_aravis", lambda: repository)
     monkeypatch.setattr(aravis, "_DRAIN_QUIET_S", 0.01)
-    return AravisCamera(sim.serial, repository=repository)
+    camera = AravisCamera(sim.serial, repository=repository)
+    # A stop waits out one exposure for frames in flight; a fake has none, and
+    # these exposures run to 2 s.
+    monkeypatch.setattr(camera, "_drain_exposure", lambda: 0.0)
+    return camera
 
 
 def _gentl(sim, monkeypatch):
@@ -56,26 +60,7 @@ def _spinnaker(sim, monkeypatch):
     return SpinnakerCamera(sim.serial, pyspin=pyspin)
 
 
-KEEPS = "test_a_timing_write_keeps_the_exposure_or_raises"
-HISTORY = "test_signal_does_not_depend_on_mode_history"
-
-
 class TestGenICamTiming(GenICamTimingContract):
-    expected_failures = frozenset(
-        {
-            "test_frame_rate_is_offered",
-            # Mono16 to Mono8 cuts the exposure to Mono8's ceiling.
-            f"{KEEPS}[cm3_50s5m-pixel_format]",
-            f"{KEEPS}[cm3_31s4c-pixel_format]",
-            # The trigger cuts 2 s to 0.66 s, and so does 300 MB/s to 1.43 s.
-            f"{KEEPS}[ids_u3_36p-trigger]",
-            f"{KEEPS}[ids_u3_36p-throughput_limit]",
-            # The throughput-limit round trip brightens the next frame.
-            f"{HISTORY}[cm3_50s5m]",
-            f"{HISTORY}[cm3_31s4c]",
-        }
-    )
-
     @pytest.fixture(params=list(MODELS))
     def model(self, request):
         return request.param

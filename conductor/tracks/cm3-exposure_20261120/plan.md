@@ -125,7 +125,7 @@ Decided by the maintainer, 2026-11-24:
   canonical setting takes `AUTO` only where that holds across cameras, and absorbs only
   the on/off switch; the camera's other auto controls keep their native names. ADR 0008
   records this. Moving `ExposureAuto`, `GainAuto` and white balance onto `AUTO` is an
-  issue, not this track.
+  issue, not this track (#52).
 
 ## Phase 2: Fake and Contracts
 
@@ -181,31 +181,52 @@ Decided by the maintainer, 2026-11-24:
 
 ### Tasks
 
-- [~] Task 3.1: The timing module, private to the GenICam core:
+- [x] Task 3.1: The timing module, private to the GenICam core:
   - records the requested exposure and `frame_rate`
   - checks the camera against them after open, after writes flagged as affecting timing
     (through `_set_setting`), after restarts (through `_acquisition_paused`), and at
     preview start and stop
   - descriptors declare whether a write affects timing; `moves_rate` goes
-- [ ] Task 3.2: The five-step exposure write: work out the rate, make room, write, fit,
+- [x] Task 3.2: The five-step exposure write: work out the rate, make room, write, fit,
   read back. A trimmed exposure raises `CommandRejected` as decided at the stop.
-- [ ] Task 3.3: The `frame_rate` setting on the CM3s and the IDS:
+- [x] Task 3.3: The `frame_rate` setting on the CM3s and the IDS:
   - opens as found
   - `AUTO` is the fastest the exposure allows, a number is held
   - the IDS's `_raise_frame_rate` becomes what `AUTO` means there
   - `_SELF_SLOWING_VENDORS` stays as the switch inside the module
-- [ ] Task 3.4: Trigger switches set the rate-mode nodes (and whatever Phase 1 found) to
+- [x] Task 3.4: Trigger switches set the rate-mode nodes (and whatever Phase 1 found) to
   a known state. Switching back to `"Off"` reapplies the recorded `frame_rate`.
-- [ ] Task 3.5: Rewire preview through the module:
+- [x] Task 3.5: Rewire preview through the module:
   - `_hold_frame_rate` and `_release_frame_rate` go
   - the host-crop fallback is driven by the module's read-back, and `_exposure_caps` goes
   - the preview rate under `None` as decided at the stop
-- [ ] Task 3.6: `metadata["exposure_time"]` is the exposure the module verified.
+- [x] Task 3.6: `metadata["exposure_time"]` is the exposure the module verified.
   `_frame_period` reads the rate from the module.
+
+Done together, since they share one module (`cameras/_timing.py`):
+- **Which cameras:** rate control only on the verified models (the CM3s by
+  `AcquisitionFrameRateAuto`, the IDS as self-slowing) and on IDS-vendor cameras as
+  before. Elsewhere the rate is the camera's, and only the exposure is read back.
+- **`AUTO` on the CM3:** the fit measures the readout gap at the current rate and
+  never writes a faster rate first, which would cut the exposure. Past the slowest
+  rate it switches the rate off (`AcquisitionFrameRateEnabled` false, 32 s).
+- **Refusals:** a timing write the camera would cut the exposure for (or a held rate
+  it can't keep) is undone and raises `CommandRejected` saying which.
+- **Throughput limit:** written paused while on the software trigger.
+- **Trigger switches:** no node writes (Phase 1); the check after reapplies the rate.
+- **Preview:** the hold, release and `_exposure_caps` are gone. The fallback to whole
+  frames follows the check.
+- **Unit tests:** in `tests/test_genicam_frame_rate.py`. The preview tests of the old
+  hold and release were replaced.
+- **Hardware docs:** `usb3-vision.md`, `spinnaker.md`, `ids-u3-36p0xcp.md` and the
+  guide describe the new behavior, marked as fakes only until Phase 5.
 
 ### Verification
 
-- [ ] Full suite passes, with the Phase 2 contract's expected failures now passing.
+- [x] Full suite passes, with the Phase 2 contract's expected failures now passing.
+
+  2026-11-24: 3579 passed; the timing contract's 84 cases all pass and its
+  expected-failure marks are gone. The three PySpin name checks still fail, as before.
 
 ## Phase 4: Viewer and Docs
 

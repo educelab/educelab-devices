@@ -1,0 +1,263 @@
+"""The GenICam core's timing module: frame_rate, the exposure read-back, and
+undoing a write the camera would cut the exposure for (cm3-exposure_20261120),
+on fakes with the probe's measured timing."""
+
+import pytest
+
+from educelab.devices.cameras import (
+    AUTO,
+    EXPOSURE_TIME,
+    FRAME_RATE,
+    THROUGHPUT_LIMIT,
+    TRIGGER,
+    GenICamCamera,
+)
+from educelab.devices.errors import CommandRejected
+from fakes.genicam import FakeBackend, FakeCamera, cm3_50s5m, ids_u3_36p
+from fakes.timing import CM3_50S5M_TIMING, IDS_U3_36P_TIMING
+
+SERIAL = "20298452"
+
+
+def cm3_fake(**options):
+    return cm3_50s5m(
+        SERIAL, timing=CM3_50S5M_TIMING, auto=False, formats=("Mono16",), **options
+    )
+
+
+def ids_fake(**options):
+    return ids_u3_36p(SERIAL, timing=IDS_U3_36P_TIMING, **options)
+
+
+def opened(fake):
+    camera = GenICamCamera(SERIAL, FakeBackend([fake]))
+    camera.open()
+    return camera
+
+
+@pytest.fixture
+def cm3():
+    fake = cm3_fake()
+    with opened(fake) as camera:
+        yield camera, fake
+
+
+@pytest.fixture
+def ids():
+    fake = ids_fake()
+    with opened(fake) as camera:
+        yield camera, fake
+
+
+# --- Opening -----------------------------------------------------------------------
+
+
+def test_an_automatic_rate_opens_as_auto(cm3):
+    camera, _ = cm3
+    found = camera.setting(FRAME_RATE)
+    assert found.value is AUTO
+    assert found.accepts_auto
+    assert found.unit == "Hz"
+
+
+def test_a_fixed_rate_opens_as_that_rate():
+    fake = cm3_fake()
+    fake.nodes["AcquisitionFrameRateAuto"].value = "Off"
+    fake.nodes["AcquisitionFrameRate"].value = 5.0
+    with opened(fake) as camera:
+        assert camera.setting(FRAME_RATE).value == pytest.approx(5.0)
+        assert fake.get("AcquisitionFrameRate") == pytest.approx(5.0)
+
+
+def test_a_switched_off_rate_opens_as_auto():
+    fake = cm3_fake()
+    fake.nodes["AcquisitionFrameRateAuto"].value = "Off"
+    fake.nodes["AcquisitionFrameRateEnabled"].value = False
+    with opened(fake) as camera:
+        assert camera.setting(FRAME_RATE).value is AUTO
+
+
+def test_an_unverified_model_offers_no_frame_rate():
+    fake = FakeCamera(SERIAL, "Blackfly S BFS-U3-51S5M", rate_auto=True)
+    with opened(fake) as camera:
+        assert FRAME_RATE not in camera.settings()
+
+
+# --- AUTO on the CM3 ---------------------------------------------------------------
+
+
+def test_auto_runs_as_fast_as_a_short_exposure_allows(cm3):
+    camera, fake = cm3
+    camera.set_setting(EXPOSURE_TIME, 0.01)
+    assert fake.get("AcquisitionFrameRate") == pytest.approx(
+        fake.range("AcquisitionFrameRate")[1]
+    )
+
+
+def test_auto_slows_just_enough_for_a_long_exposure(cm3):
+    camera, fake = cm3
+    camera.set_setting(EXPOSURE_TIME, 0.1)
+    assert fake.get("ExposureTime") == pytest.approx(100_000.0)
+    assert 1 / fake.get("AcquisitionFrameRate") == pytest.approx(0.1002, rel=0.001)
+    camera.set_setting(EXPOSURE_TIME, 0.01)
+    assert fake.get("AcquisitionFrameRate") > 15
+
+
+def test_auto_offers_exposures_past_the_slowest_rate(cm3):
+    camera, fake = cm3
+    assert camera.setting(EXPOSURE_TIME).maximum == pytest.approx(32.0)
+    camera.set_setting(EXPOSURE_TIME, 2.0)
+    assert fake.get("ExposureTime") == pytest.approx(2_000_000.0)
+    assert fake.get("AcquisitionFrameRateEnabled") is False
+    camera.set_setting(EXPOSURE_TIME, 0.01)
+    assert fake.get("AcquisitionFrameRateEnabled") is True
+
+
+def test_a_format_change_keeps_a_long_exposure(cm3):
+    # Mono8's automatic rate would cut 40 ms to 27.8 ms.
+    fake = cm3_fake()
+    fake.nodes["PixelFormat"].entries = ("Mono8", "Mono16")
+    with opened(fake) as camera:
+        camera.set_setting("pixel_format", "Mono16")
+        camera.set_setting(EXPOSURE_TIME, 0.04)
+        camera.set_setting("pixel_format", "Mono8")
+        assert fake.get("ExposureTime") == pytest.approx(40_000.0)
+
+
+# --- A held rate ------------------------------------------------------------------
+
+
+def test_a_held_rate_caps_the_exposure_at_one_period(cm3):
+    camera, fake = cm3
+    camera.set_setting(FRAME_RATE, 5.0)
+    assert fake.get("AcquisitionFrameRateAuto") == "Off"
+    assert fake.get("AcquisitionFrameRate") == pytest.approx(5.0)
+    assert camera.setting(FRAME_RATE).value == pytest.approx(5.0)
+    longest = camera.setting(EXPOSURE_TIME).maximum
+    assert longest == pytest.approx(0.2, rel=0.01)
+    with pytest.raises(ValueError, match="above"):
+        camera.set_setting(EXPOSURE_TIME, 0.3)
+
+
+def test_a_rate_too_fast_for_the_exposure_is_refused(cm3):
+    camera, fake = cm3
+    camera.set_setting(EXPOSURE_TIME, 0.1)
+    with pytest.raises(CommandRejected, match="cut the exposure"):
+        camera.set_setting(FRAME_RATE, 15.0)
+    assert camera.setting(FRAME_RATE).value is AUTO
+    assert fake.get("ExposureTime") == pytest.approx(100_000.0)
+
+
+def test_auto_again_after_a_held_rate(cm3):
+    camera, fake = cm3
+    camera.set_setting(FRAME_RATE, 5.0)
+    camera.set_setting(FRAME_RATE, AUTO)
+    assert camera.setting(FRAME_RATE).value is AUTO
+    assert fake.get("AcquisitionFrameRate") > 15
+
+
+def test_a_trigger_round_trip_brings_the_held_rate_back(cm3):
+    camera, fake = cm3
+    camera.set_setting(FRAME_RATE, 5.0)
+    camera.set_setting(TRIGGER, "Software")
+    # Under trigger the rate limits nothing, and a long exposure is allowed.
+    assert camera.setting(EXPOSURE_TIME).maximum == pytest.approx(32.0)
+    camera.set_setting(TRIGGER, "Off")
+    assert fake.get("AcquisitionFrameRate") == pytest.approx(5.0)
+
+
+def test_a_triggered_long_exposure_back_to_a_held_rate_is_refused(cm3):
+    camera, fake = cm3
+    camera.set_setting(FRAME_RATE, 5.0)
+    camera.set_setting(TRIGGER, "Software")
+    camera.set_setting(EXPOSURE_TIME, 1.0)
+    with pytest.raises(CommandRejected, match="trigger"):
+        camera.set_setting(TRIGGER, "Off")
+    assert camera.setting(TRIGGER).value == "Software"
+    assert fake.get("ExposureTime") == pytest.approx(1_000_000.0)
+
+
+# --- The IDS ----------------------------------------------------------------------
+
+
+def test_ids_auto_raises_the_rate_after_a_shorter_exposure(ids):
+    camera, fake = ids
+    camera.set_setting(EXPOSURE_TIME, 1.0)
+    assert fake.get("AcquisitionFrameRate") <= 1.0
+    camera.set_setting(EXPOSURE_TIME, 0.01)
+    assert fake.get("AcquisitionFrameRate") == pytest.approx(
+        fake.range("AcquisitionFrameRate")[1]
+    )
+
+
+def test_ids_held_rate_caps_the_exposure(ids):
+    camera, fake = ids
+    camera.set_setting(FRAME_RATE, 2.0)
+    assert camera.setting(EXPOSURE_TIME).maximum == pytest.approx(0.5)
+    camera.set_setting(EXPOSURE_TIME, 0.4)
+    assert fake.get("AcquisitionFrameRate") == pytest.approx(2.0)
+
+
+def test_ids_refuses_the_trigger_with_a_long_exposure(ids):
+    camera, fake = ids
+    camera.set_setting(EXPOSURE_TIME, 1.5)
+    with pytest.raises(CommandRejected, match=r"cut the exposure from 1\.5 s"):
+        camera.set_setting(TRIGGER, "Software")
+    assert camera.setting(TRIGGER).value == "Off"
+    assert fake.get("TriggerMode") == "Off"
+    assert fake.get("ExposureTime") == pytest.approx(1_500_000.0)
+
+
+def test_ids_takes_the_trigger_with_an_exposure_it_allows(ids):
+    camera, fake = ids
+    camera.set_setting(EXPOSURE_TIME, 0.5)
+    camera.set_setting(TRIGGER, "Software")
+    assert fake.get("ExposureTime") == pytest.approx(500_000.0)
+    assert camera.setting(EXPOSURE_TIME).maximum == pytest.approx(0.659, rel=0.001)
+
+
+def test_ids_refuses_a_limit_that_would_cut_the_exposure(ids):
+    camera, fake = ids
+    camera.set_setting(EXPOSURE_TIME, 1.9)
+    with pytest.raises(CommandRejected, match="cut the exposure"):
+        camera.set_setting(THROUGHPUT_LIMIT, 300.0)
+    assert camera.setting(THROUGHPUT_LIMIT).value == pytest.approx(162.0)
+    assert fake.get("ExposureTime") == pytest.approx(1_900_000.0)
+
+
+# --- Every camera -----------------------------------------------------------------
+
+
+def test_an_exposure_the_camera_trims_is_refused_and_put_back():
+    fake = FakeCamera(SERIAL, auto=False)
+    write = fake.write
+
+    def trimming(name, value):
+        write(name, value / 2 if name == "ExposureTime" and value > 50_000 else value)
+
+    fake.write = trimming
+    with opened(fake) as camera:
+        camera.set_setting(EXPOSURE_TIME, 0.02)
+        with pytest.raises(CommandRejected, match=r"cut the exposure from 0\.1 s"):
+            camera.set_setting(EXPOSURE_TIME, 0.1)
+        assert fake.get("ExposureTime") == pytest.approx(20_000.0)
+        assert camera.setting(EXPOSURE_TIME).value == pytest.approx(0.02)
+
+
+def test_frames_carry_the_verified_exposure(cm3):
+    camera, _ = cm3
+    camera.set_setting(EXPOSURE_TIME, 0.04)
+    frame = camera.capture_frame()
+    assert frame.metadata[EXPOSURE_TIME] == pytest.approx(0.04)
+
+
+def test_a_limit_written_on_the_trigger_pauses_acquisition(cm3):
+    # A CM3's limit written down and back up between triggered frames makes the
+    # next frame bright, so it's never written while acquiring.
+    camera, fake = cm3
+    camera.set_setting(TRIGGER, "Software")
+    starts = []
+    start = fake.start
+    fake.start = lambda: (starts.append(fake.get("DeviceLinkThroughputLimit")), start())
+    camera.set_setting(THROUGHPUT_LIMIT, 80.0)
+    assert starts and starts[-1] == pytest.approx(80e6, rel=0.001)

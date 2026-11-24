@@ -17,7 +17,9 @@ import numpy as np
 import pytest
 
 from educelab.devices.cameras import (
+    AUTO,
     EXPOSURE_TIME,
+    FRAME_RATE,
     PIXEL_FORMAT,
     THROUGHPUT_LIMIT,
     TRIGGER,
@@ -26,7 +28,6 @@ from educelab.devices.cameras import (
 )
 from educelab.devices.errors import CommandRejected
 
-FRAME_RATE = "frame_rate"
 # Keeps hardware runs short: the CM3's 32 s ceiling under trigger isn't tried.
 LONGEST_TRIED_S = 2.0
 # How far apart two readings of one exposure may be (the spec's 3 %).
@@ -144,14 +145,18 @@ class GenICamTimingContract:
                 return
 
     @staticmethod
-    def frame_rates(camera: GenICamCamera) -> list[Any]:
-        """``frame_rate``'s values to try: None and a fixed rate, or nothing to
-        set where the camera doesn't offer it."""
-        found = camera.settings().get(FRAME_RATE)
-        if found is None:
-            return [...]
-        fixed = found.maximum / 2 if found.maximum else 5.0
-        return [None, fixed]
+    def frame_rates(camera: GenICamCamera) -> list[Callable[[], Any]]:
+        """``frame_rate``'s values to try, each picked when it's set: `AUTO`
+        and half the fastest rate, or nothing to set (``...``) where the camera
+        doesn't offer it."""
+        if FRAME_RATE not in camera.settings():
+            return [lambda: ...]
+
+        def half() -> float:
+            found = camera.setting(FRAME_RATE)
+            return found.maximum / 2 if found.maximum else 5.0
+
+        return [lambda: AUTO, half]
 
     def test_frame_rate_is_offered(self, timed, offers_frame_rate):
         assert (FRAME_RATE in timed.settings()) == offers_frame_rate
@@ -160,8 +165,12 @@ class GenICamTimingContract:
     def test_the_longest_exposure_allowed_is_integrated(self, timed, mode):
         manual(timed)
         timed.set_setting(TRIGGER, mode)
-        for rate in self.frame_rates(timed):
-            if rate is not ...:
+        for pick in self.frame_rates(timed):
+            # Short first, so the rate picked isn't limited by the last pass.
+            timed.set_setting(
+                EXPOSURE_TIME, timed.setting(EXPOSURE_TIME).nearest(0.001)
+            )
+            if (rate := pick()) is not ...:
                 timed.set_setting(FRAME_RATE, rate)
             exposure = longest(timed)
             timed.set_setting(EXPOSURE_TIME, exposure)

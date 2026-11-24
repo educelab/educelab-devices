@@ -190,10 +190,14 @@ def test_ids_auto_raises_the_rate_after_a_shorter_exposure(ids):
     )
 
 
-def test_ids_held_rate_caps_the_exposure(ids):
+def test_ids_held_rate_caps_the_exposure_at_a_period_less_its_gap(ids):
+    # The gap is learned where the exposure sets the rate; with only short
+    # exposures seen, the cap is lower than it needs to be.
     camera, fake = ids
+    camera.set_setting(EXPOSURE_TIME, 1.0)
+    camera.set_setting(EXPOSURE_TIME, 0.1)
     camera.set_setting(FRAME_RATE, 2.0)
-    assert camera.setting(EXPOSURE_TIME).maximum == pytest.approx(0.5)
+    assert camera.setting(EXPOSURE_TIME).maximum == pytest.approx(0.499)
     camera.set_setting(EXPOSURE_TIME, 0.4)
     assert fake.get("AcquisitionFrameRate") == pytest.approx(2.0)
 

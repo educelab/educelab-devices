@@ -108,7 +108,7 @@ class Timing:
             return node_maximum
         if isinstance(self.frame_rate, Auto):
             return max(node_maximum, self._longest or 0.0)
-        return min(node_maximum, 1e6 / self.frame_rate)
+        return min(node_maximum, 1e6 / self.frame_rate - self._gap)
 
     def rate_range(self) -> tuple[float, float] | None:
         """``frame_rate``'s range: the rate node's, or the last one read while
@@ -204,13 +204,15 @@ class Timing:
             self.exposure = manual
         delivered = self._deliver()
         kept = self._read_exposure()
-        if kept < self.exposure * KEPT and self._node_maximum() >= self.exposure * KEPT:
+        if not self._kept(kept, self.exposure) and self._kept(
+            self._node_maximum(), self.exposure
+        ):
             self._write_node(self.exposure)
             delivered = self._deliver()
             kept = self._read_exposure()
         self.verified = kept
         self.problem = ""
-        if kept < self.exposure * KEPT:
+        if not self._kept(kept, self.exposure):
             self.problem = f"cut the exposure from {_us(self.exposure)} to {_us(kept)}"
         elif not delivered:
             self.problem = f"leave frame_rate {self.frame_rate} unheld"
@@ -234,6 +236,12 @@ class Timing:
         if not self._writable(_RATE):
             return True
         low, high = self._float_range(_RATE)
+        if self.exposure is not None:
+            # The camera needs this much past the exposure per frame (1.0 ms
+            # on the IDS, 2026-11-24); a larger figure is the link's limit.
+            gap = 1e6 / high - self._read_exposure()
+            if gap > 0:
+                self._gap = gap if self._gap == 0 else min(self._gap, gap)
         target = high if isinstance(self.frame_rate, Auto) else self.frame_rate
         if target > high * (1 + 1e-9) or target < low:
             return False
@@ -243,19 +251,15 @@ class Timing:
         return True
 
     def _deliver_mode(self) -> bool:
-        camera = self._camera
         if isinstance(self.frame_rate, Auto) and self.exposure is None:
             # Auto exposure: the camera picks both, as it was made to.
-            if camera._read_enum(_RATE_AUTO) != "Continuous":
-                camera._set_enum(_RATE_AUTO, "Continuous")
+            self._rate_automatic()
             return True
-        if camera._read_enum(_RATE_AUTO) != "Off":
-            camera._set_enum(_RATE_AUTO, "Off")
         if isinstance(self.frame_rate, Auto):
             assert self.exposure is not None
             self._learn_longest()
             return self._fit(self.exposure)
-        self._enable(True)
+        self._rate_held()
         low, high = self._float_range(_RATE)
         if not low <= self.frame_rate <= high * (1 + 1e-9):
             return False
@@ -277,7 +281,7 @@ class Timing:
             target = min(high, 1e6 / (exposure * (1 + _SLACK) + self._gap))
             if target < low:
                 break
-            self._enable(True)
+            self._rate_held()
             if abs(target - self._camera._read_float(_RATE)) > _SLACK * target:
                 self._set_float(_RATE, target)
             if self._node_maximum() >= exposure:
@@ -286,8 +290,29 @@ class Timing:
             self._gap = self._measure_gap()
         if not self._readable(self._enabled_node):
             return False
-        self._enable(False)
-        return self._node_maximum() >= exposure * KEPT
+        self._rate_off()
+        return self._kept(self._node_maximum(), exposure)
+
+    def _rate_automatic(self) -> None:
+        """The camera's own automatic rate."""
+        self._enable(True)
+        if self._camera._read_enum(_RATE_AUTO) != "Continuous":
+            self._camera._set_enum(_RATE_AUTO, "Continuous")
+
+    def _rate_held(self) -> None:
+        """A rate the driver writes: switched on, automatic mode Off. The
+        automatic mode is read-only while the rate is switched off."""
+        self._enable(True)
+        if self._camera._read_enum(_RATE_AUTO) != "Off":
+            self._camera._set_enum(_RATE_AUTO, "Off")
+
+    def _rate_off(self) -> None:
+        """No rate: the period follows the exposure. Switched off from the
+        automatic mode, since with the mode Off the CM3 keeps the held rate's
+        exposure ceiling until a pixel format write (verified 2026-11-24)."""
+        if self._rate_enabled():
+            self._rate_automatic()
+            self._enable(False)
 
     def _rate_enabled(self) -> bool:
         return not self._readable(self._enabled_node) or self._read_bool(
@@ -301,17 +326,19 @@ class Timing:
 
     def _learn_longest(self) -> None:
         """Learn, once, the longest exposure with the rate switched off, or at
-        the slowest rate where it can't be, with the rate's mode already Off."""
+        the slowest rate where it can't be."""
         if self._longest is not None:
             return
         camera = self._camera
         try:
             if self._readable(self._enabled_node):
-                was = self._read_bool(self._enabled_node)
-                self._enable(False)
+                was = self._rate_enabled()
+                self._rate_off()
                 self._longest = self._node_maximum()
-                self._enable(was)
+                if was:
+                    self._rate_held()
             else:
+                self._rate_held()
                 low, _ = self._float_range(_RATE)
                 rate = camera._read_float(_RATE)
                 self._set_float(_RATE, low)
@@ -330,6 +357,25 @@ class Timing:
                 f"set {self._enabled_node} to {on}",
                 lambda: camera._connection.set_bool(self._enabled_node, on),
             )
+
+    def close(self) -> None:
+        """Hand an `AUTO` rate back to the camera's automatic mode, so the
+        next session opens as `AUTO` too; a held rate stays, and opens as held."""
+        if self.style != "mode" or not isinstance(self.frame_rate, Auto):
+            return
+        try:
+            if not self._triggered():
+                self._rate_automatic()
+        except DeviceError as exc:
+            logger.warning("%r: frame rate not handed back: %s", self._camera, exc)
+
+    def _kept(self, kept: float, wanted: float) -> bool:
+        """Whether ``kept`` is ``wanted`` to the camera's rounding: within 1 %,
+        or within its shortest exposure (the IDS keeps 0.1 ms as 95.1 µs)."""
+        node = self._camera._exposure_node
+        assert node is not None
+        shortest = self._float_range(node)[0]
+        return kept >= wanted * KEPT or wanted - kept <= shortest
 
     # --- Node access --------------------------------------------------------------
 

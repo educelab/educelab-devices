@@ -32,6 +32,10 @@ from educelab.devices.errors import CommandRejected
 LONGEST_TRIED_S = 2.0
 # How far apart two readings of one exposure may be (the spec's 3 %).
 SIGNAL_TOLERANCE = 0.03
+# How far an exposure four times as long may read from four times the signal.
+# Sensors aren't quite linear: the IDS reads 3.77-3.86 at every level and
+# exposure tried (2026-11-24). A cut shows as far more (0.66 s of 2 s reads 1.3).
+LINEARITY_TOLERANCE = 0.07
 
 
 def manual(camera: GenICamCamera) -> None:
@@ -61,7 +65,8 @@ def longest(camera: GenICamCamera) -> float:
     """The longest exposure the camera allows now, up to `LONGEST_TRIED_S`."""
     exposure = camera.setting(EXPOSURE_TIME)
     assert exposure.maximum is not None
-    return exposure.nearest(min(exposure.maximum, LONGEST_TRIED_S))
+    # A hair under: on the IDS the maximum moves with the rate it sets itself.
+    return exposure.nearest(min(exposure.maximum * 0.9999, LONGEST_TRIED_S), "down")
 
 
 def assert_integrates(camera: GenICamCamera, exposure: float) -> None:
@@ -76,7 +81,7 @@ def assert_integrates(camera: GenICamCamera, exposure: float) -> None:
     quarter = float(camera.setting(EXPOSURE_TIME).value)  # type: ignore[arg-type]
     expected = exposure / quarter
     assert signal_ratio(capture(camera), frame) == pytest.approx(
-        expected, rel=SIGNAL_TOLERANCE
+        expected, rel=LINEARITY_TOLERANCE
     )
     camera.set_setting(EXPOSURE_TIME, exposure)
 
@@ -198,7 +203,9 @@ class GenICamTimingContract:
 
     def test_signal_does_not_depend_on_mode_history(self, timed):
         manual(timed)
-        exposure = timed.setting(EXPOSURE_TIME).nearest(0.011)
+        # A whole number of mains flicker periods (8.3 ms and 10 ms), so room
+        # light reads the same whatever the shutter (2026-11-24: 11 ms varied 4 %).
+        exposure = timed.setting(EXPOSURE_TIME).nearest(0.05)
         timed.set_setting(EXPOSURE_TIME, exposure)
         timed.set_setting(TRIGGER, "Off")
         reference = capture(timed)

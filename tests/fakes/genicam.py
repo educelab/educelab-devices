@@ -447,6 +447,8 @@ class FakeCamera:
         # the limit at that frame, for the CM3's round-trip fault.
         self.limit_writes: list[int] = []
         self.limit_at_frame: int | None = None
+        # What a timing profile remembers between writes.
+        self.timing_state: dict[str, Any] = {}
         self.arrival_latency = arrival_latency
         self.ids_nodes = ids_nodes
         self.ready_after = ready_after

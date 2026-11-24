@@ -72,9 +72,12 @@ class CM3Timing:
     sensor's (``sensor_rate`` for the whole height, faster as rows are dropped)
     and the link's (the throughput limit over the payload). The exposure ceiling
     is the period less ``readout``. A fixed rate's period sets it the same way.
-    With the rate disabled or under a trigger, it's 32 s. The rate nodes go
-    away under trigger and come back as they were. A pixel format write resets
-    the limit to the format's maximum.
+    Under a trigger it's 32 s, and so with the rate switched off, but only if
+    it was switched off from the automatic mode, or a pixel format write came
+    after: switched off with the mode ``Off``, the held rate's ceiling stays
+    (verified 2026-11-24). The automatic mode is read-only while the rate is
+    off. The rate nodes go away under trigger and come back as they were. A
+    pixel format write resets the limit to the format's maximum.
 
     Within 3 % of every ceiling the probe measured, except the 31S4C's RGB8 at
     80 MB/s (5 % short).
@@ -102,7 +105,7 @@ class CM3Timing:
             "enum",
             "Continuous",
             entries=("Off", "Continuous"),
-            access=lambda: "RO" if _triggered(camera) else "RW",
+            access=lambda: "RO" if _triggered(camera) or not enabled.value else "RW",
             compute=lambda: "Off" if _triggered(camera) else auto.value,
         )
         enabled = Node(ENABLED, "bool", True, access=free("RW"))
@@ -142,6 +145,11 @@ class CM3Timing:
         if written in (None, "PixelFormat"):
             limit.value = limit.maximum
         limit.value = min(limit.value, limit.maximum)
+        off = not camera.nodes[ENABLED].value
+        if written == ENABLED:
+            camera.timing_state["lifted"] = off and camera.nodes[AUTO].value != "Off"
+        elif written == "PixelFormat" and off:
+            camera.timing_state["lifted"] = True
 
         rate = camera.nodes[RATE]
         rate.maximum = self._fastest(camera)
@@ -160,11 +168,13 @@ class CM3Timing:
         """The frame period in µs, or None if the exposure sets it."""
         if _triggered(camera):
             return None
+        if not camera.nodes[ENABLED].value:
+            if camera.timing_state.get("lifted"):
+                return None
+            return 1e6 / float(camera.nodes[RATE].value)
         if camera.nodes[AUTO].value == "Continuous":
             return 1e6 / self._fastest(camera)
-        if camera.nodes[ENABLED].value:
-            return 1e6 / float(camera.nodes[RATE].value)
-        return None
+        return 1e6 / float(camera.nodes[RATE].value)
 
     def _resulting_rate(self, camera: "FakeCamera") -> float:
         period = self._period(camera)
@@ -180,7 +190,8 @@ class IDSTiming:
     There is no rate mode. The rate's maximum, for a whole frame, follows the
     throughput limit (``rate_tops``), and its minimum is ``slowest`` of that.
     Free-running, the longest exposure is a period at the minimum rate, up to
-    1.999 s. Under trigger it's ``trigger_longest``, the rate is read-only, and
+    1.999 s, and the rate's maximum at most one frame per exposure plus
+    ``frame_gap`` (verified 2026-11-24). Under trigger it's ``trigger_longest``, the rate is read-only, and
     a longer exposure is cut silently. A long exposure lowers the rate and a
     shorter one leaves it (``ids_nodes``).
 
@@ -203,6 +214,8 @@ class IDSTiming:
         (162, 0.659),
         (240, 0.699),
     )
+    # µs a frame takes past its exposure, where the exposure sets the rate.
+    frame_gap: float = 1000.0
     limits: tuple[int, int] = (108 * MB, 300 * MB)  # in Mono8
     found: int = 162 * MB
     round_trip_fault: bool = False
@@ -228,7 +241,8 @@ class IDSTiming:
         rate = camera.nodes[RATE]
         rate.minimum = self.slowest * whole
         fits = min(
-            whole / _whole_frames(camera), 1e6 / camera.get(camera.exposure_node)
+            whole / _whole_frames(camera),
+            1e6 / (camera.get(camera.exposure_node) + self.frame_gap),
         )
         rate.maximum = max(rate.minimum, fits)
         rate.value = min(max(rate.value, rate.minimum), rate.maximum)

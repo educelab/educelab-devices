@@ -130,12 +130,23 @@ def test_cm3_fixed_rate_ceiling(cm3):
     assert ceiling(cm3) == pytest.approx(99.72 * MS, rel=0.01)
 
 
-def test_cm3_rate_disabled_or_triggered_allows_32_s(cm3):
-    cm3.write("AcquisitionFrameRateAuto", "Off")
+def test_cm3_rate_switched_off_from_automatic_allows_32_s(cm3):
     cm3.write("AcquisitionFrameRateEnabled", False)
     assert ceiling(cm3) == 32_000_000
-    cm3.write("AcquisitionFrameRateEnabled", True)
-    cm3.write("AcquisitionFrameRateAuto", "Continuous")
+    assert cm3.access("AcquisitionFrameRateAuto") == "RO"
+
+
+def test_cm3_rate_switched_off_from_held_keeps_its_ceiling_until_a_format_write(cm3):
+    # Verified on a 50S5M, 2026-11-24.
+    cm3.write("AcquisitionFrameRateAuto", "Off")
+    cm3.write("AcquisitionFrameRate", 10.0)
+    cm3.write("AcquisitionFrameRateEnabled", False)
+    assert ceiling(cm3) == pytest.approx(99.72 * MS, rel=0.01)
+    cm3.write("PixelFormat", "Mono16")
+    assert ceiling(cm3) == 32_000_000
+
+
+def test_cm3_triggered_allows_32_s(cm3):
     set_trigger(cm3, True)
     assert ceiling(cm3) == 32_000_000
 

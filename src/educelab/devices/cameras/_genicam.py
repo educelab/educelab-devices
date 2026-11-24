@@ -708,6 +708,8 @@ class GenICamCamera(FrameCamera):
         """Let go of the camera, collecting what went wrong."""
         problems = []
         exposure = self._drain_exposure()
+        if self._timing is not None and self._conn is not None:
+            self._timing.close()
         conn, self._conn = self._conn, None
         self._descriptors = {}
         self._fixed_balance = None

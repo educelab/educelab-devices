@@ -135,6 +135,9 @@ Verified 2026-11-04 with `arv-tool-0.8` on macOS and through the driver on Asahi
 - **A too-long write at 300 MB/s is ignored silently.** Through arv-tool, writing 1.999 s at 300 MB/s left the old exposure in place with no error. The driver's own range check refuses it with `ValueError`, since `ExposureTime`'s range already shows the 1.431 s maximum.
 - For long exposures (e.g. narrowband UV), leave the limit at 162 MB/s or below; exposure range matters more there than frame rate.
 - **Software trigger lowers the ceiling to about 0.6–0.7 s.** Under `"Software"`, `ExposureTime`'s maximum fell to 0.698 s at 240 MB/s, 0.659 s at 162 and 0.597 s at 108, and `AcquisitionFrameRate`'s maximum fell with it (11.74 to 9.33 Hz at 240). A 1.5 s exposure set free-running read 0.659 s after the switch, with no error, and frames carried 0.659 s. Writing 1.5 s back was refused (`USB3Vision write_memory error`), even with acquisition stopped, and so were rate writes. Back at `"Off"`, the 2 s ceiling and the old rate range returned. So an exposure over about 0.6 s needs free-running. Verified 2026-11-23, Aravis, Mono8.
+  - It's the camera's own: through raw Aravis with no stream, `TriggerMode = On` cut the maximum to the same values with either `TriggerSelector`, and lowering the rate first changed nothing. IDS documents the rate under trigger as a read-only maximum trigger frequency.
+  - By signal, a triggered frame with 1.5 s asked matched free-running 0.659 s to 1.000; free-running 1.5 s read 2.0× that.
+  - The `LongExposure` user set in the uEye+ description file isn't implemented on this model (only `Default`, `UserSet0`, `UserSet1`), and loading it fails. Verified 2026-11-24.
 - **No rate mode.** `AcquisitionFrameRateAuto` and `AcquisitionFrameRateEnabled` don't exist, and `AcquisitionFrameRateTargetEnable` reads false. Height and decimation raise the rate's maximum but not the rate ([usb3-vision.md](usb3-vision.md#geometry-roi-binning-decimation)), and a 40 ms exposure was kept by signal through half height and a tenth. Verified 2026-11-23.
 
 ## State and recovery
@@ -175,6 +178,8 @@ ARAVIS_SERIAL=4110091493 pytest -m hardware tests/test_aravis_hardware.py -s
 6. The hardware tests pass: 20 passed, 1 skipped, with the multi-camera tests deselected or skipped when it is the only camera of its model.
 
 ### Last run
+
+2026-11-24, macOS (arm64), Python 3.12, Aravis 0.8.36, Mono8: the software-trigger ceiling checked through raw Aravis and by signal, as in [Frame rate](#frame-rate). The camera was left at 162 MB/s, 15 ms, trigger `"Off"`.
 
 2026-11-23, macOS (arm64), Python 3.12, Aravis 0.8.36, Mono8, with four CM3-U3-50S5M on the same hub: the exposure-integrity probe (`conductor/tracks/cm3-exposure_20261120/probe/`, runs `160416` and `160710`), as in [Frame rate](#frame-rate), [Software trigger](#software-trigger) and [Hazards](#hazards). The camera was left at 162 MB/s and 15 ms.
 

@@ -76,15 +76,35 @@ Nothing moves during a camera's run.
 
 ### Decision stop
 
-- [ ] Whether the camera can be "set back" to the requested exposure and `frame_rate`,
-  given the table from (c) of which writes move which ranges.
-- [ ] Preview's rate under `frame_rate = None`: run faster, or hold the whole image's
-  rate (from (d)).
-- [ ] What happens when the camera trims an exposure: keep the state and raise, or undo
-  the write.
-- [ ] Which nodes a trigger switch must set, from (a) and (b).
-- [ ] The FLIR and IDS numbers for the fake's profiles.
-- [ ] ADR 0007's amendment worded, and whether a new ADR is needed.
+Decided by the maintainer, 2026-11-24:
+
+- [x] **Set back: yes.** No range is ever stale, so after a write that affects timing the
+  module reads the exposure and rate back and rewrites them. On the CM3s every silent
+  cut came from the automatic rate, and fitting the rate avoids them.
+- [x] **Preview under `frame_rate = None` fits the rate** to the fastest the exposure
+  allows: 40.5 ms frames against 52.6 ms held, with the exposure kept in every geometry.
+- [x] **A trimmed exposure undoes the write** that caused it and raises `CommandRejected`
+  naming both settings, so the camera never sits in a state other than the one asked.
+- [x] **Trigger switches:**
+  - **CM3s:** no node writes. The camera drops its rate nodes under trigger and restores
+    its rate mode at `"Off"`; the module re-checks and reapplies `frame_rate`.
+  - **IDS:** before switching to `"Software"`, the exposure is checked against the
+    triggered ceiling, and an exposure over it raises as above. An exposure written
+    under trigger over the ceiling raises too. Over about 0.6 s, the IDS must free-run.
+- [x] **The fake's profiles take the numbers as measured** (Probe results):
+  - **50S5M:** 52.27 ms at 19 Hz at its maximum limit, 124 ms at 80 MB/s, Mono8
+    27.87 ms, 32 s triggered or with the rate disabled, and the bright state.
+  - **31S4C:** 32.01 ms in Mono16 and 47.27 ms in RGB8 at its maximum limit.
+  - **IDS:** free-running 2.0 s at 162 MB/s or below, 1.40 s at 240 and 1.43 s at 300;
+    triggered 0.598 s at 108, 0.659 s at 162 and 0.699 s at 240; no rate mode.
+- [x] **ADR 0007's amendment**, and a new ADR 0008, "Timing settings are held, not just
+  written": the core treats exposure and `frame_rate` as requests it checks after
+  every change that affects timing, and raises rather than accept a cut. The
+  amendment:
+  > *Amended 2026-11-24.* Preview frames carry the same exposure guarantees as
+  > captures: the camera integrates the exposure requested, or the request raises.
+  > Preview no longer manages the frame rate; the `frame_rate` setting governs it in
+  > preview as in capture.
 - [x] Throughput-limit writes on a camera in `"Software"` trigger mode always pause
   acquisition, so a round trip can't leave the next frame bright (maintainer,
   2026-11-23; see [The bright state](#the-bright-state-throughput-limit-round-trips)).
@@ -341,6 +361,17 @@ five cameras open so the idle share is pgs-scan's 80 MB/s).
   0.659 s after the switch, and frames carried 0.659 s. Writing 1.5 s back was refused,
   even with acquisition stopped, and so were rate writes. Back at `"Off"`, the 2 s
   ceiling returned.
+  - **Verified 2026-11-24:** it's the camera's own, not the driver's. Through raw
+    Aravis with no stream, `TriggerMode = On` cut the maximum to the same values
+    (0.598, 0.659, 0.699 s), with `TriggerSelector` `FrameStart` or `ExposureStart`,
+    and with the rate lowered to 0.5 Hz beforehand.
+  - **By signal:** a triggered frame with 1.5 s asked matched free-running 0.659 s to
+    1.000, while free-running 1.5 s read 2.0× that.
+  - **No way around it found:** its `LongExposure` user set is listed in the shared
+    uEye+ description file but isn't implemented on this model. IDS's manual says only
+    that under trigger the rate is a read-only maximum trigger frequency.
+  - **Not seen before** because every long IDS exposure so far (1.9 s through arv-tool,
+    PGS Spectral's 971 ms UV) was free-running.
 - **Geometry (d):** 40 ms was kept by node and signal through half height and a tenth,
   in every rate mode. Decimation's 1.37× is the probe's fault: it compared the
   decimated frame against the whole one subsampled in both directions, but the IDS

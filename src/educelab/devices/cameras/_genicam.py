@@ -1538,10 +1538,13 @@ class GenICamCamera(FrameCamera):
                 triggered_at = self._first_fire_after(arrival / 1e9)
         if triggered_at is not None:
             frame_time, source = triggered_at, "trigger"
-        elif self._timestamp_offset is None:
-            frame_time = host_time() - exposure
         else:
-            frame_time = self._timestamp_offset + device_ns / 1e9 - exposure
+            end = (
+                host_time()
+                if self._timestamp_offset is None
+                else self._timestamp_offset + device_ns / 1e9
+            )
+            frame_time = end - self._exposure_of(end, exposure)
         timestamp = datetime.fromtimestamp(frame_time, UTC)
         if not_before is not None and timestamp < not_before:
             logger.debug("%r: dropping a frame from %s", self, timestamp)
@@ -1555,6 +1558,14 @@ class GenICamCamera(FrameCamera):
             missing_trailer=missing_trailer,
             timestamp_source=source,
         )
+
+    def _exposure_of(self, end: float, exposure: float) -> float:
+        """How long a frame ending at ``end`` exposed for, at most: a free-running
+        frame in flight when the exposure was shortened integrated the old one."""
+        if self._software_trigger:
+            return exposure
+        before = self._timing_now.exposure_in_flight(end)
+        return exposure if before is None else max(exposure, before / _US_PER_S)
 
     def _first_fire_after(self, arrival: float) -> float | None:
         """When the trigger that exposed a frame arriving at ``arrival`` fired,

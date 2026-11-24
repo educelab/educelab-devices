@@ -255,6 +255,22 @@ Done together, since they share one module (`cameras/_timing.py`):
 
 ### Hardware runs owed
 
+Partial run, 2026-11-24 (Aravis; 50S5M 0135D4E2, 31S4C 01267ABD, IDS 4110091493):
+
+- Found and fixed: a free-running frame in flight when the exposure was shortened
+  passed `not_before` and carried the new exposure (50S5M, 56 ms to 2 ms). Frames that
+  could be that one are now dated by the old exposure. The contract now subtracts a
+  frame at the shortest exposure: the CM3s sit 15 counts up in Mono8.
+- 50S5M: linear to 2 s in Mono8 and Mono16, free-running and triggered (4.00-4.10
+  over 4x). Six of seven timing tests pass; throughput_limit stalls (below).
+- Open: with the rate off (2 s, AUTO), the 50S5M stops sending at the minimum limit
+  (5.0 MB/s), and often still at the maximum after it. Reproduced through
+  `set_setting`; restarts alone don't stall. Not yet understood.
+- 31S4C: not run usefully. GainAuto had left it at 21.9 dB, so it saturates even at
+  its smallest aperture; the contract should set gain low too. Unknown-speed cable.
+- IDS: five of seven passed, while the CM3 apertures were being changed (4.43 and
+  3.27 where it measured 3.84 still). Rerun.
+
 - [ ] The timing contract through Aravis on the five CM3-U3-50S5Ms, the CM3-U3-31S4C and
   the IDS. On one 50S5M and the IDS, also through Spinnaker or GenTL where installed.
   It needs a dim, still scene: some pixels must stay mid-scale at 2 s.

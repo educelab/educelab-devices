@@ -4,9 +4,10 @@ history of mode switches (cm3-exposure_20261120).
 
 A subclass provides ``timed``, an open camera looking at a still scene with
 detail from dark to bright (`fakes.genicam.log_scene` on a fake). Signal is
-compared between two frames on the pixels mid-scale in both, so it needs no
-calibration. On hardware the scene must be dim enough that the longest
-exposure tried (up to `LONGEST_TRIED_S`) leaves some pixels mid-scale.
+compared between two frames on the pixels mid-scale in both, above a frame at
+the shortest exposure, so it needs no calibration. On hardware the scene must
+be dim enough that the longest exposure tried (up to `LONGEST_TRIED_S`) leaves
+some pixels mid-scale.
 """
 
 from collections.abc import Callable
@@ -51,14 +52,27 @@ def capture(camera: GenICamCamera) -> Frame:
     return camera.capture_frame(not_before=fresh)
 
 
-def signal_ratio(reference: Frame, frame: Frame) -> float:
-    """The frame's signal over the reference's, on pixels mid-scale in both,
-    each as a fraction of its own format's full scale."""
-    a = reference.pixels.astype(float) / reference.metadata["full_scale"]
-    b = frame.pixels.astype(float) / frame.metadata["full_scale"]
-    lit = (np.minimum(a, b) > 0.05) & (np.maximum(a, b) < 0.9)
+def dark(camera: GenICamCamera) -> Frame:
+    """A frame at the shortest exposure, as the black level: the CM3s sit 15
+    counts up in Mono8 (2026-11-24), enough to pull 4x down to 3."""
+    exposure = camera.setting(EXPOSURE_TIME)
+    camera.set_setting(EXPOSURE_TIME, exposure.minimum)
+    frame = capture(camera)
+    camera.set_setting(EXPOSURE_TIME, exposure.value)
+    return frame
+
+
+def signal_ratio(reference: Frame, frame: Frame, black: Frame) -> float:
+    """The frame's signal over the reference's, above the black level, on pixels
+    mid-scale in both, each as a fraction of its own format's full scale."""
+
+    def scaled(f: Frame) -> np.ndarray:
+        return f.pixels.astype(float) / f.metadata["full_scale"]
+
+    a, b, k = scaled(reference), scaled(frame), scaled(black)
+    lit = (np.minimum(a, b) - k > 0.02) & (np.maximum(a, b) < 0.9)
     assert lit.any(), "no pixel is mid-scale in both frames: dim the scene"
-    return float(b[lit].mean() / a[lit].mean())
+    return float((b - k)[lit].mean() / (a - k)[lit].mean())
 
 
 def longest(camera: GenICamCamera) -> float:
@@ -75,12 +89,13 @@ def assert_integrates(camera: GenICamCamera, exposure: float) -> None:
     assert camera.setting(EXPOSURE_TIME).value == pytest.approx(exposure, rel=0.01)
     frame = capture(camera)
     assert frame.metadata[EXPOSURE_TIME] == pytest.approx(exposure, rel=0.01)
+    black = dark(camera)
     camera.set_setting(
         EXPOSURE_TIME, camera.setting(EXPOSURE_TIME).nearest(exposure / 4)
     )
     quarter = float(camera.setting(EXPOSURE_TIME).value)  # type: ignore[arg-type]
     expected = exposure / quarter
-    assert signal_ratio(capture(camera), frame) == pytest.approx(
+    assert signal_ratio(capture(camera), frame, black) == pytest.approx(
         expected, rel=LINEARITY_TOLERANCE
     )
     camera.set_setting(EXPOSURE_TIME, exposure)
@@ -208,6 +223,7 @@ class GenICamTimingContract:
         exposure = timed.setting(EXPOSURE_TIME).nearest(0.05)
         timed.set_setting(EXPOSURE_TIME, exposure)
         timed.set_setting(TRIGGER, "Off")
+        black = dark(timed)
         reference = capture(timed)
         limit = timed.settings().get(THROUGHPUT_LIMIT)
 
@@ -234,7 +250,7 @@ class GenICamTimingContract:
         readings = {}
         for label, step in steps:
             step()
-            readings[label] = signal_ratio(reference, capture(timed))
+            readings[label] = signal_ratio(reference, capture(timed), black)
         assert readings == pytest.approx(
             dict.fromkeys(readings, 1.0), rel=SIGNAL_TOLERANCE
         )

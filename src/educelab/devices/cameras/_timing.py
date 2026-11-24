@@ -72,6 +72,9 @@ class Timing:
         # The period less the longest exposure, last measured with a rate set.
         self._gap = 0.0
         self._range: tuple[float, float] | None = None
+        # The last exposure write (host time) and the exposure frames had before
+        # it, which the frame then in flight integrated.
+        self._written: tuple[float, float] | None = None
 
     # --- Opening ------------------------------------------------------------------
 
@@ -117,6 +120,18 @@ class Timing:
             return self.verified
         node = self._camera._exposure_node
         return None if node is None else self._camera._read_optional_float(node)
+
+    def exposure_in_flight(self, end: float) -> float | None:
+        """The exposure, in the node's unit, a free-running frame whose exposure
+        ended at host time ``end`` may have had from before the last write: one
+        ending before the write, or the first to end after it, the frame in
+        flight then. None for any other frame."""
+        if self._written is None:
+            return None
+        written_at, before = self._written
+        if end >= written_at:
+            self._written = None
+        return before
 
     def period(self) -> float:
         """Seconds from one frame to the next, or 0 if the camera doesn't say."""
@@ -386,6 +401,10 @@ class Timing:
         # Clamp, so a limit that went through the unit conversion still fits;
         # a longer request is then caught by the read-back.
         native = min(max(exposure, low), high)
+        if self.verified is not None:
+            from educelab.devices.cameras._genicam import host_time  # circular
+
+            self._written = (host_time(), self.verified)
         camera._call(
             f"set {node}",
             lambda: camera._connection.set_float(node, native),

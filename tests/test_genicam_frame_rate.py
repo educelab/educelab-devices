@@ -2,6 +2,8 @@
 undoing a write the camera would cut the exposure for (cm3-exposure_20261120),
 on fakes with the probe's measured timing."""
 
+from datetime import UTC, datetime
+
 import pytest
 
 from educelab.devices.cameras import (
@@ -13,7 +15,7 @@ from educelab.devices.cameras import (
     GenICamCamera,
 )
 from educelab.devices.errors import CommandRejected
-from fakes.genicam import FakeBackend, FakeCamera, cm3_50s5m, ids_u3_36p
+from fakes.genicam import FakeBackend, FakeCamera, FrameSpec, cm3_50s5m, ids_u3_36p
 from fakes.timing import CM3_50S5M_TIMING, IDS_U3_36P_TIMING
 
 SERIAL = "20298452"
@@ -267,3 +269,31 @@ def test_a_limit_written_on_the_trigger_pauses_acquisition(cm3):
     fake.start = lambda: (starts.append(fake.get("DeviceLinkThroughputLimit")), start())
     camera.set_setting(THROUGHPUT_LIMIT, 80.0)
     assert starts and starts[-1] == pytest.approx(80e6, rel=0.001)
+
+
+def test_the_frame_in_flight_when_the_exposure_is_shortened_is_stale():
+    # The 50S5M's frame ending 26 ms after 56 ms became 2 ms had integrated
+    # 56 ms; the next was 2 ms (2026-11-24).
+    fake = FakeCamera(SERIAL, auto=False)
+    with opened(fake) as camera:
+        camera.set_setting(EXPOSURE_TIME, 0.1)
+        request = datetime.now(UTC)
+        camera.set_setting(EXPOSURE_TIME, 0.01)
+        written = fake.device_time_ns()
+        in_flight, next_end = written + 20_000_000, written + 30_000_000
+        fake.queue_frames(FrameSpec(in_flight), FrameSpec(next_end))
+        frame = camera.capture_frame(not_before=request)
+        assert frame.metadata["stale_frames"] == 1
+        assert frame.metadata["device_timestamp_ns"] == next_end
+
+
+def test_a_frame_from_before_a_shortened_exposure_is_dated_by_the_old_one():
+    fake = FakeCamera(SERIAL, auto=False)
+    with opened(fake) as camera:
+        camera.set_setting(EXPOSURE_TIME, 0.1)
+        end = fake.device_time_ns()
+        camera.set_setting(EXPOSURE_TIME, 0.01)
+        fake.queue_frames(FrameSpec(end))
+        frame = camera.capture_frame()
+        start = camera.timestamp_offset + end / 1e9 - 0.1
+        assert frame.timestamp.timestamp() == pytest.approx(start, abs=1e-6)

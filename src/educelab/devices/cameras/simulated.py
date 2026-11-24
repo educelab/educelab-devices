@@ -21,6 +21,7 @@ from educelab.devices.cameras.base import (
     SENSOR_HEIGHT,
     SENSOR_WIDTH,
     WIDTH,
+    Auto,
     CameraFile,
     FileCamera,
     Frame,
@@ -190,7 +191,7 @@ class SimulatedCamera(FrameCamera):
     def _settings(self) -> Mapping[str, Setting]:
         return self._store
 
-    def _set_setting(self, name: str, value: SettingValue) -> None:
+    def _set_setting(self, name: str, value: SettingValue | Auto) -> None:
         logger.debug("%s = %r", name, value)
         self._store[name] = dataclasses.replace(self._store[name], value=value)
         locks = {**_AUTO_LOCKS, _BALANCE_AUTO: _BALANCE_RATIOS}
@@ -382,7 +383,7 @@ class SimulatedFileCamera(FileCamera):
     def _settings(self) -> Mapping[str, Setting]:
         return self._store
 
-    def _set_setting(self, name: str, value: SettingValue) -> None:
+    def _set_setting(self, name: str, value: SettingValue | Auto) -> None:
         logger.debug("%s = %r", name, value)
         self._store[name] = dataclasses.replace(self._store[name], value=value)
 

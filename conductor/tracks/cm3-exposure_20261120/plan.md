@@ -114,6 +114,19 @@ Decided by the maintainer, 2026-11-24:
   contract checks it by signal on hardware, since no node shows it (maintainer,
   2026-11-23).
 
+### Added at Phase 3's start (maintainer, 2026-11-24)
+
+- [x] **"Fastest" is `AUTO`, not `None`.** `set_setting` can't take `None`, and `None`
+  already means "a state the setting can't express". A new `AUTO` value
+  (`educelab.devices.settings`) is taken only by settings with `accepts_auto`, and a
+  setting in that state reads `AUTO`. `frame_rate` is the first. `AUTO` means "the
+  library chooses", as documented for each setting; it isn't an alias for a camera's
+  auto node (`frame_rate = AUTO` is not the CM3's `AcquisitionFrameRateAuto`). A
+  canonical setting takes `AUTO` only where that holds across cameras, and absorbs only
+  the on/off switch; the camera's other auto controls keep their native names. ADR 0008
+  records this. Moving `ExposureAuto`, `GainAuto` and white balance onto `AUTO` is an
+  issue, not this track.
+
 ## Phase 2: Fake and Contracts
 
 ### Tasks
@@ -168,7 +181,7 @@ Decided by the maintainer, 2026-11-24:
 
 ### Tasks
 
-- [ ] Task 3.1: The timing module, private to the GenICam core:
+- [~] Task 3.1: The timing module, private to the GenICam core:
   - records the requested exposure and `frame_rate`
   - checks the camera against them after open, after writes flagged as affecting timing
     (through `_set_setting`), after restarts (through `_acquisition_paused`), and at
@@ -178,8 +191,8 @@ Decided by the maintainer, 2026-11-24:
   read back. A trimmed exposure raises `CommandRejected` as decided at the stop.
 - [ ] Task 3.3: The `frame_rate` setting on the CM3s and the IDS:
   - opens as found
-  - `None` is the fastest the exposure allows, a number is held
-  - the IDS's `_raise_frame_rate` becomes what `None` means there
+  - `AUTO` is the fastest the exposure allows, a number is held
+  - the IDS's `_raise_frame_rate` becomes what `AUTO` means there
   - `_SELF_SLOWING_VENDORS` stays as the switch inside the module
 - [ ] Task 3.4: Trigger switches set the rate-mode nodes (and whatever Phase 1 found) to
   a known state. Switching back to `"Off"` reapplies the recorded `frame_rate`.
@@ -199,7 +212,7 @@ Decided by the maintainer, 2026-11-24:
 ### Tasks
 
 - [ ] Task 4.1: `el-devices preview` gains:
-  - keys to step the exposure up and down and to cycle `frame_rate` (`None` and a few
+  - keys to step the exposure up and down and to cycle `frame_rate` (`AUTO` and a few
     fixed rates)
   - an overlay showing the requested and verified exposure and `resulting_frame_rate`
 - [ ] Task 4.2: Write `docs/exposure.md` and `docs/multi-camera.md`, trim

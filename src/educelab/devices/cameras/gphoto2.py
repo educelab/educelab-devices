@@ -58,7 +58,7 @@ from educelab.devices.errors import (
     NotConnected,
     import_optional,
 )
-from educelab.devices.settings import Setting, SettingValue
+from educelab.devices.settings import Auto, Setting, SettingValue
 
 __all__ = ["GPhoto2Camera", "GPhoto2FocusDrive", "focus_settle_s", "shutter_seconds"]
 
@@ -493,7 +493,9 @@ class GPhoto2Camera(FileCamera):
         self._sources[setting.name] = (widget.name, canonical)
         return setting
 
-    def _set_setting(self, name: str, value: SettingValue) -> None:
+    def _set_setting(self, name: str, value: SettingValue | Auto) -> None:
+        # No DSLR setting accepts AUTO, so validation never lets it through.
+        assert not isinstance(value, Auto)
         widget, to_native = self._writers[name]
         native = to_native(value)
         logger.debug("%r %s = %r (%s)", self, name, value, native)

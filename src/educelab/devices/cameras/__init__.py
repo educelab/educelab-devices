@@ -10,6 +10,7 @@ from educelab.devices.cameras._preview import HostCrop, host_crop
 from educelab.devices.cameras.aravis import AravisCamera
 from educelab.devices.cameras.base import (
     APERTURE,
+    AUTO,
     CANONICAL_UNITS,
     EXPOSURE_TIME,
     GAIN,
@@ -19,6 +20,7 @@ from educelab.devices.cameras.base import (
     SENSOR_HEIGHT,
     SENSOR_WIDTH,
     WIDTH,
+    Auto,
     Camera,
     CameraFile,
     FileCamera,
@@ -42,6 +44,7 @@ from educelab.devices.cameras.spinnaker import SpinnakerCamera, SpinnakerSystem
 
 __all__ = [
     "APERTURE",
+    "AUTO",
     "CANONICAL_UNITS",
     "EXPOSURE_TIME",
     "GAIN",
@@ -54,6 +57,7 @@ __all__ = [
     "TRIGGER",
     "WIDTH",
     "AravisCamera",
+    "Auto",
     "Camera",
     "CameraFile",
     "FileCamera",

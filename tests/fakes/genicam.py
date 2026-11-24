@@ -18,7 +18,7 @@ import time
 from collections import deque
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 import numpy as np
 import numpy.typing as npt
@@ -27,6 +27,9 @@ from educelab.devices.cameras import _genicam
 from educelab.devices.cameras._genicam import BufferStatus
 from educelab.devices.device import DeviceInfo
 from educelab.devices.errors import DeviceBusy, DeviceError, DeviceTimeout
+
+if TYPE_CHECKING:
+    from fakes.timing import Timing
 
 __all__ = [
     "PFNC",
@@ -39,8 +42,10 @@ __all__ = [
     "FrameSpec",
     "Node",
     "cm3_31s4c",
+    "cm3_50s5m",
     "frame_bytes",
     "frame_shape",
+    "ids_u3_36p",
     "payload_size",
 ]
 
@@ -120,6 +125,9 @@ PFNC = {
     "Mono10g40IDS": 0x4000000F,
 }
 
+# The CM3-U3-50S5M's PixelFormat entries (spinnaker.md).
+CM3_50S5M_FORMATS = ("Mono8", "Mono12Packed", "Mono12p", "Mono16")
+
 # The CM3-U3-31S4C's PixelFormat entries, in its order (spinnaker.md).
 CM3_31S4C_FORMATS = (
     "Mono8",
@@ -196,6 +204,33 @@ def cm3_31s4c(
     return camera
 
 
+def cm3_50s5m(
+    serial: str = "20298452", *, width: int = 16, height: int = 12, **options: Any
+) -> "FakeCamera":
+    """A Chameleon3 CM3-U3-50S5M (spinnaker.md), small by default."""
+    options.setdefault("formats", CM3_50S5M_FORMATS)
+    options.setdefault("vendor", "Point Grey Research")
+    options.setdefault("firmware", "1.12.3.00")
+    options.setdefault("usb_speed", "SuperSpeed")
+    options.setdefault("without", ("DeviceLinkSpeed",))
+    options.setdefault("sharpness", True)
+    return FakeCamera(
+        serial, "Chameleon3 CM3-U3-50S5M", width=width, height=height, **options
+    )
+
+
+def ids_u3_36p(
+    serial: str = "4110091493", *, width: int = 16, height: int = 12, **options: Any
+) -> "FakeCamera":
+    """An IDS U3-36PxXCP-M (ids-u3-36p0xcp.md), small by default."""
+    options.setdefault("formats", ("Mono8", "Mono10g40IDS"))
+    options.setdefault("vendor", "IDS Imaging Development Systems GmbH")
+    options.setdefault("firmware", "3.90.27889")
+    options.setdefault("auto", False)
+    options.setdefault("ids_nodes", True)
+    return FakeCamera(serial, "U3-36PxXCP-M", width=width, height=height, **options)
+
+
 class FakeCameraError(Exception):
     """A library-neutral failure, translated by each library's fake."""
 
@@ -251,6 +286,9 @@ class FakeFrame:
     pixel_format: str
     pixels: npt.NDArray[Any] = field(repr=False)
     arrival_ns: int | None = None
+    # The exposure the sensor integrated, which a known fault can make differ
+    # from the node.
+    exposure_us: float = 0.0
     released: bool = False
 
     # Written over a buffer's pixels when it is released.
@@ -331,6 +369,14 @@ class FakeCamera:
             ``Blue``), as on the CM3-U3-31S4C: the ratios run from 0.25 to 4,
             are writable only while auto is ``Off``, and every node is
             unavailable in Mono formats.
+        timing: A model's timing profile (`fakes.timing`): its exposure
+            ceiling in each state, cut silently as the camera does, and its
+            known faults. Replaces ``rate_auto``, ``rate_caps_exposure`` and
+            ``limit_shrinks``.
+        scene: What the sensor sees, as a fraction of full scale per second at
+            unity gain: one level, or an array the size of the whole image.
+            Pixels are then scene × integrated exposure × gain, clipped at
+            the model's full scale. None paints each frame with its number.
     """
 
     # Made-up figures, roughly a USB3 camera; nothing tests them against hardware.
@@ -378,7 +424,17 @@ class FakeCamera:
         sharpness: bool | Iterable[str] = False,
         color_filter: str | None = None,
         white_balance: bool = False,
+        timing: "Timing | None" = None,
+        scene: float | npt.NDArray[Any] | None = None,
     ) -> None:
+        if timing is not None and (rate_auto or rate_caps_exposure or limit_shrinks):
+            raise ValueError("a timing profile replaces the made-up rate models")
+        self.timing = timing
+        self.scene = scene
+        # Throughput limits written on the trigger since the last frame, and
+        # the limit at that frame, for the CM3's round-trip fault.
+        self.limit_writes: list[int] = []
+        self.limit_at_frame: int | None = None
         self.arrival_latency = arrival_latency
         self.ids_nodes = ids_nodes
         self.ready_after = ready_after
@@ -655,12 +711,16 @@ class FakeCamera:
                     access=when_off("AcquisitionFrameRateAuto"),
                 )
             )
+        if timing is not None:
+            nodes += timing.nodes(self)
         dropped = set(without)
         if ids_nodes:
             dropped.add("AcquisitionResultingFrameRate")
         self.nodes = {n.name: n for n in nodes if n.name not in dropped}
         # The image area at decimation 1, which the sensor nodes may exceed.
         self.full_size = (width, height)
+        if timing is not None:
+            timing.retime(self, None)
 
     def __repr__(self) -> str:
         return f"<FakeCamera {self.serial}>"
@@ -788,6 +848,15 @@ class FakeCamera:
         if name == "PixelFormat" and self.limit_shrinks:
             limit = self.nodes["DeviceLinkThroughputLimit"]
             limit.maximum = limit.value = self.THROUGHPUT_MAX
+        if self.timing is not None:
+            self.timing.retime(self, name)
+            if (
+                name == "DeviceLinkThroughputLimit"
+                and self.timing.round_trip_fault
+                and self.streaming
+                and self.triggered
+            ):
+                self.limit_writes.append(self.get(name))
 
     def execute(self, name: str) -> None:
         self._require_open()
@@ -805,6 +874,7 @@ class FakeCamera:
             raise FakeCameraError("state", f"camera {self.serial} is already acquiring")
         self.streaming = True
         self.sending = True
+        self._mark_frame()
 
     def stop(self) -> None:
         self._maybe_fail("stop")
@@ -843,15 +913,20 @@ class FakeCamera:
             if timestamp is None and self.ready_after is not None:
                 ready = fresh if previous is None else previous
                 timestamp = ready + round(self.ready_after * 1e9)
+        exposure_us = (
+            self.get(self.exposure_node) if self.has(self.exposure_node) else 0
+        )
+        exposure_us *= self._round_trip_factor()
         if timestamp is None:
-            exposure_us = (
-                self.get(self.exposure_node) if self.has(self.exposure_node) else 0
-            )
             timestamp = fresh + round(exposure_us * 1000)
         self.frames_grabbed += 1
         pixel_format = self.get("PixelFormat")
         dtype = LAYOUTS[pixel_format][0]
         shape = frame_shape(pixel_format, self.width, self.height)
+        if self.scene is None:
+            pixels = np.full(shape, self.frames_grabbed % 200, dtype=dtype)
+        else:
+            pixels = self._scene_pixels(pixel_format, shape, exposure_us)
         arrival_ns = None
         if self.arrival_latency is not None:
             arrival_ns = round(
@@ -863,8 +938,9 @@ class FakeCamera:
             timestamp,
             spec.status,
             pixel_format,
-            np.full(shape, self.frames_grabbed % 200, dtype=dtype),
+            pixels,
             arrival_ns,
+            exposure_us,
         )
         self.held.append(frame)
         self.frame_handed_out_at = time.perf_counter()
@@ -890,6 +966,46 @@ class FakeCamera:
         self._require_attached()
         if not self.opened:
             raise FakeCameraError("state", f"camera {self.serial} isn't open")
+
+    def _mark_frame(self) -> None:
+        self.limit_writes = []
+        if self.has("DeviceLinkThroughputLimit"):
+            self.limit_at_frame = self.get("DeviceLinkThroughputLimit")
+
+    def _round_trip_factor(self) -> float:
+        """How much longer the sensor integrates than the node says, after the
+        CM3's throughput-limit round trip on its trigger (plan.md, The bright
+        state): the limit returned to over the one written before it."""
+        writes, at = self.limit_writes, self.limit_at_frame
+        self._mark_frame()
+        if len(writes) >= 2 and writes[-1] == at and writes[-2] < writes[-1]:
+            return writes[-1] / writes[-2]
+        return 1.0
+
+    def _scene_pixels(
+        self, pixel_format: str, shape: tuple[int, ...], exposure_us: float
+    ) -> npt.NDArray[Any]:
+        gain = self.get("Gain") if self.has("Gain") else (1.0 if self.ids_nodes else 0)
+        factor = gain if self.ids_nodes else 10 ** (gain / 20)
+        scene = np.asarray(self.scene, dtype=float)
+        if scene.ndim:
+            dv, dh, y, x = (
+                self.get(n) if self.has(n) else d
+                for n, d in (
+                    ("DecimationVertical", 1),
+                    ("DecimationHorizontal", 1),
+                    ("OffsetY", 0),
+                    ("OffsetX", 0),
+                )
+            )
+            scene = scene[::dv, ::dh][y : y + self.height, x : x + self.width]
+        full = _genicam.full_scale(pixel_format, self.model)
+        level = np.rint(np.clip(scene * exposure_us / 1e6 * factor, 0, 1) * full)
+        if level.ndim and level.shape == shape[:2]:
+            level = level.reshape(level.shape + (1,) * (len(shape) - 2))
+        elif level.ndim:
+            level = np.rint(level.mean())
+        return np.broadcast_to(level, shape).astype(LAYOUTS[pixel_format][0])
 
     def _fit_frame_rate(self, exposure_us: float) -> None:
         """Lower the frame rate to fit the exposure, but never raise it."""

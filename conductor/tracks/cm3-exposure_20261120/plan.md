@@ -118,12 +118,17 @@ Decided by the maintainer, 2026-11-24:
 
 ### Tasks
 
-- [ ] Task 2.1: Add an opt-in scene and timing profile to the shared fake
+- [x] Task 2.1: Add an opt-in scene and timing profile to the shared fake
   (`tests/fakes/genicam.py`), with tests of the fake itself:
   - integrated exposure = min(requested, the ceiling for the current state)
   - pixels = scene × integrated exposure × gain
   - FLIR and IDS profiles built from Phase 1, with sources in their docstrings
   - the default stays the `frame_id % 200` counter
+
+  Done as `FakeCamera(timing=..., scene=...)`, with the profiles in
+  `tests/fakes/timing.py` (`CM3_50S5M_TIMING`, `CM3_31S4C_TIMING`,
+  `IDS_U3_36P_TIMING`) and the `cm3_50s5m` and `ids_u3_36p` factories. The CM3
+  profile carries the round-trip fault. Tests in `tests/test_fake_timing.py`.
 - [ ] Task 2.2: Add the check that signal is proportional to exposure × gain to
   `FrameCameraContract`, running on `SimulatedCamera` and on fakes using the scene.
 - [ ] Task 2.3: Add a GenICam timing contract (`tests/contracts/`) for the three

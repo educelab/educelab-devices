@@ -190,7 +190,9 @@ Decided by the maintainer, 2026-11-24:
 - [x] Task 3.2: The five-step exposure write: work out the rate, make room, write, fit,
   read back. A trimmed exposure raises `CommandRejected` as decided at the stop.
 - [x] Task 3.3: The `frame_rate` setting on the CM3s and the IDS:
-  - opens as found
+  - opens as `AUTO` (changed from "opens as found", maintainer 2026-11-24: `AUTO` is the
+    library's choice, so nothing is handed back on close, and a camera left at a
+    fitted rate would otherwise open as held)
   - `AUTO` is the fastest the exposure allows, a number is held
   - the IDS's `_raise_frame_rate` becomes what `AUTO` means there
   - `_SELF_SLOWING_VENDORS` stays as the switch inside the module

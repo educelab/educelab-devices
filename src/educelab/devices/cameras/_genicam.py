@@ -382,8 +382,10 @@ TRIGGER = "trigger"
 asks for one. Only on cameras with a software trigger."""
 
 FRAME_RATE = "frame_rate"
-"""Frames per second while free-running: a rate to hold, or `AUTO` for the
-fastest the exposure, image size and throughput limit allow. Holding a rate
+"""Frames per second while free-running: a rate to hold, or `AUTO` (as it
+opens) for the fastest the exposure, image size and throughput limit allow,
+which the driver sets itself rather than the camera's own automatic rate.
+Holding a rate
 caps the exposure at one frame period. Under a software trigger it limits
 nothing. Only on cameras whose rate behavior was verified (the CM3s and the
 IDS U3-36PxXCP; docs/exposure.md)."""
@@ -708,8 +710,6 @@ class GenICamCamera(FrameCamera):
         """Let go of the camera, collecting what went wrong."""
         problems = []
         exposure = self._drain_exposure()
-        if self._timing is not None and self._conn is not None:
-            self._timing.close()
         conn, self._conn = self._conn, None
         self._descriptors = {}
         self._fixed_balance = None

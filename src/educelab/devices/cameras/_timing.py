@@ -76,8 +76,9 @@ class Timing:
     # --- Opening ------------------------------------------------------------------
 
     def open(self) -> None:
-        """Take the camera as found, then hold it there."""
-        self.frame_rate = self._found_rate() if self.offers_rate else AUTO
+        """Hold the exposure as found, at the fastest rate it allows: `AUTO` is
+        the library's choice, so nothing the camera was left in carries over."""
+        self.frame_rate = AUTO
         self.exposure = self._manual_exposure()
         if not self.check():
             logger.warning(
@@ -85,18 +86,6 @@ class Timing:
                 self._camera,
                 self.exposure,
             )
-
-    def _found_rate(self) -> float | Auto:
-        if self.style != "mode":
-            return AUTO
-        camera = self._camera
-        if camera._read_enum(_RATE_AUTO) != "Off":
-            return AUTO
-        if self._readable(self._enabled_node) and not self._read_bool(
-            self._enabled_node
-        ):
-            return AUTO
-        return camera._read_float(_RATE)
 
     # --- What callers see --------------------------------------------------------
 
@@ -357,17 +346,6 @@ class Timing:
                 f"set {self._enabled_node} to {on}",
                 lambda: camera._connection.set_bool(self._enabled_node, on),
             )
-
-    def close(self) -> None:
-        """Hand an `AUTO` rate back to the camera's automatic mode, so the
-        next session opens as `AUTO` too; a held rate stays, and opens as held."""
-        if self.style != "mode" or not isinstance(self.frame_rate, Auto):
-            return
-        try:
-            if not self._triggered():
-                self._rate_automatic()
-        except DeviceError as exc:
-            logger.warning("%r: frame rate not handed back: %s", self._camera, exc)
 
     def _kept(self, kept: float, wanted: float) -> bool:
         """Whether ``kept`` is ``wanted`` to the camera's rounding: within 1 %,

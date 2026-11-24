@@ -60,13 +60,15 @@ def test_an_automatic_rate_opens_as_auto(cm3):
     assert found.unit == "Hz"
 
 
-def test_a_fixed_rate_opens_as_that_rate():
+def test_a_rate_left_held_opens_as_auto():
+    # AUTO is the library's choice, so what the camera was left in (another
+    # program's rate, or the last session's fit) doesn't carry over.
     fake = cm3_fake()
     fake.nodes["AcquisitionFrameRateAuto"].value = "Off"
     fake.nodes["AcquisitionFrameRate"].value = 5.0
     with opened(fake) as camera:
-        assert camera.setting(FRAME_RATE).value == pytest.approx(5.0)
-        assert fake.get("AcquisitionFrameRate") == pytest.approx(5.0)
+        assert camera.setting(FRAME_RATE).value is AUTO
+        assert fake.get("AcquisitionFrameRate") > 15
 
 
 def test_a_switched_off_rate_opens_as_auto():

@@ -111,7 +111,7 @@ just written.
 - **Offered only on cameras whose rate behavior was verified on hardware:** the CM3s and
   the IDS. Other GenICam cameras get the exposure read-back but no `frame_rate`.
 - **The IDS's self-slowing quirk becomes what `None` means there.**
-- **Opens as found:** a fixed rate opens as that number, an automatic rate as `None`.
+- **Opens as `AUTO`** (amended 2026-11-24; was "opens as found"): `AUTO` is the library's choice, so nothing is handed back on close, and a camera's leftover rate means nothing.
   The driver takes over rate control to deliver `None`, and doesn't restore anything on
   close.
 - **In preview under `None`**, whether a small region runs faster or holds the whole
@@ -135,7 +135,7 @@ verified. No other keys are added (see Response to the report).
       the CM3s and the IDS.
 
 **`frame_rate`**
-- [ ] `frame_rate` is listed on the CM3s and the IDS, opens as found, and behaves as in
+- [ ] `frame_rate` is listed on the CM3s and the IDS, opens as `AUTO`, and behaves as in
       Design.
 - [ ] The IDS's rate behavior is unchanged in effect: a long exposure lowers the rate,
       and a shorter one raises it again.

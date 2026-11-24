@@ -19,6 +19,7 @@ from typing import ClassVar
 import numpy as np
 import pytest
 
+from contracts.genicam_timing import GenICamTimingContract
 from educelab.devices.cameras import (
     EXPOSURE_TIME,
     HEIGHT,
@@ -48,8 +49,9 @@ OFFSET_SPREAD_S = 0.005
 MAX_FRAME_AGE_S = 1.0
 
 
-class GenICamHardwareTests:
-    """Checks for one GenICam driver on real cameras."""
+class GenICamHardwareTests(GenICamTimingContract):
+    """Checks for one GenICam driver on real cameras, the timing contract
+    among them (it needs a dim, still scene; see `contracts.genicam_timing`)."""
 
     driver: ClassVar[type[GenICamCamera]]
     serial_variable: ClassVar[str]
@@ -98,6 +100,10 @@ class GenICamHardwareTests:
             value, now = saved[name], camera.settings().get(name)
             if value is not None and now is not None and not now.read_only:
                 camera.set_setting(name, value)
+
+    @pytest.fixture
+    def timed(self, restore):
+        return restore
 
     @staticmethod
     def require_timing(camera: GenICamCamera) -> None:
@@ -265,17 +271,6 @@ class GenICamHardwareTests:
             f"{'with' if self.fresh(camera) else 'without'} not_before; camera reports "
             f"{resulting.value if resulting else 'no'} frames/s"
         )
-
-    def test_exposure_time_round_trips(self, restore):
-        camera = restore
-        if "ExposureAuto" in camera.settings():
-            camera.set_setting("ExposureAuto", "Off")
-        exposure = camera.setting(EXPOSURE_TIME)
-        target = exposure.nearest(0.01)
-        camera.set_setting(EXPOSURE_TIME, target)
-        assert camera.setting(EXPOSURE_TIME).value == pytest.approx(target, rel=0.01)
-        frame = camera.capture_frame(not_before=self.fresh(camera))
-        assert frame.metadata[EXPOSURE_TIME] == pytest.approx(target, rel=0.01)
 
     def test_auto_exposure_locks_exposure_time(self, restore):
         # Checks that the library's access mode reflects the lock (usb3-vision.md).

@@ -134,7 +134,7 @@ Decided by the maintainer, 2026-11-24:
 
   Every GenICam fake in the contract suites now has a scene (`fakes.genicam.SCENE`);
   a subclass whose frames don't follow light overrides `follows_light`.
-- [ ] Task 2.3: Add a GenICam timing contract (`tests/contracts/`) for the three
+- [x] Task 2.3: Add a GenICam timing contract (`tests/contracts/`) for the three
   backends' fakes and `genicam_hardware.py`:
   - limits are true now, in each mode and at each `frame_rate`
   - a request the camera would trim raises
@@ -145,10 +145,24 @@ Decided by the maintainer, 2026-11-24:
   If the 2.3× can't be modelled from Phase 1's findings, note that the mode-history test
   only proves anything on hardware.
 
+  Done as `tests/contracts/genicam_timing.py`, run on the four backends' fakes of the
+  three models in `tests/test_genicam_timing.py`, and mixed into
+  `GenICamHardwareTests`. Height isn't tried: the library only changes geometry
+  through preview. The round trip is modelled, so the mode-history test fails on the
+  fakes too. Expected failures (36 cases):
+  - `frame_rate` isn't offered yet
+  - the CM3s' Mono16 to Mono8 switch cuts the exposure
+  - the IDS's trigger switch and a raise to 300 MB/s cut a 2 s exposure
+  - the CM3s' round trip reads 2× bright
+
 ### Verification
 
-- [ ] Full suite: `pytest`, `ruff check .`, `ruff format --check .`. The new contract
+- [x] Full suite: `pytest`, `ruff check .`, `ruff format --check .`. The new contract
   fails only where expected.
+
+  2026-11-24: 3517 passed, 36 xfailed. Three PySpin name checks fail
+  (`test_fake_pyspin.py`) both before and after this phase: the installed PySpin lacks
+  names the fake uses.
 
 ## Phase 3: Timing Module and `frame_rate`
 
@@ -207,6 +221,7 @@ Decided by the maintainer, 2026-11-24:
 
 - [ ] The timing contract through Aravis on the five CM3-U3-50S5Ms, the CM3-U3-31S4C and
   the IDS. On one 50S5M and the IDS, also through Spinnaker or GenTL where installed.
+  It needs a dim, still scene: some pixels must stay mid-scale at 2 s.
 - [ ] The cross-mode comparison on every camera, within 3 %.
 - [ ] A hands-on viewer check on a CM3 and the IDS, run by the maintainer:
   - step through long and short exposures while zooming and panning

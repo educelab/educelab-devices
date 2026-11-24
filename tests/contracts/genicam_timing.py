@@ -1,0 +1,224 @@
+"""Timing rules every GenICam driver follows: the exposure asked for is the
+exposure integrated, or the write raises, in every capture mode and after any
+history of mode switches (cm3-exposure_20261120).
+
+A subclass provides ``timed``, an open camera looking at a still scene with
+detail from dark to bright (`fakes.genicam.log_scene` on a fake). Signal is
+compared between two frames on the pixels mid-scale in both, so it needs no
+calibration. On hardware the scene must be dim enough that the longest
+exposure tried (up to `LONGEST_TRIED_S`) leaves some pixels mid-scale.
+"""
+
+from collections.abc import Callable
+from datetime import UTC, datetime
+from typing import Any, ClassVar
+
+import numpy as np
+import pytest
+
+from educelab.devices.cameras import (
+    EXPOSURE_TIME,
+    PIXEL_FORMAT,
+    THROUGHPUT_LIMIT,
+    TRIGGER,
+    Frame,
+    GenICamCamera,
+)
+from educelab.devices.errors import CommandRejected
+
+FRAME_RATE = "frame_rate"
+# Keeps hardware runs short: the CM3's 32 s ceiling under trigger isn't tried.
+LONGEST_TRIED_S = 2.0
+# How far apart two readings of one exposure may be (the spec's 3 %).
+SIGNAL_TOLERANCE = 0.03
+
+
+def manual(camera: GenICamCamera) -> None:
+    """Turn auto exposure and gain off, so the level holds between frames."""
+    settings = camera.settings()
+    for name in ("ExposureAuto", "GainAuto"):
+        if name in settings and not settings[name].read_only:
+            camera.set_setting(name, "Off")
+
+
+def capture(camera: GenICamCamera) -> Frame:
+    fresh = datetime.now(UTC) if camera.timestamp_source else None
+    return camera.capture_frame(not_before=fresh)
+
+
+def signal_ratio(reference: Frame, frame: Frame) -> float:
+    """The frame's signal over the reference's, on pixels mid-scale in both,
+    each as a fraction of its own format's full scale."""
+    a = reference.pixels.astype(float) / reference.metadata["full_scale"]
+    b = frame.pixels.astype(float) / frame.metadata["full_scale"]
+    lit = (np.minimum(a, b) > 0.05) & (np.maximum(a, b) < 0.9)
+    assert lit.any(), "no pixel is mid-scale in both frames: dim the scene"
+    return float(b[lit].mean() / a[lit].mean())
+
+
+def longest(camera: GenICamCamera) -> float:
+    """The longest exposure the camera allows now, up to `LONGEST_TRIED_S`."""
+    exposure = camera.setting(EXPOSURE_TIME)
+    assert exposure.maximum is not None
+    return exposure.nearest(min(exposure.maximum, LONGEST_TRIED_S))
+
+
+def assert_integrates(camera: GenICamCamera, exposure: float) -> None:
+    """``exposure`` is set, carried by frames, and integrated: a frame at it
+    reads four times one at a quarter of it."""
+    assert camera.setting(EXPOSURE_TIME).value == pytest.approx(exposure, rel=0.01)
+    frame = capture(camera)
+    assert frame.metadata[EXPOSURE_TIME] == pytest.approx(exposure, rel=0.01)
+    camera.set_setting(
+        EXPOSURE_TIME, camera.setting(EXPOSURE_TIME).nearest(exposure / 4)
+    )
+    quarter = float(camera.setting(EXPOSURE_TIME).value)  # type: ignore[arg-type]
+    expected = exposure / quarter
+    assert signal_ratio(capture(camera), frame) == pytest.approx(
+        expected, rel=SIGNAL_TOLERANCE
+    )
+    camera.set_setting(EXPOSURE_TIME, exposure)
+
+
+def _other_formats(camera: GenICamCamera) -> list[tuple[str, Any]]:
+    """Round the formats and back, so each goes to its neighbors both ways."""
+    found = camera.settings().get(PIXEL_FORMAT)
+    if found is None or found.read_only or not found.choices:
+        return []
+    start = list(found.choices).index(str(found.value))
+    ring = list(found.choices)[start:] + list(found.choices)[:start]
+    return [(PIXEL_FORMAT, f) for f in ring[1:] + ring[:1] + ring[::-1]]
+
+
+def _other_trigger(camera: GenICamCamera) -> list[tuple[str, Any]]:
+    found = camera.setting(TRIGGER)
+    return [(TRIGGER, "Software" if found.value == "Off" else "Off")]
+
+
+def _throughput_ends(camera: GenICamCamera) -> list[tuple[str, Any]]:
+    found = camera.settings().get(THROUGHPUT_LIMIT)
+    if found is None or found.read_only:
+        return []
+    return [(THROUGHPUT_LIMIT, v) for v in (found.minimum, found.maximum)]
+
+
+# Writes that can move the exposure's ceiling (Probe results, (c)).
+TIMING_WRITES: dict[str, Callable[[GenICamCamera], list[tuple[str, Any]]]] = {
+    "pixel_format": _other_formats,
+    "trigger": _other_trigger,
+    "throughput_limit": _throughput_ends,
+}
+
+
+class GenICamTimingContract:
+    """Timing rules for one GenICam driver, on a fake or on hardware."""
+
+    # Tests that fail until the timing module is in, marked strictly expected so
+    # a fix shows up. "name" marks every case; "name[a-b]" the cases whose
+    # parameter ids include a and b.
+    expected_failures: ClassVar[frozenset[str]] = frozenset()
+
+    @pytest.fixture
+    def timed(self) -> GenICamCamera:
+        raise NotImplementedError("override timed")
+
+    @pytest.fixture
+    def offers_frame_rate(self, timed) -> bool:
+        """Whether this camera's rate behavior is verified, so it offers
+        ``frame_rate``: the CM3s and the IDS."""
+        return timed.info.model in (
+            "Chameleon3 CM3-U3-50S5M",
+            "Chameleon3 CM3-U3-31S4C",
+            "U3-36PxXCP-M",
+        )
+
+    @pytest.fixture(autouse=True)
+    def _expected(self, request):
+        node = request.node
+        ids = set(node.callspec.id.split("-")) if hasattr(node, "callspec") else set()
+        for entry in self.expected_failures:
+            name, _, params = entry.rstrip("]").partition("[")
+            if name == node.originalname and set(params.split("-")) - {""} <= ids:
+                reason = "the timing module isn't in yet (cm3-exposure_20261120)"
+                request.applymarker(pytest.mark.xfail(strict=True, reason=reason))
+                return
+
+    @staticmethod
+    def frame_rates(camera: GenICamCamera) -> list[Any]:
+        """``frame_rate``'s values to try: None and a fixed rate, or nothing to
+        set where the camera doesn't offer it."""
+        found = camera.settings().get(FRAME_RATE)
+        if found is None:
+            return [...]
+        fixed = found.maximum / 2 if found.maximum else 5.0
+        return [None, fixed]
+
+    def test_frame_rate_is_offered(self, timed, offers_frame_rate):
+        assert (FRAME_RATE in timed.settings()) == offers_frame_rate
+
+    @pytest.mark.parametrize("mode", ["Off", "Software"])
+    def test_the_longest_exposure_allowed_is_integrated(self, timed, mode):
+        manual(timed)
+        timed.set_setting(TRIGGER, mode)
+        for rate in self.frame_rates(timed):
+            if rate is not ...:
+                timed.set_setting(FRAME_RATE, rate)
+            exposure = longest(timed)
+            timed.set_setting(EXPOSURE_TIME, exposure)
+            assert_integrates(timed, exposure)
+
+    @pytest.mark.parametrize("kind", list(TIMING_WRITES))
+    def test_a_timing_write_keeps_the_exposure_or_raises(self, timed, kind):
+        """From the longest exposure allowed, every write that can move the
+        ceiling either keeps the exposure, or raises and changes nothing."""
+        manual(timed)
+        writes = TIMING_WRITES[kind](timed)
+        if not writes:
+            pytest.skip(f"no {kind} write to make")
+        for name, value in writes:
+            exposure = longest(timed)
+            timed.set_setting(EXPOSURE_TIME, exposure)
+            before = timed.setting(name).value
+            try:
+                timed.set_setting(name, value)
+            except CommandRejected:
+                assert timed.setting(name).value == before
+            assert_integrates(timed, exposure)
+            if name != PIXEL_FORMAT:  # the formats come back round by themselves
+                timed.set_setting(name, before)
+
+    def test_signal_does_not_depend_on_mode_history(self, timed):
+        manual(timed)
+        exposure = timed.setting(EXPOSURE_TIME).nearest(0.011)
+        timed.set_setting(EXPOSURE_TIME, exposure)
+        timed.set_setting(TRIGGER, "Off")
+        reference = capture(timed)
+        limit = timed.settings().get(THROUGHPUT_LIMIT)
+
+        def round_trip() -> None:
+            # Down and back with no frame between: the CM3's bright state.
+            if limit is None or limit.read_only:
+                return
+            assert limit.minimum is not None
+            low = limit.nearest(max(limit.minimum, limit.value / 2))
+            timed.set_setting(THROUGHPUT_LIMIT, low)
+            timed.set_setting(THROUGHPUT_LIMIT, limit.value)
+
+        steps: list[tuple[str, Callable[[], None]]] = [
+            (
+                "triggered by the capture",
+                lambda: timed.set_setting(TRIGGER, "Software"),
+            ),
+            ("triggered by trigger()", timed.trigger),
+            ("after a throughput round trip", round_trip),
+            ("triggered again", lambda: None),
+            ("free-running again", lambda: timed.set_setting(TRIGGER, "Off")),
+            ("after a round trip, free-running", round_trip),
+        ]
+        readings = {}
+        for label, step in steps:
+            step()
+            readings[label] = signal_ratio(reference, capture(timed))
+        assert readings == pytest.approx(
+            dict.fromkeys(readings, 1.0), rel=SIGNAL_TOLERANCE
+        )

@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Protocol
 
 import numpy as np
 
-from fakes.genicam import Node, payload_size
+from fakes.genicam import Access, Node, payload_size
 
 if TYPE_CHECKING:
     from fakes.genicam import FakeCamera
@@ -88,10 +88,10 @@ class CM3Timing:
     round_trip_fault: bool = True
 
     def nodes(self, camera: "FakeCamera") -> list[Node]:
-        def free(access: str) -> Callable[[], str]:
+        def free(access: Access) -> Callable[[], Access]:
             return lambda: "NA" if _triggered(camera) else access
 
-        def rate_access() -> str:
+        def rate_access() -> Access:
             if _triggered(camera):
                 return "NA"
             manual = auto.value == "Off" and enabled.value

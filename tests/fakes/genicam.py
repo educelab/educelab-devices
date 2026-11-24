@@ -47,6 +47,7 @@ __all__ = [
     "frame_bytes",
     "frame_shape",
     "ids_u3_36p",
+    "log_scene",
     "payload_size",
 ]
 
@@ -128,6 +129,13 @@ PFNC = {
 
 # A scene that the default 10 ms exposure shows at a quarter of full scale.
 SCENE = 25.0
+
+
+def log_scene(width: int, height: int) -> npt.NDArray[np.float64]:
+    """A scene from dark to bright, so some pixels are mid-scale at any
+    exposure from about 1 ms to 2 s (as a fraction of full scale per second)."""
+    return np.geomspace(0.05, 5000.0, width * height).reshape(height, width)
+
 
 # The CM3-U3-50S5M's PixelFormat entries (spinnaker.md).
 CM3_50S5M_FORMATS = ("Mono8", "Mono12Packed", "Mono12p", "Mono16")

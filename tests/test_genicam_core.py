@@ -37,7 +37,14 @@ from educelab.devices.errors import (
     NotConnected,
     StreamStalled,
 )
-from fakes.genicam import FakeBackend, FakeCamera, FakeCameraError, FakeFrame, FrameSpec
+from fakes.genicam import (
+    SCENE,
+    FakeBackend,
+    FakeCamera,
+    FakeCameraError,
+    FakeFrame,
+    FrameSpec,
+)
 
 MONO = "4108000001"
 COLOR = "4108000002"
@@ -2116,7 +2123,9 @@ class TestGenICamCameraContract(FrameCameraContract):
 
     @pytest.fixture
     def make_device(self):
-        backend = FakeBackend([FakeCamera(MONO, color=True, **self.camera_options)])
+        backend = FakeBackend(
+            [FakeCamera(MONO, color=True, scene=SCENE, **self.camera_options)]
+        )
         return lambda: GenICamCamera(MONO, backend)
 
 

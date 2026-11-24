@@ -7,6 +7,8 @@ import pytest
 from contracts.device import DeviceContract
 from educelab.devices.cameras import (
     CANONICAL_UNITS,
+    EXPOSURE_TIME,
+    GAIN,
     HEIGHT,
     PIXEL_FORMAT,
     WIDTH,
@@ -230,7 +232,46 @@ class CameraContract(DeviceContract):
 
 
 class FrameCameraContract(CameraContract):
-    """Rules every `FrameCamera` follows."""
+    """Rules every `FrameCamera` follows.
+
+    A subclass whose frames don't follow light (a fake painting frame numbers)
+    overrides ``follows_light`` to return False.
+    """
+
+    @pytest.fixture
+    def follows_light(self):
+        return True
+
+    def test_signal_is_proportional_to_exposure_and_gain(self, device, follows_light):
+        if not follows_light:
+            pytest.skip("frames don't follow light")
+        settings = device.settings()
+        for auto in ("ExposureAuto", "GainAuto"):
+            if auto in settings and not settings[auto].read_only:
+                device.set_setting(auto, "Off")
+        exposure = device.setting(EXPOSURE_TIME)
+        if exposure.read_only:
+            pytest.skip("exposure isn't settable")
+        base = exposure.value
+        if exposure.maximum is not None and 2 * base > exposure.maximum:
+            base /= 2
+            device.set_setting(EXPOSURE_TIME, base)
+        reference = device.capture_frame()
+        device.set_setting(EXPOSURE_TIME, 2 * base)
+        _assert_signal_ratio(reference, device.capture_frame(), 2.0)
+        device.set_setting(EXPOSURE_TIME, base)
+
+        gain = device.settings().get(GAIN)
+        if gain is None or gain.read_only:
+            return
+        low = gain.value
+        options = gain.choices or [
+            v for v in (low + 6.0, low - 6.0) if gain.minimum <= v <= gain.maximum
+        ]
+        high = min(options, key=lambda v: abs(v - (low + 6.0)))
+        device.set_setting(GAIN, high)
+        factor = 10 ** ((device.setting(GAIN).value - low) / 20)
+        _assert_signal_ratio(reference, device.capture_frame(), factor)
 
     def test_capture_frame_returns_frame(self, device):
         frame = device.capture_frame()
@@ -345,6 +386,16 @@ class FrameCameraContract(CameraContract):
             pytest.skip("camera reports no frame size")
         size = (settings[HEIGHT].value, settings[WIDTH].value)
         assert device.capture_frame().pixels.shape[:2] == size
+
+
+def _assert_signal_ratio(reference, frame, expected):
+    """The frame's signal over the reference's, on pixels mid-scale in both."""
+    full = reference.metadata["full_scale"]
+    a = reference.pixels.astype(float) / full
+    b = frame.pixels.astype(float) / full
+    lit = (np.minimum(a, b) > 0.05) & (np.maximum(a, b) < 0.9)
+    assert lit.any(), "no pixel is mid-scale in both frames"
+    assert b[lit].mean() / a[lit].mean() == pytest.approx(expected, rel=0.03)
 
 
 class FileCameraContract(CameraContract):

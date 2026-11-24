@@ -129,8 +129,11 @@ Decided by the maintainer, 2026-11-24:
   `tests/fakes/timing.py` (`CM3_50S5M_TIMING`, `CM3_31S4C_TIMING`,
   `IDS_U3_36P_TIMING`) and the `cm3_50s5m` and `ids_u3_36p` factories. The CM3
   profile carries the round-trip fault. Tests in `tests/test_fake_timing.py`.
-- [ ] Task 2.2: Add the check that signal is proportional to exposure × gain to
+- [x] Task 2.2: Add the check that signal is proportional to exposure × gain to
   `FrameCameraContract`, running on `SimulatedCamera` and on fakes using the scene.
+
+  Every GenICam fake in the contract suites now has a scene (`fakes.genicam.SCENE`);
+  a subclass whose frames don't follow light overrides `follows_light`.
 - [ ] Task 2.3: Add a GenICam timing contract (`tests/contracts/`) for the three
   backends' fakes and `genicam_hardware.py`:
   - limits are true now, in each mode and at each `frame_rate`

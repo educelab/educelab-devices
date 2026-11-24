@@ -33,6 +33,7 @@ if TYPE_CHECKING:
 
 __all__ = [
     "PFNC",
+    "SCENE",
     "FakeBackend",
     "FakeBuffer",
     "FakeCamera",
@@ -124,6 +125,9 @@ PFNC = {
     "YCbCr8_CbYCr": 0x02180020,
     "Mono10g40IDS": 0x4000000F,
 }
+
+# A scene that the default 10 ms exposure shows at a quarter of full scale.
+SCENE = 25.0
 
 # The CM3-U3-50S5M's PixelFormat entries (spinnaker.md).
 CM3_50S5M_FORMATS = ("Mono8", "Mono12Packed", "Mono12p", "Mono16")

@@ -26,7 +26,7 @@ from educelab.devices.errors import (
     DeviceNotFound,
     DeviceTimeout,
 )
-from fakes.genicam import FakeCameraError
+from fakes.genicam import SCENE, FakeCameraError
 from fakes.pyspin import (
     CameraPtr,
     FakePySpin,
@@ -333,7 +333,7 @@ class TestPySpinBackend(BackendContract):
 class TestSpinnakerCameraContract(FrameCameraContract):
     @pytest.fixture(autouse=True)
     def pyspin(self, monkeypatch):
-        pyspin = FakePySpin([flir_camera(MONO, color=True)])
+        pyspin = FakePySpin([flir_camera(MONO, color=True, scene=SCENE)])
         # discover() is a classmethod, so it reaches the fake through the loader.
         monkeypatch.setattr(spinnaker, "load_pyspin", lambda: pyspin)
         return pyspin

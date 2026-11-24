@@ -25,7 +25,7 @@ from educelab.devices.errors import (
     DeviceNotFound,
     DeviceTimeout,
 )
-from fakes.genicam import FakeCamera, FrameSpec
+from fakes.genicam import SCENE, FakeCamera, FrameSpec
 from fakes.gentl import (
     PRODUCER,
     FakeDeviceInfo,
@@ -474,7 +474,7 @@ class TestGenTLBackend(BackendContract):
 class TestGenTLCameraContract(FrameCameraContract):
     @pytest.fixture(autouse=True)
     def genicam(self, monkeypatch):
-        genicam = FakeGenicam([FakeCamera(MONO, color=True)])
+        genicam = FakeGenicam([FakeCamera(MONO, color=True, scene=SCENE)])
         monkeypatch.setattr(gentl, "load_genicam", lambda: genicam)
         monkeypatch.setattr(gentl, "find_producers", lambda: [PRODUCER])
         return genicam

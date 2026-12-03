@@ -575,6 +575,14 @@ class GenICamHardwareTests(GenICamTimingContract):
                 f"{diff:.2f} counts (frame to frame {noise:.2f}), correlation "
                 f"{alike:.4f}"
             )
+            # A plain target looks the same scrambled, so the check needs detail
+            # above the noise (a uniform Spectralon read 0.94, 2026-12-03).
+            steady = correlation(first, again)
+            if steady < 0.98:
+                pytest.skip(
+                    f"too little detail in the scene to check the layout: two "
+                    f"{name} frames correlate {steady:.4f}"
+                )
             # Unpacked in the wrong layout, neighbouring pixels scramble and this
             # drops to about 0.55; right, it was 0.997 (2026-11-19).
             assert alike > 0.98

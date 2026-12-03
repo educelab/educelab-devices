@@ -303,10 +303,15 @@ white at 0.03 for the CM3s and 0.15 for the IDS; contract gain at minimum):
 - CM3-U3-31S4C: not recorded. It wasn't available on 2026-12-03, and the 2026-11-24 run
   was unusable (gain 21.9 dB, unknown-speed cable). Low priority.
 
-- [ ] The timing contract through Aravis on the five CM3-U3-50S5Ms, the CM3-U3-31S4C and
+- [x] The timing contract through Aravis on the five CM3-U3-50S5Ms, the CM3-U3-31S4C and
   the IDS. On one 50S5M and the IDS, also through Spinnaker or GenTL where installed.
   It needs a dim, still scene: some pixels must stay mid-scale at 2 s.
-- [ ] The cross-mode comparison on every camera, within 3 %.
+
+  2026-12-03: passed on the five 50S5Ms and the IDS through Aravis; on 0135D4E2 through
+  Spinnaker and GenTL within the full suite below. The 31S4C is not recorded (above).
+- [x] The cross-mode comparison on every camera, within 3 %.
+
+  2026-12-03: the contract's mode-history test, on the same cameras.
 - [x] A hands-on viewer check on a CM3 and the IDS, run by the maintainer:
   - step through long and short exposures while zooming and panning
   - the exposure is never lost
@@ -315,8 +320,14 @@ white at 0.03 for the CM3s and 0.15 for the IDS; contract gain at minimum):
 
   2026-12-03, by the maintainer on 50S5M 0135D4E2 and the IDS (Aravis; XLC2 white at
   0.2): all fine.
-- [ ] `el-devices genicam` and `pytest -m hardware` on each backend installed.
-- [ ] Results recorded in the hardware docs.
+- [x] `el-devices genicam` and `pytest -m hardware` on each backend installed.
+
+  2026-12-03, `pytest -m hardware` (which covers what `el-devices genicam` checks):
+  0135D4E2 40 passed through Aravis, 41 through Spinnaker and 40 through GenTL (FLIR's
+  producer); the IDS 39 through Aravis. The one failure, the 12-bit layout check, was the
+  featureless target; it now skips when the scene lacks detail. Skipped for the flat
+  target too: the two preview region-position checks.
+- [x] Results recorded in the hardware docs (usb3-vision.md, Hardware runs, 2026-12-03).
 
 ## Final Verification
 

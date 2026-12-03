@@ -3,7 +3,7 @@
 **Track ID:** cm3-exposure_20261120
 **Spec:** [spec.md](./spec.md)
 **Created:** 2026-11-20
-**Status:** [~] In Progress
+**Status:** [x] Complete (2026-12-03)
 
 **Phase checkpoints:** stop for maintainer verification after each phase (workflow
 default). Phase 1 ends with a decision stop. Hardware runs are batched in Phase 5, except
@@ -331,10 +331,14 @@ white at 0.03 for the CM3s and 0.15 for the IDS; contract gain at minimum):
 
 ## Final Verification
 
-- [ ] All acceptance criteria met
-- [ ] Tests passing
-- [ ] Documentation updated
-- [ ] Ready for review
+- [x] All acceptance criteria met, except two parts the maintainer accepted as
+  follow-ups (2026-12-03):
+  - the CM3-U3-31S4C never ran the timing contract, only the probe (#53)
+  - on hardware, preview keeping the exposure is checked by the node, not by signal
+    (#54)
+- [x] Tests passing: 3594 passed, 30 skipped; Ruff check and format clean.
+- [x] Documentation updated
+- [x] Ready for review
 
 ## Probe results
 

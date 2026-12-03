@@ -1,7 +1,7 @@
 # Track: Exposure Integrity Across Capture Modes
 
 **ID:** cm3-exposure_20261120
-**Status:** Pending
+**Status:** Complete
 
 ## Documents
 

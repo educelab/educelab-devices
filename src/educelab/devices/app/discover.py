@@ -34,6 +34,7 @@ BACKENDS: tuple[Backend, ...] = (
     Backend("misha", "educelab.devices.lights.misha", "MishaLight"),
     Backend("spinnaker", "educelab.devices.cameras.spinnaker", "SpinnakerCamera"),
     Backend("xcarve", "educelab.devices.stages.xcarve", "XCarve"),
+    Backend("xlc", "educelab.devices.lights.xlc", "XLC2"),
 )
 
 

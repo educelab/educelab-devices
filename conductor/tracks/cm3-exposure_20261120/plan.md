@@ -271,6 +271,17 @@ Partial run, 2026-11-24 (Aravis; 50S5M 0135D4E2, 31S4C 01267ABD, IDS 4110091493)
 - IDS: five of seven passed, while the CM3 apertures were being changed (4.43 and
   3.27 where it measured 3.84 still). Rerun.
 
+Run, 2026-12-03 (Aravis; five 50S5Ms and the IDS; 75 % Spectralon under the XLC2,
+white at 0.03 for the CM3s and 0.15 for the IDS; contract gain at minimum):
+
+- IDS: all seven timing tests pass. Each 50S5M: six pass; throughput_limit fails.
+- The throughput_limit failure isn't a stall. After a limit write, a 50S5M restarts its
+  frame count and sends nothing for about 37 frame periods at the minimum (5 MB/s):
+  18.6 s at 0.5 s, 71-73 s at 2 s, written live or paused; then frames come normally.
+  Shorter at higher limits: 10.3 s at 10 MB/s, 5.9 s at 20, 3.3 s at 50 (0.5 s).
+  The 30 s capture timeout reports it as `StreamStalled`. Undecided: document it,
+  give the contract a longer wait, or have the driver allow for it.
+
 - [ ] The timing contract through Aravis on the five CM3-U3-50S5Ms, the CM3-U3-31S4C and
   the IDS. On one 50S5M and the IDS, also through Spinnaker or GenTL where installed.
   It needs a dim, still scene: some pixels must stay mid-scale at 2 s.

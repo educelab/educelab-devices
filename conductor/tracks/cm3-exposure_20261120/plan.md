@@ -283,6 +283,9 @@ white at 0.03 for the CM3s and 0.15 for the IDS; contract gain at minimum):
   write raises `DeviceTimeout` naming the write, not `StreamStalled`; the contract waits
   for it. throughput_limit then passed on 0135D4E2.
 
+- CM3-U3-31S4C: not recorded. It wasn't available on 2026-12-03, and the 2026-11-24 run
+  was unusable (gain 21.9 dB, unknown-speed cable). Low priority.
+
 - [ ] The timing contract through Aravis on the five CM3-U3-50S5Ms, the CM3-U3-31S4C and
   the IDS. On one 50S5M and the IDS, also through Spinnaker or GenTL where installed.
   It needs a dim, still scene: some pixels must stay mid-scale at 2 s.

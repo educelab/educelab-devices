@@ -298,11 +298,14 @@ white at 0.03 for the CM3s and 0.15 for the IDS; contract gain at minimum):
   the IDS. On one 50S5M and the IDS, also through Spinnaker or GenTL where installed.
   It needs a dim, still scene: some pixels must stay mid-scale at 2 s.
 - [ ] The cross-mode comparison on every camera, within 3 %.
-- [ ] A hands-on viewer check on a CM3 and the IDS, run by the maintainer:
+- [x] A hands-on viewer check on a CM3 and the IDS, run by the maintainer:
   - step through long and short exposures while zooming and panning
   - the exposure is never lost
   - the rate recovers after a short exposure
   - the preview doesn't stutter
+
+  2026-12-03, by the maintainer on 50S5M 0135D4E2 and the IDS (Aravis; XLC2 white at
+  0.2): all fine.
 - [ ] `el-devices genicam` and `pytest -m hardware` on each backend installed.
 - [ ] Results recorded in the hardware docs.
 

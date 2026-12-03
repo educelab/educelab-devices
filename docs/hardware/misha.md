@@ -23,11 +23,12 @@ Driver: `educelab.devices.lights.misha.MishaLight`. Manual check: `el-devices mi
   repository). The driver needs 2.0.0 or newer. See the
   [version history](../../firmware/misha/README.md#version-history). **Verified**:
   `MISHA-2108d7a8` and `MISHA-e6a00ad8` both report firmware 2.0.0, hardware 1.1,
-  2026-10-20.
+  2026-10-20; so does `MISHA_5d5bbef1`, 2026-11-23.
 - **USB-serial bridge**: Silicon Labs CP2102N, VID:PID `10C4:EA60`, with a factory
-  unique 128-bit serial number. **Verified** on two units, 2026-10-13:
-  `MISHA-e6a00ad8` and `MISHA-2108d7a8` (one of them had factory serial
-  `c6f2674f…`). Units come from an external design, so check each new one.
+  unique 128-bit serial number. **Verified** on three units: `MISHA-e6a00ad8` and
+  `MISHA-2108d7a8`, 2026-10-13 (one of them had factory serial `c6f2674f…`), and
+  `MISHA_5d5bbef1` (factory serial `d840451d…`), 2026-11-23. Units come from an
+  external design, so check each new one.
 
 ### What the firmware drives
 
@@ -53,13 +54,31 @@ Driver: `educelab.devices.lights.misha.MishaLight`. Manual check: `el-devices mi
 
 | | Before naming | After naming |
 |---|---|---|
-| USB serial number | 32 hex digits, e.g. `c6f2674f1fc0ef1181095c04cce47fdf` | e.g. `MISHA-2108d7a8` |
-| USB description | `CP2102N USB to UART Bridge Controller` | the product string, e.g. `MISHA LED Panels` (**verified** on macOS; on Linux **assumed**; Windows shows its driver's name instead, **assumed**) |
-| macOS port | e.g. `/dev/cu.usbserial-110` (named by USB location) | `/dev/cu.usbserial-MISHA_2108d7a8` (named by serial, `-` becomes `_`) |
+| USB serial number | 32 hex digits, e.g. `c6f2674f1fc0ef1181095c04cce47fdf` | e.g. `MISHA_2108d7a8` |
+| USB description | `CP2102N USB to UART Bridge Controller` | the product string, e.g. `MISHA LED Panels` (**verified** on macOS; on Linux **assumed**) |
+| macOS port | e.g. `/dev/cu.usbserial-110` (named by USB location) | `/dev/cu.usbserial-MISHA_2108d7a8` (named by serial) |
 
 The macOS port names are **verified**, 2026-10-13. On Linux the port
-is `/dev/ttyUSB<n>`, and Windows gives a renamed device a new COM port number
-(**assumed**, from how those systems name CP210x ports).
+is `/dev/ttyUSB<n>` (**verified** 2026-11-23). Windows gives a renamed device a new
+COM port number (**assumed**, from how Windows names CP210x ports).
+
+**Linux needs the user in the serial group.** The kernel's `cp210x` driver handles
+the bridge, so no vendor driver is needed, but the port belongs to `root` and the
+`dialout` group (`uucp` on Arch). Opening it without that group fails with
+permission denied. Run `sudo usermod -aG dialout $USER`, then **reboot**: logging
+out may not be enough, because a running systemd user session, tmux server or IDE
+remote server keeps the old groups. Check with `id`, not `getent group dialout`,
+which reads the database rather than what your session has. **Verified** 2026-11-23:
+`id` lacked `dialout` until a reboot. On Ubuntu, `brltty` may claim `10C4:EA60` as a
+braille display, making the port disappear right after it appears; remove it with
+`sudo apt remove brltty` (**assumed**, from reports about CP210x devices).
+
+**Windows needs Silicon Labs' CP210x driver.** Without it the panel sits under
+Device Manager's Other devices and gets no COM port. Install the CP210x Universal
+Windows Driver from silabs.com (Simplicity Studio 5 also installs it) and replug.
+The port's description is then the driver's name (`Silicon Labs CP210x USB to UART
+Bridge (COM<n>)`), not the product string; discovery doesn't use the description.
+**Verified** 2026-11-23.
 
 ## Naming a panel
 
@@ -68,11 +87,20 @@ whose USB serial number contains `MISHA`, because recognizing it any other way m
 opening its port (see [Hazards](#hazards)). Naming is optional: an unnamed panel still
 opens with `MishaLight(serial_number="<factory serial>")` or `MishaLight("<port>")`.
 
-Names are `MISHA-` and 8 random hex digits, so nobody has to keep a sequence:
+Names are `MISHA_` and 8 random hex digits, so nobody has to keep a sequence:
 
 ```shell
-python3 -c "import secrets; print('MISHA-' + secrets.token_hex(4))"
+python3 -c "import secrets; print('MISHA_' + secrets.token_hex(4))"
 ```
+
+**Use only letters, digits, and underscores.** On Windows, pyserial (3.5) reads the
+serial number from the device instance ID and discards it if it has any other
+character, taking it for an ID Windows made up. The port then reports an empty serial
+(`hwid` shows `SER= LOCATION=…`) and discovery can't see the panel. **Verified**
+2026-11-23: a panel named with a hyphen wasn't found on Windows; renamed with an
+underscore, it was. The first two panels were named `MISHA-e6a00ad8` and
+`MISHA-2108d7a8` (records below use those names); rename them to `MISHA_e6a00ad8` and
+`MISHA_2108d7a8`.
 
 To write the name (**verified** on `MISHA-e6a00ad8` and `MISHA-2108d7a8`, 2026-10-13,
 including rewriting `MISHA-2108d7a8`'s product string after it was first programmed):
@@ -219,6 +247,10 @@ level and shutter speed, comparing the frame-to-frame spread of the mean against
 
 ## Hazards
 
+- **The bridge runs on USB power.** With the panel's 9 V supply off, the port still
+  appears and discovery still lists the panel, but nothing answers at any baud rate
+  and opening fails with "no MISHA answered". Check the supply first. **Verified** on
+  `MISHA_5d5bbef1`, 2026-11-23.
 - **Opening the port resets the board.** The DTR line pulses when a port opens, which
   resets an Arduino-style board. Asking pyserial to keep DTR low doesn't reliably stop
   it on Linux or macOS. **Verified** on macOS: reopening a MISHA panel resets it (see
@@ -234,7 +266,7 @@ level and shutter speed, comparing the frame-to-frame spread of the mean against
 
 ## Unknowns
 
-- Whether units beyond the two checked use the CP2102N, and what else they might use.
+- Whether units beyond the three checked use the CP2102N, and what else they might use.
   Check each new unit's USB IDs.
 - Boot time on units other than `MISHA-e6a00ad8`. `MISHA-2108d7a8` opened every time
   with the 2 s settle (2026-10-20), but wasn't timed; the probe described under

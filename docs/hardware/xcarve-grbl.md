@@ -33,6 +33,14 @@ case, as `pgs-scan` does. That every X-Controller's serial number contains it is
 - **Firmware**: `Grbl 1.1g`, from the banner `pgs-scan` expects. The driver reports
   whatever version the banner gives.
 
+**Linux needs the user in the serial group.** The kernel's `ftdi_sio` driver handles
+the FT232R, and the port (`/dev/ttyUSB<n>`) belongs to `root` and the `dialout`
+group (`uucp` on Arch). Run `sudo usermod -aG dialout $USER`, then reboot, and check
+with `id`; logging out may not be enough. On Ubuntu, `brltty` may claim `0403:6001`
+as a braille display, making the port disappear right after it appears; remove it
+with `sudo apt remove brltty`. **Assumed** for the X-Controller; the same group setup
+is **verified** for the MISHA panels (`misha.md`), 2026-11-23.
+
 ## Transport
 
 - 115200 baud, 8N1.

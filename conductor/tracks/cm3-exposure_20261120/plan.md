@@ -254,7 +254,7 @@ Checkpoint approved by the maintainer, 2026-12-03.
   section the limit-write timeout; spinnaker.md, usb3-vision.md and ids-u3-36p0xcp.md mark
   the timing behavior verified and record the CM3 rate-off rule, the IDS's 1 ms gap and
   its 3.77-3.86x over 4x.
-- [ ] Task 4.3: Write `docs/hardware/onboarding/genicam-cameras.md`, and add the two
+- [x] Task 4.3: Write `docs/hardware/onboarding/genicam-cameras.md`, and add the two
   CLAUDE.md rules: run a category's onboarding checklist for a new model, and write a
   checklist when a new category of device is added.
 - [ ] Task 4.4: Add ADR 0007's amendment as worded at the decision stop, and the new ADR

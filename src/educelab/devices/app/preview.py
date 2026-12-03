@@ -36,6 +36,10 @@ SETTLE_S = 0.2
 TICK_MS = 15
 # Room left for the window's title bar, in points.
 TITLE_BAR = 40
+# What t cycles frame_rate through after AUTO, where the camera allows them.
+FIXED_RATES = (10.0, 5.0, 2.0, 1.0)
+# How often the overlay's exposure and rate are read from the camera.
+TIMING_READ_S = 0.5
 # OpenCV's macOS window reports scrolling in points; elsewhere, 120 a notch.
 POINTS_PER_NOTCH = 40
 WHEEL_PER_NOTCH = 120
@@ -47,6 +51,8 @@ controls, with the window focused:
   r                    back to the whole sensor
   c                    stop, capture, and resume the preview
   f and F              next and previous pixel format
+  e and E              double and halve the exposure
+  t                    cycle frame_rate: AUTO, then fixed rates
   [ and ]              simulated: move the focus nearer or farther
   q or Esc             quit
 
@@ -68,7 +74,8 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             "than --window pixels on its longest side: a larger region is "
             "reduced by the camera or the driver, and a smaller one arrives at "
             "full resolution and is enlarged without smoothing. The overlay "
-            "shows the region and size the camera reports and the frame rate.",
+            "shows the region and size the camera reports, the frame rate, and "
+            "the exposure asked for beside the one the camera kept.",
             78,
         ),
         epilog=CONTROLS,
@@ -199,6 +206,8 @@ def run(args: argparse.Namespace) -> int:
         feed.start()
         activated = False
         drawn: tuple[Any, ...] = ()
+        asked: float | None = None
+        rate_tried: Any = None
         try:
             while args.frames is None or feed.count < args.frames:
                 if feed.error is not None:
@@ -232,6 +241,7 @@ def run(args: argparse.Namespace) -> int:
                         f"{width}x{height} {shown_format(frame.pixel_format)}, "
                         f"{_percent(frame.geometry.scale)}"
                         f"{feed.rate:.1f} frames/s, last change {feed.took:.2f} s",
+                        *_timing_line(feed.timing, asked),
                     )
                     drawn = (frame, labelled, None)
                 if outlined or drawn[2] != view.region:
@@ -266,6 +276,21 @@ def run(args: argparse.Namespace) -> int:
                     feed.pause()
                     try:
                         _next_format(camera, 1 if key == ord("f") else -1)
+                    finally:
+                        feed.resume()
+                elif key in (ord("e"), ord("E")):
+                    feed.pause()
+                    try:
+                        stepped = _step_exposure(
+                            camera, 2.0 if key == ord("e") else 0.5
+                        )
+                        asked = asked if stepped is None else stepped
+                    finally:
+                        feed.resume()
+                elif key == ord("t"):
+                    feed.pause()
+                    try:
+                        rate_tried = _next_rate(camera, rate_tried)
                     finally:
                         feed.resume()
                 elif key in (ord("["), ord("]")) and focus is not None:
@@ -303,6 +328,98 @@ def _next_format(camera: "Camera", step: int) -> None:
     print(f"pixel format {chosen}")
 
 
+def _seconds(value: Any) -> str:
+    return f"{value:g} s" if isinstance(value, float | int) else str(value)
+
+
+def _hertz(value: Any) -> str:
+    from educelab.devices.cameras import Auto
+
+    if isinstance(value, Auto):
+        return "AUTO"
+    return f"{value:g} Hz" if isinstance(value, float | int) else str(value)
+
+
+def _step_exposure(camera: "Camera", factor: float) -> float | None:
+    """Multiply the exposure by ``factor``, within its range, saying what the
+    camera kept. Returns the exposure asked for, or None if it wasn't set."""
+    from educelab.devices.cameras import EXPOSURE_TIME
+
+    setting = camera.settings().get(EXPOSURE_TIME)
+    if setting is None or setting.read_only or not isinstance(setting.value, float):
+        print(f"{camera!r} offers no exposure_time to change")
+        return None
+    wanted = setting.value * factor
+    if setting.maximum is not None:
+        wanted = min(wanted, setting.maximum)
+    if setting.minimum is not None:
+        wanted = max(wanted, setting.minimum)
+    wanted = float(setting.nearest(wanted))
+    try:
+        camera.set_setting(EXPOSURE_TIME, wanted)
+    except (DeviceError, ValueError) as exc:
+        print(f"exposure {_seconds(wanted)} refused: {exc}")
+        return None
+    kept = camera.setting(EXPOSURE_TIME).value
+    print(f"exposure {_seconds(wanted)} asked, {_seconds(kept)} kept")
+    return wanted
+
+
+def _next_rate(camera: "Camera", tried: Any) -> Any:
+    """Hold the rate after ``tried`` (or after the current one) in the cycle
+    of `AUTO` and `FIXED_RATES`, saying what happened. Returns the one tried,
+    so a refusal doesn't keep the cycle on it."""
+    from educelab.devices.cameras import AUTO, FRAME_RATE, Auto
+
+    setting = camera.settings().get(FRAME_RATE)
+    if setting is None or setting.read_only:
+        print(f"{camera!r} offers no frame_rate")
+        return None
+    low = setting.minimum or 0.0
+    high = setting.maximum or float("inf")
+    cycle: list[float | Auto] = [AUTO, *(r for r in FIXED_RATES if low <= r <= high)]
+    after = setting.value if tried is None else tried
+    chosen = cycle[(cycle.index(after) + 1) % len(cycle) if after in cycle else 1]
+    try:
+        camera.set_setting(FRAME_RATE, chosen)
+    except (DeviceError, ValueError) as exc:
+        print(f"frame_rate {_hertz(chosen)} refused: {exc}")
+        return chosen
+    print(f"frame_rate {_hertz(chosen)}")
+    return chosen
+
+
+def _read_timing(camera: "Camera") -> dict[str, Any]:
+    """The exposure, frame_rate and resulting rate, of those the camera has."""
+    from educelab.devices.cameras import EXPOSURE_TIME, FRAME_RATE
+
+    found = {}
+    for name in (EXPOSURE_TIME, FRAME_RATE, "resulting_frame_rate"):
+        try:
+            found[name] = camera.setting(name).value
+        except (KeyError, DeviceError):
+            pass
+    return found
+
+
+def _timing_line(timing: dict[str, Any], asked: float | None) -> list[str]:
+    """The overlay's line for ``timing``: the exposure asked for (the one
+    kept, until the viewer asks) and kept, frame_rate, and the resulting rate."""
+    from educelab.devices.cameras import EXPOSURE_TIME, FRAME_RATE
+
+    kept = timing.get(EXPOSURE_TIME)
+    if kept is None:
+        return []
+    shown = asked if asked is not None else kept
+    parts = [f"exposure {_seconds(shown)} asked, {_seconds(kept)} kept"]
+    if FRAME_RATE in timing:
+        parts.append(f"frame_rate {_hertz(timing[FRAME_RATE])}")
+    resulting = timing.get("resulting_frame_rate")
+    if isinstance(resulting, float | int):
+        parts.append(f"resulting {resulting:.2f} frames/s")
+    return ["; ".join(parts)]
+
+
 class _Feed:
     """Takes preview frames on its own thread.
 
@@ -327,6 +444,9 @@ class _Feed:
         self.count = 0
         self.rate = 0.0
         self.took = 0.0
+        # The exposure and rate settings, read on this thread every so often.
+        self.timing: dict[str, Any] = {}
+        self._timing_read_at = 0.0
         self.error: Exception | None = None
 
     def start(self) -> None:
@@ -344,6 +464,7 @@ class _Feed:
         self._parked.wait()
 
     def resume(self) -> None:
+        self._timing_read_at = 0.0
         self._parked.clear()
         self._running.set()
 
@@ -370,6 +491,10 @@ class _Feed:
                     self.took = time.perf_counter() - started
                     print(f"{geometry} in {self.took:.2f} s")
                 frame = self._camera.preview_frame()
+                now = time.perf_counter()
+                if now - self._timing_read_at >= TIMING_READ_S:
+                    self.timing = _read_timing(self._camera)
+                    self._timing_read_at = now
                 times = [*times[-29:], time.perf_counter()]
                 with self._lock:
                     self.frame = frame

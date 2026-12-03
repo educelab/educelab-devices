@@ -237,6 +237,9 @@ feed.resume()
 - **The CM3 previews at its whole-image frame rate** (about 36 frames/s), however small
   the region. A smaller image would run faster and cap the exposure, so the driver
   holds the rate; the gain is that any exposure a capture allows also works in preview.
+- **Try it in `el-devices preview`:** `e` and `E` double and halve the exposure, `t`
+  cycles `frame_rate` through `AUTO` and a few fixed rates, and the overlay shows the
+  exposure asked for beside the one the camera kept.
 
 ---
 

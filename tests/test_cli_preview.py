@@ -9,7 +9,13 @@ import pytest
 from educelab.devices.app import preview
 from educelab.devices.app.cli import build_parser, main
 from educelab.devices.app.preview import View, eight_bit, shown_pixels
-from educelab.devices.cameras import PIXEL_FORMAT, CameraFile
+from educelab.devices.cameras import (
+    AUTO,
+    EXPOSURE_TIME,
+    FRAME_RATE,
+    PIXEL_FORMAT,
+    CameraFile,
+)
 from educelab.devices.cameras.simulated import SimulatedCamera, SimulatedFileCamera
 from educelab.devices.errors import CommandRejected, DeviceError
 
@@ -482,3 +488,84 @@ def test_a_refused_format_is_reported_and_the_preview_goes_on(opencv, capsys):
     opencv("f", None, "q", camera=camera)
     assert main(["preview", "simulated", "--window", "200"]) == 0
     assert "refused" in capsys.readouterr().out
+
+
+# --- Exposure and frame rate --------------------------------------------------------
+
+
+def cm3():
+    from educelab.devices.cameras import GenICamCamera
+    from fakes.genicam import FakeBackend, cm3_50s5m
+    from fakes.timing import CM3_50S5M_TIMING
+
+    fake = cm3_50s5m("20298452", timing=CM3_50S5M_TIMING, auto=False)
+    return GenICamCamera("20298452", FakeBackend([fake]))
+
+
+def test_e_and_E_step_the_exposure_up_and_down(opencv, capsys):
+    camera = SimulatedCamera()
+    opencv("e", None, "e", None, "E", None, "q", camera=camera)
+    assert main(["preview", "simulated", "--window", "200"]) == 0
+    out = capsys.readouterr().out
+    assert "exposure 0.02 s" in out
+    assert "exposure 0.04 s" in out
+    assert out.rstrip().splitlines()[-1].startswith("exposure 0.02 s")
+
+
+def test_a_refused_exposure_is_reported_and_the_preview_goes_on(opencv, capsys):
+    camera = SimulatedCamera()
+    write = camera.set_setting
+
+    def refuse(name, value):
+        if name == EXPOSURE_TIME:
+            raise CommandRejected("the camera would cut the exposure")
+        write(name, value)
+
+    camera.set_setting = refuse
+    opencv("e", None, "q", camera=camera)
+    assert main(["preview", "simulated", "--window", "200"]) == 0
+    assert "cut the exposure" in capsys.readouterr().out
+
+
+def test_t_cycles_the_frame_rate_through_fixed_rates_and_back_to_auto(opencv, capsys):
+    camera = cm3()
+    seen = []
+    write = camera.set_setting
+    camera.set_setting = lambda name, value: (
+        seen.append((name, value)),
+        write(name, value),
+    )
+    presses = ["t", None] * (len(preview.FIXED_RATES) + 1)
+    opencv(*presses, "q", camera=camera)
+    assert main(["preview", "aravis", "--window", "200"]) == 0
+    rates = [value for name, value in seen if name == FRAME_RATE]
+    assert rates == [*preview.FIXED_RATES, AUTO]
+    assert "frame_rate AUTO" in capsys.readouterr().out
+
+
+def test_t_says_when_a_camera_offers_no_frame_rate(opencv, capsys):
+    opencv("t", "q", camera=SimulatedCamera())
+    assert main(["preview", "simulated", "--window", "200"]) == 0
+    assert "offers no frame_rate" in capsys.readouterr().out
+
+
+def test_the_overlay_shows_the_exposure_asked_and_kept_and_the_rate(opencv):
+    fake = opencv("e", *([None] * 40), "q", camera=cm3())
+    assert main(["preview", "aravis", "--window", "200"]) == 0
+    timing = [t for t in fake.texts if t.startswith("exposure ")]
+    assert timing, fake.texts
+    assert "asked" in timing[-1] and "kept" in timing[-1]
+    assert "frame_rate AUTO" in timing[-1]
+    assert "resulting" in timing[-1]
+
+
+def test_a_refused_rate_doesnt_keep_t_on_it(opencv, capsys):
+    camera = cm3()
+    camera.open()
+    camera.set_setting(EXPOSURE_TIME, 0.6)
+    opencv("t", None, "t", None, "t", None, "t", None, "q", camera=camera)
+    assert main(["preview", "aravis", "--window", "200"]) == 0
+    out = capsys.readouterr().out
+    assert "frame_rate 10 Hz refused" in out
+    assert "frame_rate 2 Hz refused" in out
+    assert out.rstrip().splitlines()[-1] == "frame_rate 1 Hz"

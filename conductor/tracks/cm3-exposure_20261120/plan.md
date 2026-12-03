@@ -228,16 +228,24 @@ Done together, since they share one module (`cameras/_timing.py`):
 - [x] Full suite passes, with the Phase 2 contract's expected failures now passing.
 
   2026-11-24: 3579 passed; the timing contract's 84 cases all pass and its
-  expected-failure marks are gone. The three PySpin name checks still fail, as before.
+  expected-failure marks are gone. The three PySpin name checks failed then; fixed in
+  a0fe6e8.
+
+Checkpoint approved by the maintainer, 2026-12-03.
 
 ## Phase 4: Viewer and Docs
 
 ### Tasks
 
-- [ ] Task 4.1: `el-devices preview` gains:
+- [x] Task 4.1: `el-devices preview` gains:
   - keys to step the exposure up and down and to cycle `frame_rate` (`AUTO` and a few
     fixed rates)
   - an overlay showing the requested and verified exposure and `resulting_frame_rate`
+
+  Done 2026-12-03: `e`/`E` double and halve the exposure, `t` cycles `AUTO`, 10, 5, 2
+  and 1 Hz (where allowed; a refused rate moves on), and the overlay adds the exposure
+  asked and kept, `frame_rate` and the resulting rate, read on the frame thread.
+  docs/preview.md section 8's CM3 bullet is stale; Task 4.2 rewrites it.
 - [ ] Task 4.2: Write `docs/exposure.md` and `docs/multi-camera.md`, trim
   `docs/preview.md`'s exposure section to link to them, and add short sections to
   `docs/guide.md` linking out.

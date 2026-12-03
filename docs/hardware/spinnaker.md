@@ -336,12 +336,17 @@ exposure checked by signal, 2026-11-23; the CM3-U3-31S4C agrees except where not
 - **No range is stale.** Each write moved every dependent range at once; a restart
   after it moved nothing.
 - **The driver holds the exposure and `frame_rate`** on the CM3s (cm3-exposure_20261120;
-  fakes so far, hardware owed). It turns `AcquisitionFrameRateAuto` `Off` and sets
+  [exposure.md](../exposure.md)). Verified through Aravis on five CM3-U3-50S5Ms by the
+  timing contract and a hands-on preview check (2026-11-24 to 2026-12-03); the 31S4C
+  not yet. It turns `AcquisitionFrameRateAuto` `Off` and sets
   `AcquisitionFrameRate` itself: for `frame_rate = AUTO`, the fastest rate the
   exposure allows (it measures the gap between the period and the longest exposure,
   and never writes a faster rate first, which would cut the exposure), or
   `AcquisitionFrameRateEnabled` false for an exposure longer than the slowest rate
-  allows. After every write that can move the period (pixel format, throughput limit,
+  (1 Hz) allows. Switched off from `Continuous`, `Enabled` false lifts the ceiling to
+  32 s; from `Off`, the held rate's ceiling stays until a pixel format write
+  (2026-11-24), so the driver always switches it off from `Continuous`. Auto is
+  read-only while `Enabled` is false. After every write that can move the period (pixel format, throughput limit,
   trigger) it reads the exposure back, and undoes a write the camera would cut it
   for, raising `CommandRejected`. A lower `throughput_limit` still lowers the fastest
   rate; re-read `exposure_time` and `frame_rate` after changing it.

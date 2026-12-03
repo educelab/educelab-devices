@@ -340,7 +340,8 @@ camera.stop_preview()
 `educelab.devices.cameras` exports for type hints and `isinstance` checks. Besides the
 canonical settings they offer `TRIGGER` (`"Off"` or `"Software"`, where each capture
 fires a software trigger), `THROUGHPUT_LIMIT` in MB/s (`None` while the camera's limit is
-off), the camera's auto modes by their native names (`ExposureAuto`, `GainAuto`), the
+off), `FRAME_RATE` in Hz or `AUTO` on the models whose rate behavior was verified
+([exposure.md](exposure.md)), the camera's auto modes by their native names (`ExposureAuto`, `GainAuto`), the
 camera's on-board sharpening as `SharpnessEnabled` (`True` or `False`, while the camera
 offers it, which can depend on the pixel format), white balance on color cameras as
 `BalanceWhiteAuto` (`Off` or `Continuous`) with `balance_ratio_red` and
@@ -374,6 +375,20 @@ it to time a capture against its frame.
 A USB camera linked slower than USB 3 logs a warning at open, where it reports its USB
 speed (`U3VCurrentSpeed`). Replug it; a USB 2 link can't carry what the camera sends.
 
+#### Exposure
+
+The exposure set is the exposure integrated, in every capture mode and in preview, or
+the write raises `CommandRejected` and changes nothing. `exposure_time`'s range is true
+for the camera's current state, so re-read it after a write that moves the frame period:
+`pixel_format`, `throughput_limit`, `trigger` or `frame_rate`. See
+[exposure.md](exposure.md).
+
+#### Several cameras
+
+Cap each camera's `throughput_limit` to share a USB link, idle cameras on their
+software trigger, and fire `trigger()` on each camera before collecting frames for a
+shot together. See [multi-camera.md](multi-camera.md).
+
 #### A stalled stream
 
 A free-running camera can stop sending frames while it's still acquiring. On the lab's
@@ -385,7 +400,9 @@ The capture then waits out its timeout and raises `StreamStalled`, a `DeviceTime
 whose message and `.counters` hold the camera's `diagnostics()` at that moment. A capture
 that received any frame, even a stale or incomplete one, raises a plain `DeviceTimeout`
 instead, and so does a software-triggered capture, where a lost trigger looks the same,
-and one whose timeout is no longer than the exposure time.
+and one whose timeout is no longer than the exposure time. So does one with no frame
+since a `throughput_limit` write: a CM3 sends nothing for many frame periods after its
+limit is lowered, then carries on ([multi-camera.md](multi-camera.md)).
 The driver doesn't retry (see section 8): whether a scan can wait for a recovery is the
 app's call. Log the counters, then try these in order, each followed by a capture:
 
@@ -470,6 +487,11 @@ A setting's `value` is `None` while the device is in a state the setting can't e
 value, such as a DSLR at Bulb (`exposure_time`) or Auto ISO (`iso`). The setting is still
 listed with what it accepts, and writing one of those values leaves that state. Code that
 reads `.value` must handle `None`.
+
+A setting with `accepts_auto` also takes `AUTO` (`educelab.devices.settings`, exported by
+`educelab.devices.cameras`): the library chooses the value, as that setting documents,
+and the setting reads `AUTO` while it does. It isn't an alias for a camera's own auto
+mode. GenICam cameras' `frame_rate` is the first.
 
 Code that searches for a value, like automatic exposure calibration, should use
 `setting.nearest(value)` to get one the camera will keep exactly. It picks the closest

@@ -232,11 +232,12 @@ feed.resume()
 ## 8. Exposure and settings
 
 - **Settings can change during preview** and apply to the next images.
-- **Preview never changes the exposure.** What you see is what a capture gets, unless
-  auto exposure is on, which leaves the exposure to the camera.
-- **The CM3 previews at its whole-image frame rate** (about 36 frames/s), however small
-  the region. A smaller image would run faster and cap the exposure, so the driver
-  holds the rate; the gain is that any exposure a capture allows also works in preview.
+- **Preview keeps the exposure as captures do** ([exposure.md](exposure.md)). What you
+  see is what a capture gets, unless auto exposure is on.
+- **A smaller region can run faster.** On a GenICam camera the driver fits the frame
+  rate to the exposure in every region, so with `frame_rate` at `AUTO` a short exposure
+  speeds up as you zoom, and a long one is kept. A region the camera can't fit falls
+  back to cropping the whole frame on the host.
 - **Try it in `el-devices preview`:** `e` and `E` double and halve the exposure, `t`
   cycles `frame_rate` through `AUTO` and a few fixed rates, and the overlay shows the
   exposure asked for beside the one the camera kept.

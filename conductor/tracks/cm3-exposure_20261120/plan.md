@@ -246,9 +246,14 @@ Checkpoint approved by the maintainer, 2026-12-03.
   and 1 Hz (where allowed; a refused rate moves on), and the overlay adds the exposure
   asked and kept, `frame_rate` and the resulting rate, read on the frame thread.
   docs/preview.md section 8's CM3 bullet is stale; Task 4.2 rewrites it.
-- [ ] Task 4.2: Write `docs/exposure.md` and `docs/multi-camera.md`, trim
+- [x] Task 4.2: Write `docs/exposure.md` and `docs/multi-camera.md`, trim
   `docs/preview.md`'s exposure section to link to them, and add short sections to
   `docs/guide.md` linking out.
+
+  Done 2026-12-03. Also: the guide describes `AUTO` and `frame_rate`, and its stalled-stream
+  section the limit-write timeout; spinnaker.md, usb3-vision.md and ids-u3-36p0xcp.md mark
+  the timing behavior verified and record the CM3 rate-off rule, the IDS's 1 ms gap and
+  its 3.77-3.86x over 4x.
 - [ ] Task 4.3: Write `docs/hardware/onboarding/genicam-cameras.md`, and add the two
   CLAUDE.md rules: run a category's onboarding checklist for a new model, and write a
   checklist when a new category of device is added.

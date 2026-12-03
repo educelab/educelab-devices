@@ -1,0 +1,78 @@
+# Exposure on GenICam cameras
+
+What a GenICam camera (`SpinnakerCamera`, `AravisCamera`, `GenTLCamera`) promises about
+its exposure, and what an app does when it can't keep one. The measurements behind it
+are in [spinnaker.md](hardware/spinnaker.md), [ids-u3-36p0xcp.md](hardware/ids-u3-36p0xcp.md)
+and the `cm3-exposure_20261120` track. ADR 0008 records the design.
+
+## The guarantees
+
+- **The exposure you set is the exposure integrated, or the write raises.** This holds
+  free-running, on the software trigger and in preview, and after any history of
+  switching between them.
+- **`exposure_time`'s range is true now.** Its `maximum` is the longest exposure the
+  camera allows in its current state: the pixel format, image size, throughput limit,
+  trigger and `frame_rate` all move it.
+- **Frames carry the exposure the camera kept**, read back after every change, in
+  `metadata["exposure_time"]`. Under auto exposure it's the camera's own choice.
+- **A frame's signal depends only on its exposure and gain**, not on the modes the
+  camera went through to get there (checked within 3 % on the CM3-U3-50S5M and the IDS).
+
+Cameras can cut an exposure by themselves when anything that sets their frame period
+changes. The CM3 does it silently: a 40 ms exposure read 27.87 ms after a switch to
+Mono8. So after every write that can move the frame period, the driver fits the frame
+rate to the exposure and reads the exposure back. A camera that cut it gets it written
+again if it now allows it; otherwise the write that caused the cut is undone and raises.
+
+## `frame_rate`
+
+Offered on the models whose rate behavior was verified on hardware: the
+CM3-U3-50S5M, the CM3-U3-31S4C and the IDS U3-36PxXCP-M. On other cameras the rate is
+the camera's, and the read-back above still applies.
+
+- **`AUTO`, as it opens:** the fastest rate the exposure allows, chosen by the driver
+  (not the camera's own `AcquisitionFrameRateAuto`). A shorter exposure speeds frames
+  back up. On a CM3, an exposure longer than its slowest rate (1 Hz) switches the rate
+  off, which allows up to 32 s.
+- **A number, in Hz:** held, and the exposure is capped at one period (less the IDS's
+  1 ms between frames). A rate too fast for the exposure set raises `CommandRejected`
+  and leaves the rate as it was.
+- **Under the software trigger** the rate limits nothing. A held rate comes back when the
+  trigger goes back to `"Off"`, and the switch raises if the exposure no longer fits it.
+
+## What moves the limits
+
+Re-read `camera.setting("exposure_time")` after any of these writes; its `maximum` is the
+new limit. Each write keeps the exposure or raises.
+
+| Write | CM3-U3-50S5M | IDS U3-36PxXCP-M |
+| --- | --- | --- |
+| `pixel_format` | Changes the camera's own rate, which would cut 40 ms to 27.87 ms in Mono8; the fitted rate keeps it. Resets `throughput_limit` to the format's maximum | Not measured: Mono8 is its only plain format |
+| `throughput_limit` | Sets the automatic rate: 52 ms at 190.9 MB/s, 124 ms at 80 MB/s. Lowering it silences the camera for many frames ([Hazards](hardware/spinnaker.md#hazards)) | Free-running ceiling: 2.0 s at 162 MB/s or below, 1.40 s at 240 MB/s |
+| `trigger` | `"Software"` lifts the ceiling to 32 s | `"Software"` lowers it to 0.60–0.70 s, depending on the limit. Over that, the IDS must free-run |
+| `frame_rate` | A held rate caps the exposure at one period | The same, less 1 ms |
+| Preview regions | Fitted, so the exposure is kept in every region | Kept |
+
+The CM3-U3-31S4C behaves as the 50S5M, with its own numbers (32.01 ms in Mono16 at its
+maximum limit).
+
+## When a write raises `CommandRejected`
+
+```text
+<AravisCamera 4110091493>: trigger = 'Software' would cut the exposure from 1.5 s to
+0.659 s; left at 'Off'
+```
+
+The write named would have made the camera keep a shorter exposure than the one set. The
+driver undid it, so the camera is exactly as it was: same setting, same exposure. To make
+the change, shorten the exposure first, or pick a value that fits. For example, set a
+slower `frame_rate` or `AUTO`, or leave an IDS free-running for exposures over about
+0.6 s. An `exposure_time` write the camera would cut raises the same way and leaves the
+exposure as it was.
+
+## After shortening the exposure
+
+A free-running camera is usually already exposing a frame when the exposure changes, and
+that frame integrates the old exposure. Pass `not_before` to `capture_frame` to skip it:
+frames that may have started before the change are dated by the old exposure, so they
+count as stale.

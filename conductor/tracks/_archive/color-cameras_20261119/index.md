@@ -1,7 +1,7 @@
 # Track: Color GenICam Cameras
 
 **ID:** color-cameras_20261119
-**Status:** In Progress
+**Status:** Complete (archived)
 
 ## Documents
 
@@ -11,9 +11,9 @@
 ## Progress
 
 - Phases: 6/6 complete
-- Tasks: 28/29 complete (1 dropped)
+- Tasks: 28/29 complete (3.1 dropped)
 
 ## Quick Links
 
-- [Back to Tracks](../../tracks.md)
-- [Product Context](../../product.md)
+- [Back to Tracks](../../../tracks.md)
+- [Product Context](../../../product.md)

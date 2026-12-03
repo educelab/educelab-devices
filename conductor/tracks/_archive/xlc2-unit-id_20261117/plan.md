@@ -3,7 +3,7 @@
 **Track ID:** xlc2-unit-id_20261117
 **Spec:** [spec.md](./spec.md)
 **Created:** 2026-11-17
-**Status:** [~] In Progress
+**Status:** [x] Complete (merged as #38, 2026-11-18)
 
 ## Overview
 
@@ -91,10 +91,10 @@ Firmware first, with the firmware fake updated alongside it so the driver can be
 
 ## Final Verification
 
-- [ ] All acceptance criteria met
-- [ ] Tests passing on CI (Ruff, pytest matrix)
-- [ ] Documentation updated
-- [ ] Ready for review; the PR closes #37
+- [x] All acceptance criteria met, except the hardware checks deferred to #39 (Task 6.2, and 6.3 beyond XLC2 on macOS)
+- [x] Tests passing on CI (Ruff, pytest matrix)
+- [x] Documentation updated
+- [x] Ready for review; the PR closes #37 (merged as #38, 2026-11-18)
 
 ---
 

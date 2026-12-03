@@ -3,7 +3,7 @@
 **Track ID:** light-concurrency_20261119
 **Spec:** [spec.md](./spec.md)
 **Created:** 2026-11-19
-**Status:** [x] Complete
+**Status:** [x] Complete (merged as #41, 2026-11-19)
 
 ## Overview
 
@@ -66,7 +66,7 @@ Add the role-level enum and abstract property first, with contract tests driving
 ## Final Verification
 
 - [x] All acceptance criteria met
-- [ ] Tests passing on CI (Ruff, pytest matrix) — runs on the PR
+- [x] Tests passing on CI (Ruff, pytest matrix) — passed on #41
 - [x] Documentation updated
 - [x] Track sign-off by the maintainer (2026-11-19)
 - [x] Ready for review

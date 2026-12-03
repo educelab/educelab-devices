@@ -10,8 +10,8 @@
 
 ## Progress
 
-- Phases: 0/5 complete
-- Tasks: 0/16 complete
+- Phases: 5/5 complete
+- Tasks: 16/16 complete (follow-ups: [#53](https://github.com/educelab/educelab-devices/issues/53), [#54](https://github.com/educelab/educelab-devices/issues/54))
 
 ## Quick Links
 

@@ -26,31 +26,31 @@ As a developer of a consumer such as `pgs-scan`, I want to find and open a speci
 ## Acceptance Criteria
 
 **Firmware 2.1.0**
-- [ ] The handshake reply always has four fields: `EduceLab XLC2,<hw>,2.1.0,<id>`. The fourth field is empty when no ID is set.
-- [ ] `<U,id>` writes the ID to EEPROM and replies `OK`. An ID that isn't 1–16 characters from `[A-Za-z0-9_-]` gets `ERR invalid command` and changes nothing.
-- [ ] A magic byte marks a stored ID, so blank EEPROM (`0xFF`) reads as unset.
+- [x] The handshake reply always has four fields: `EduceLab XLC2,<hw>,2.1.0,<id>`. The fourth field is empty when no ID is set.
+- [x] `<U,id>` writes the ID to EEPROM and replies `OK`. An ID that isn't 1–16 characters from `[A-Za-z0-9_-]` gets `ERR invalid command` and changes nothing.
+- [x] A magic byte marks a stored ID, so blank EEPROM (`0xFF`) reads as unset.
 
 **Driver**
-- [ ] `_parse_identity` accepts three or four fields. `MIN_FIRMWARE` stays at 2.0.0, and a 2.0.0 board opens with no serial number.
-- [ ] `info.serial_number` is the unit ID read on open (`None` before open or when unset).
-- [ ] `XLC2.set_unit_id(id)` validates the ID, writes it, and updates `info`.
-- [ ] `discover()` opens no ports. It lists ports on the XLC2 bridge allowlist (`04D9:B534`, `1A86:7523`), with no serial number.
-- [ ] `XLC2.probe()` handshakes allowlisted ports and returns `DeviceInfo`s with the unit ID and firmware filled in. It skips any port that also matches another driver's `PortMatch`, opens each port exclusively, probes in parallel, and skips silent ports, logging them at debug level.
-- [ ] `XLC2(serial_number=...)` means the unit ID. With no port, `open()` probes and keeps the matching board's connection, so that board isn't reset twice. It raises `DeviceNotFound` if none match and `DeviceError` if several do. The USB-serial lookup is removed, and `port=` and `serial_number=` stay mutually exclusive.
+- [x] `_parse_identity` accepts three or four fields. `MIN_FIRMWARE` stays at 2.0.0, and a 2.0.0 board opens with no serial number.
+- [x] `info.serial_number` is the unit ID read on open (`None` before open or when unset).
+- [x] `XLC2.set_unit_id(id)` validates the ID, writes it, and updates `info`.
+- [x] `discover()` opens no ports. It lists ports on the XLC2 bridge allowlist (`04D9:B534`, `1A86:7523`), with no serial number.
+- [x] `XLC2.probe()` handshakes allowlisted ports and returns `DeviceInfo`s with the unit ID and firmware filled in. It skips any port that also matches another driver's `PortMatch`, opens each port exclusively, probes in parallel, and skips silent ports, logging them at debug level.
+- [x] `XLC2(serial_number=...)` means the unit ID. With no port, `open()` probes and keeps the matching board's connection, so that board isn't reset twice. It raises `DeviceNotFound` if none match and `DeviceError` if several do. The USB-serial lookup is removed, and `port=` and `serial_number=` stay mutually exclusive.
 
 **Serial transport**
-- [ ] `SerialTransport` opens every port with `exclusive=True`, so it applies to MISHA and X-Carve too.
+- [x] `SerialTransport` opens every port with `exclusive=True`, so it applies to MISHA and X-Carve too.
 
 **CLI**
-- [ ] With no `--port` or `--serial-number`, `el-devices xlc` probes. It checks the board if exactly one is found, and otherwise lists what it found and exits with an error.
-- [ ] `--serial-number` takes the unit ID.
-- [ ] `--set-id ID` writes the ID, and refuses unless exactly one board is targeted.
+- [x] With no `--port` or `--serial-number`, `el-devices xlc` probes. It checks the board if exactly one is found, and otherwise lists what it found and exits with an error.
+- [x] `--serial-number` takes the unit ID.
+- [x] `--set-id ID` writes the ID, and refuses unless exactly one board is targeted.
 
 **Docs**
-- [ ] ADR 0004 gains one sentence: a lab board whose USB bridge can't identify it reports a unit ID as an optional fourth handshake field.
-- [ ] `docs/hardware/xlc2.md`: Identity, the 2.1.0 protocol, setting an ID, version history, and the hazard that probing resets any other CH340 board on the host.
-- [ ] `docs/guide.md` notes that `probe()` opens ports and `discover()` does not.
-- [ ] The `serial-drivers_20261104` spec is amended: the lab board identity carries an optional unit ID, and that track runs after this one.
+- [x] ADR 0004 gains one sentence: a lab board whose USB bridge can't identify it reports a unit ID as an optional fourth handshake field.
+- [x] `docs/hardware/xlc2.md`: Identity, the 2.1.0 protocol, setting an ID, version history, and the hazard that probing resets any other CH340 board on the host.
+- [x] `docs/guide.md` notes that `probe()` opens ports and `discover()` does not.
+- [x] The `serial-drivers_20261104` spec is amended: the lab board identity carries an optional unit ID, and that track runs after this one.
 
 ## Dependencies
 

@@ -1,7 +1,7 @@
 # Track: Light Channel Concurrency
 
 **ID:** light-concurrency_20261119
-**Status:** Complete
+**Status:** Complete (archived)
 
 ## Documents
 
@@ -15,5 +15,5 @@
 
 ## Quick Links
 
-- [Back to Tracks](../../tracks.md)
-- [Product Context](../../product.md)
+- [Back to Tracks](../../../tracks.md)
+- [Product Context](../../../product.md)

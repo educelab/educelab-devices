@@ -3,7 +3,7 @@
 **Track ID:** color-cameras_20261119
 **Spec:** [spec.md](./spec.md)
 **Created:** 2026-11-19
-**Status:** [~] In Progress
+**Status:** [x] Complete (merged as #45, 2026-11-20)
 
 **Phase checkpoints:** stop for maintainer verification after each phase (workflow default). On 2026-11-19 the maintainer asked to "work as far as you can without me or the rig", so phases run back to back in that session; approval gates (Task 3.1, `PreviewFrame`) still stop. Hardware runs are batched into Phase 6.
 
@@ -170,9 +170,9 @@ Written into `spinnaker.md` and `usb3-vision.md` in Phase 5.
 ## Final Verification
 
 - [x] All acceptance criteria met (two revised; see spec)
-- [ ] Tests passing on CI (Ruff, pytest matrix). Locally: Ruff clean; pytest 3359 passed, with the 3 real-PySpin name checks that fail on `main` too; mypy's 4 errors are `main`'s.
+- [x] Tests passing on CI (Ruff, pytest matrix). Locally: Ruff clean; pytest 3359 passed, with the 3 real-PySpin name checks that fail on `main` too; mypy's 4 errors are `main`'s.
 - [x] Documentation updated
-- [ ] Ready for review
+- [x] Ready for review (merged as #45, 2026-11-20)
 
 ---
 

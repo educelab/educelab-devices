@@ -132,7 +132,7 @@ EXPOSURE_RANGE_S = (0.001, 0.025)
 LONG_S = 0.040  # past the 27.9 ms cap the report found
 MAX_TESTED_S = 0.3
 SPREAD_FLAG = 0.01
-# The XLC2 is steady to 1 % from 30 ms after switching on (cm3-exposure-issue.md).
+# The XLC2 is steady to 1 % from 30 ms after switching on (pgs-scan's report, 2026-11-20).
 LIGHT_SETTLE_S = 1.0
 
 

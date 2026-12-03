@@ -15,7 +15,7 @@ none of these holds.
 
 ## Context
 
-Reported from pgs-scan (`cm3-exposure-issue.md`, 2026-11-20): five CM3-U3-50S5M on one
+Reported from pgs-scan (2026-11-20; the report itself isn't kept): five CM3-U3-50S5M on one
 USB 3 link, Aravis 0.8 on macOS, Mono16, gain 0 dB, a 99 % Spectralon under an XLC2 at
 100 %.
 

@@ -22,6 +22,7 @@ import pytest
 from contracts.genicam_timing import GenICamTimingContract
 from educelab.devices.cameras import (
     EXPOSURE_TIME,
+    FRAME_RATE,
     HEIGHT,
     PIXEL_FORMAT,
     THROUGHPUT_LIMIT,
@@ -94,8 +95,12 @@ class GenICamHardwareTests(GenICamTimingContract):
         yield camera
         # The pixel format first, since some settings exist only in some formats
         # (white balance isn't in Mono on the CM3-U3-31S4C), then auto modes, so
-        # the values they lock become writable again.
-        order = sorted(saved, key=lambda n: (n != PIXEL_FORMAT, not n.endswith("Auto")))
+        # the values they lock become writable again, then frame_rate, whose held
+        # rate caps the exposure.
+        order = sorted(
+            saved,
+            key=lambda n: (n != PIXEL_FORMAT, not n.endswith("Auto"), n != FRAME_RATE),
+        )
         for name in order:
             value, now = saved[name], camera.settings().get(name)
             if value is not None and now is not None and not now.read_only:

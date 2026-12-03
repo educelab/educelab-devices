@@ -21,6 +21,7 @@ from educelab.devices.cameras import (
     AUTO,
     EXPOSURE_TIME,
     FRAME_RATE,
+    GAIN,
     PIXEL_FORMAT,
     THROUGHPUT_LIMIT,
     TRIGGER,
@@ -40,11 +41,16 @@ LINEARITY_TOLERANCE = 0.07
 
 
 def manual(camera: GenICamCamera) -> None:
-    """Turn auto exposure and gain off, so the level holds between frames."""
+    """Turn auto exposure and gain off and the gain down, so the level holds
+    between frames and a dim scene stays mid-scale (auto gain left a 31S4C at
+    21.9 dB, 2026-11-24)."""
     settings = camera.settings()
     for name in ("ExposureAuto", "GainAuto"):
         if name in settings and not settings[name].read_only:
             camera.set_setting(name, "Off")
+    gain = camera.settings().get(GAIN)
+    if gain is not None and not gain.read_only and gain.minimum is not None:
+        camera.set_setting(GAIN, gain.minimum)
 
 
 def capture(camera: GenICamCamera) -> Frame:
@@ -167,16 +173,17 @@ class GenICamTimingContract:
     @staticmethod
     def frame_rates(camera: GenICamCamera) -> list[Callable[[], Any]]:
         """``frame_rate``'s values to try, each picked when it's set: `AUTO`
-        and half the fastest rate, or nothing to set (``...``) where the camera
-        doesn't offer it."""
+        and a slow held rate, or nothing to set (``...``) where the camera
+        doesn't offer it. Slow, so a scene dim enough for 2 s still reads well
+        above a count at the period's exposure."""
         if FRAME_RATE not in camera.settings():
             return [lambda: ...]
 
-        def half() -> float:
+        def slow() -> float:
             found = camera.setting(FRAME_RATE)
-            return found.maximum / 2 if found.maximum else 5.0
+            return found.nearest(max(found.minimum or 1.0, 1.0))
 
-        return [lambda: AUTO, half]
+        return [lambda: AUTO, slow]
 
     def test_frame_rate_is_offered(self, timed, offers_frame_rate):
         assert (FRAME_RATE in timed.settings()) == offers_frame_rate
@@ -219,8 +226,9 @@ class GenICamTimingContract:
     def test_signal_does_not_depend_on_mode_history(self, timed):
         manual(timed)
         # A whole number of mains flicker periods (8.3 ms and 10 ms), so room
-        # light reads the same whatever the shutter (2026-11-24: 11 ms varied 4 %).
-        exposure = timed.setting(EXPOSURE_TIME).nearest(0.05)
+        # light reads the same whatever the shutter (2026-11-24: 11 ms varied 4 %),
+        # and long enough that a dim scene reads more than a few counts.
+        exposure = timed.setting(EXPOSURE_TIME).nearest(0.25)
         timed.set_setting(EXPOSURE_TIME, exposure)
         timed.set_setting(TRIGGER, "Off")
         black = dark(timed)

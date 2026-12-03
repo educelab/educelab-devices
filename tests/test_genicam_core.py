@@ -1824,6 +1824,22 @@ def test_a_camera_that_never_sent_a_frame_has_stalled_too(camera, fake):
         camera.capture_frame()
 
 
+def test_no_frame_since_a_limit_write_is_a_timeout_that_says_so(camera, fake):
+    # A CM3 sends nothing for about 37 frame periods after its limit goes to the
+    # minimum, then carries on (2026-12-03), so it hasn't stalled.
+    camera.capture_frame()
+    camera.set_setting(THROUGHPUT_LIMIT, camera.setting(THROUGHPUT_LIMIT).minimum)
+    fake.sending = False
+    with pytest.raises(DeviceTimeout, match="throughput limit") as info:
+        camera.capture_frame(timeout=0.05)
+    assert not isinstance(info.value, StreamStalled)
+    fake.sending = True
+    camera.capture_frame()
+    fake.sending = False
+    with pytest.raises(StreamStalled):
+        camera.capture_frame(timeout=0.05)
+
+
 def test_a_capture_that_saw_frames_hasnt_stalled(camera, fake):
     fake.queue_frames(*(stale(fake) for _ in range(100_000)))
     with pytest.raises(DeviceTimeout) as info:

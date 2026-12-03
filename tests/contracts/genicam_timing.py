@@ -53,9 +53,9 @@ def manual(camera: GenICamCamera) -> None:
         camera.set_setting(GAIN, gain.minimum)
 
 
-def capture(camera: GenICamCamera) -> Frame:
+def capture(camera: GenICamCamera, timeout: float | None = None) -> Frame:
     fresh = datetime.now(UTC) if camera.timestamp_source else None
-    return camera.capture_frame(not_before=fresh)
+    return camera.capture_frame(not_before=fresh, timeout=timeout)
 
 
 def dark(camera: GenICamCamera) -> Frame:
@@ -219,6 +219,10 @@ class GenICamTimingContract:
                 timed.set_setting(name, value)
             except CommandRejected:
                 assert timed.setting(name).value == before
+            if name == THROUGHPUT_LIMIT:
+                # A CM3 sends nothing for up to about 40 frame periods after its
+                # limit is lowered (spinnaker.md, Hazards).
+                capture(timed, timeout=50 * exposure + 60)
             assert_integrates(timed, exposure)
             if name != PIXEL_FORMAT:  # the formats come back round by themselves
                 timed.set_setting(name, before)

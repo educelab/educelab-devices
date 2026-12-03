@@ -279,8 +279,9 @@ white at 0.03 for the CM3s and 0.15 for the IDS; contract gain at minimum):
   frame count and sends nothing for about 37 frame periods at the minimum (5 MB/s):
   18.6 s at 0.5 s, 71-73 s at 2 s, written live or paused; then frames come normally.
   Shorter at higher limits: 10.3 s at 10 MB/s, 5.9 s at 20, 3.3 s at 50 (0.5 s).
-  The 30 s capture timeout reports it as `StreamStalled`. Undecided: document it,
-  give the contract a longer wait, or have the driver allow for it.
+  Decided: documented (spinnaker.md, Hazards); a capture with no frame since a limit
+  write raises `DeviceTimeout` naming the write, not `StreamStalled`; the contract waits
+  for it. throughput_limit then passed on 0135D4E2.
 
 - [ ] The timing contract through Aravis on the five CM3-U3-50S5Ms, the CM3-U3-31S4C and
   the IDS. On one 50S5M and the IDS, also through Spinnaker or GenTL where installed.

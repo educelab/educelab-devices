@@ -372,7 +372,9 @@ _SATURATION = {
 _US_PER_S = 1e6
 
 THROUGHPUT_LIMIT = "throughput_limit"
-"""The cap on the camera's USB bandwidth, in MB/s, where the camera has one."""
+"""The cap on the camera's USB bandwidth, in MB/s, where the camera has one.
+Lowering it can stop a CM3's frames for many frame periods (spinnaker.md,
+Hazards), so set it up front or at a short exposure."""
 # MB here is 10^6 bytes. DeviceLinkThroughputLimit counts bytes per second
 # (verified on the CM3-U3-50S5M; see spinnaker.md).
 _BYTES_PER_MB = 1e6
@@ -543,6 +545,9 @@ class GenICamCamera(FrameCamera):
         # What preview last wrote, or None while the capture geometry stands.
         self._applied: _Geometry | None = None
         self._limit_before_preview: int | None = None
+        # The throughput limit written since the last frame, in MB/s: a CM3 then
+        # sends nothing for up to about 40 frame periods (spinnaker.md, Hazards).
+        self._limit_unanswered: float | None = None
         self._timing: Timing | None = None
         # Frames from before this show the previous preview geometry.
         self._preview_floor: datetime | None = None
@@ -1396,7 +1401,7 @@ class GenICamCamera(FrameCamera):
                 floor = datetime.fromtimestamp(fired_at, UTC) - tolerance
                 not_before = floor if not_before is None else max(not_before, floor)
         stale = incomplete = retriggers = 0
-        stalled: StreamStalled | None
+        stalled: DeviceTimeout | None
         remeasured = False
         while True:
             remaining = deadline - time.perf_counter()
@@ -1468,8 +1473,15 @@ class GenICamCamera(FrameCamera):
                 self._measure_timestamp_offset()
                 remeasured = True
 
-    def _stalled(self, timeout: DeviceTimeout) -> StreamStalled:
+    def _stalled(self, timeout: DeviceTimeout) -> DeviceTimeout:
         """The error for a free-running capture that got no frame at all."""
+        if self._limit_unanswered is not None:
+            return DeviceTimeout(
+                f"{timeout}; none has come since the throughput limit was set to "
+                f"{self._limit_unanswered:g} MB/s, and a CM3 sends none for up to "
+                "about 40 frame periods after its limit is lowered "
+                "(spinnaker.md, Hazards): wait and try again"
+            )
         counters = self._diagnostics()
         return StreamStalled(
             f"{timeout}; the camera stopped sending frames while free-running "
@@ -1488,6 +1500,7 @@ class GenICamCamera(FrameCamera):
         else:
             self._delivered = True
             self._last_frame_at = time.perf_counter()
+            self._limit_unanswered = None
             return buffer
         raise error
 
@@ -2136,6 +2149,7 @@ class _ThroughputLimit(_Descriptor):
                         f"{camera!r} won't accept {node}, even stopped"
                     )
                 write()
+        camera._limit_unanswered = native / _BYTES_PER_MB
         if camera._limit_before_preview is not None:
             # Set during preview, so this is what stopping should leave.
             camera._limit_before_preview = native

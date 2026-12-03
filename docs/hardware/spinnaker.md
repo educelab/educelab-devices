@@ -782,6 +782,17 @@ them.
   the limits with acquisition paused clears it; rewriting the exposure doesn't.
   pgs-scan met it as a 2.3× brighter capture after raising an idle camera's limit for a
   shot. Details: `conductor/tracks/cm3-exposure_20261120/plan.md`, The bright state.
+- **A lowered throughput limit silences the camera for many frame periods**
+  (firmware 1.12.3.00, verified 2026-12-03 through Aravis on five CM3-U3-50S5Ms).
+  After any `DeviceLinkThroughputLimit` write, the camera restarts its frame count and
+  sends nothing for a number of frame periods that grows as the limit falls: about 37
+  at the 5.0 MB/s minimum (18.6 s at a 0.5 s exposure, 71–73 s at 2 s), about 7 at
+  50 MB/s, and about one when raised to the maximum. Writing it with acquisition paused
+  doesn't shorten it. Frames then come normally. So set limits up front or at short
+  exposures, and don't lower one on a camera about to capture. A capture that times
+  out before the first frame raises `DeviceTimeout` naming the write, not
+  `StreamStalled`. Zoomed preview only raises the limit back, so it costs about one
+  period.
 - **Clearing a camera list while iterating it** (`pgs-scan` #90): `_remove_cameras` called
   `Clear()` inside the loop over the list, so only the first camera was de-initialized and
   the rest were left initialized, which makes `ReleaseInstance()` fail and is a likely

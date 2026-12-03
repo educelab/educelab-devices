@@ -266,6 +266,8 @@ Checkpoint approved by the maintainer, 2026-12-03.
 
   2026-12-03: 3594 passed; no docs site yet.
 
+Checkpoint approved by the maintainer, 2026-12-03, with ADR 0007's amendment and ADR 0008.
+
 ## Phase 5: Hardware Session
 
 ### Hardware runs owed

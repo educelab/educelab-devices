@@ -17,3 +17,7 @@ A preview keeps the camera's resolution and current pixel format unless the call
 
 - This breaks the previous `preview_frame()`, which worked at any time.
 - `docs/guide.md` and the camera contract suite cover the preview state for every driver and both simulated cameras.
+
+## Amendments
+
+*Amended 2026-11-24.* Preview frames carry the same exposure guarantees as captures: the camera integrates the exposure requested, or the request raises. Preview no longer manages the frame rate; the `frame_rate` setting governs it in preview as in capture (ADR 0008).

@@ -11,10 +11,10 @@
   },
   "tasks": {
     "total": 16,
-    "completed": 15
+    "completed": 16
   },
   "current_phase": 4,
-  "current_task": "4.4",
+  "current_task": "phase 4 checkpoint",
   "commits": [
     "c0eacdc: Add the exposure-integrity probe (cm3-exposure_20261120)",
     "2ea2f6c: Record the probe's runs on the five CM3-U3-50S5Ms (cm3-exposure_20261120)",

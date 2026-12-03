@@ -257,12 +257,14 @@ Checkpoint approved by the maintainer, 2026-12-03.
 - [x] Task 4.3: Write `docs/hardware/onboarding/genicam-cameras.md`, and add the two
   CLAUDE.md rules: run a category's onboarding checklist for a new model, and write a
   checklist when a new category of device is added.
-- [ ] Task 4.4: Add ADR 0007's amendment as worded at the decision stop, and the new ADR
+- [x] Task 4.4: Add ADR 0007's amendment as worded at the decision stop, and the new ADR
   if one was decided.
 
 ### Verification
 
-- [ ] Full suite passes. Docs build, if the docs site exists by then.
+- [x] Full suite passes. Docs build, if the docs site exists by then.
+
+  2026-12-03: 3594 passed; no docs site yet.
 
 ## Phase 5: Hardware Session
 

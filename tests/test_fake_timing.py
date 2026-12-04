@@ -181,6 +181,50 @@ def test_cm3_geometry_cuts_a_long_exposure(node, expected_ms):
     assert camera.get("ExposureTime") == pytest.approx(expected_ms * MS, rel=0.03)
 
 
+@pytest.mark.parametrize(
+    ("decimation", "limit_mbps", "expected_ms"),
+    [
+        (1, 40.19, 975.86),
+        (1, 80.38, 487.76),
+        (1, 180.86, 216.89),
+        (2, 40.45, 475.10),
+        (2, 80.90, 237.55),
+        (2, 176.96, 109.28),
+    ],
+)
+def test_cm3_auto_exposure_ceiling_with_the_rate_off(
+    decimation, limit_mbps, expected_ms
+):
+    # 50S5M 0135BAD4, Mono16, through Aravis (pgs-scan rig, 2026-12-04).
+    camera = opened(
+        cm3_50s5m(
+            auto=False,
+            timing=CM3_50S5M_TIMING,
+            formats=["Mono16"],
+            roi=True,
+            decimation=2,
+            decimation_horizontal_follows=True,
+        )
+    )
+    camera.write("AcquisitionFrameRateEnabled", False)
+    camera.write("DecimationVertical", decimation)
+    camera.write("DeviceLinkThroughputLimit", round(limit_mbps * MB / 8000) * 8000)
+    camera.write("ExposureAuto", "Continuous")
+    assert ceiling(camera) == pytest.approx(expected_ms * MS, rel=0.03)
+    assert camera.get("ExposureTime") == ceiling(camera)
+
+
+def test_cm3_decimation_with_the_rate_off_takes_the_limit_to_its_maximum():
+    camera = opened(
+        cm3_50s5m(auto=False, timing=CM3_50S5M_TIMING, formats=["Mono16"], decimation=2)
+    )
+    camera.write("DeviceLinkThroughputLimit", 80 * MB)
+    camera.write("AcquisitionFrameRateEnabled", False)
+    camera.write("DecimationVertical", 2)
+    limit = camera.nodes["DeviceLinkThroughputLimit"]
+    assert limit.value == limit.maximum > 80 * MB
+
+
 def test_cm3_rate_nodes_go_away_under_trigger_and_come_back(cm3):
     cm3.write("AcquisitionFrameRateAuto", "Off")
     cm3.write("AcquisitionFrameRate", 5.0)

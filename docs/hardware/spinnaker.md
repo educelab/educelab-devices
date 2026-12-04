@@ -350,6 +350,104 @@ exposure checked by signal, 2026-11-23; the CM3-U3-31S4C agrees except where not
   trigger) it reads the exposure back, and undoes a write the camera would cut it
   for, raising `CommandRejected`. A lower `throughput_limit` still lowers the fastest
   rate; re-read `exposure_time` and `frame_rate` after changing it.
+- **The camera's auto exposure stops at its `ExposureTime` maximum.** Reported from
+  pgs-scan (2026-12-04): five 50S5Ms on one USB 3 link through Aravis on Linux (arm64),
+  Mono16, gain 0 dB with `GainAuto` `Off`, `ExposureAuto` `Continuous`, a dim room, 30
+  frames a run. With the rate automatic, as the driver then left it under auto
+  exposure, it settled at 124.03 ms free-running at 80 MB/s, one period, and at
+  14.11 ms in a decimated preview (`min_size=512`), from 2 ms and from 30 ms alike. The
+  signal followed the exposure (about 7× from 2 ms to 14.11 ms), so the camera
+  integrates what it reports.
+- **With the rate off, auto exposure's ceiling goes as line width over the limit**
+  (0135BAD4, same rig and scene). `AutoExposureTimeUpperLimit` always equals
+  `ExposureTime`'s maximum and moves with it. Free-running at 80 MB/s, auto exposure
+  went straight to 487.76 ms and held there for 40 frames, about 2.05 frames/s:
+
+  | Image | Limit | Maximum, rate off | Maximum, rate on |
+  |---|---|---|---|
+  | 2448 × 2048 | 10.05 MB/s | 3904.1 ms | |
+  | 2448 × 2048 | 40.19 MB/s | 975.86 ms | 248.14 ms |
+  | 2448 × 2048 | 80.38 MB/s | 487.76 ms | 124.03 ms |
+  | 2448 × 2048 | 180.86 MB/s | 216.89 ms | 55.15 ms |
+  | 2×2 decimation | 40.45 MB/s | 475.10 ms | |
+  | 2×2 decimation | 80.90 MB/s | 237.55 ms | 30.67 ms |
+  | 2×2 decimation | 176.96 MB/s | 109.28 ms | |
+
+  Maximum × limit, in MB/s × s: 39.2 at 2448 wide at every limit; 38.5 at 2448 × 1024
+  and 37.1 at 2448 × 512; 20.2 at 1224 × 2048 and 19.5 at 1224 × 1024; 19.2–19.3 at
+  2×2. So it follows the line width, not the rows or decimation as such, and runs up to
+  5 % lower in short images. It fits a ceiling of about 8,000 line times, with the
+  limit setting the time per line (unverified). With a manual exposure the limit caps
+  nothing: the maximum with the rate off was 31.97–31.99 s at 40, 80 and 181 MB/s.
+- **Writes to the image size move the limit by themselves, unpredictably.** With the
+  rate off, `DecimationVertical=2` took `DeviceLinkThroughputLimit` from 80.38 to its
+  maximum, 176.96 MB/s, one day, and to 37.92 from both 80.38 and 180.86 the next (in
+  one raw process it left 80.38 alone); with the rate on, to 40.45. Raw `Width`/`Height`
+  writes took it to between 116.29 and 199.71 MB/s. Going back to the whole image
+  brought back 80.38. The limit's range and step follow the image: 10.048–190.912 MB/s
+  in steps of 10.048 for the whole image, 2.528–176.96 in 2.528 at 2×2, 5.056–121.344
+  in 5.056 at 1232 × 2048 and 2.56–117.76 in 2.56 at 1232 × 1026.
+- **A limit written off its step leaves the exposure ceiling where it was.** A raw
+  write of 180,860,000 B/s was stored as 180,856,000, and `ExposureTime`'s maximum, and
+  auto exposure with it, stayed at 487.76 ms for 10 frames, paused or streaming, with
+  Aravis's register cache off. Written on the step (180,864,000), it moved at once, as
+  read through the driver and raw (2026-12-04). The driver always writes on the step of
+  the current image.
+- **What the driver does under auto exposure** (`frame_rate = AUTO`): the rate is off,
+  switched off from `Continuous`, so the period follows the camera's choice. After
+  every write to the image size (open, preview, stop) it lowers the limit back to the
+  one set if the camera raised it; `open()` can only hold what it found, so a limit
+  another process left raised stays raised. In preview under auto exposure it sets the
+  limit to the one set × the preview's width ÷ the capture's, on the step below,
+  raising it if the camera chose lower, so auto exposure reaches as far as in a
+  capture: about half at 2×2. Turning auto exposure off leaves the rate off
+  for an exposure longer than the fastest rate's period, since switching it on would
+  run that rate for a moment and cut the exposure.
+- **Checked on the rig for #59** (0135BAD4 through Aravis, Fedora Asahi aarch64, Mono16,
+  dim room, 2026-12-04, on eee4760, which fitted the limit from maximum × limit read at
+  the capture geometry and in preview):
+  - **Preview reached a capture's auto exposure:** 506.75 ms in a 2×2 preview at
+    37.92 MB/s against 487.76 ms free-running at 80.38. The limit was back at 80.38
+    after stopping.
+  - **The fit ignored the limit set:** from 180.86 MB/s it also landed at 37.92 instead
+    of about 88, reaching 506.75 ms against a capture's 216.89 ms. The decimation write
+    set 37.92 itself, and the fit only lowered the limit. Fixed after 101769d by
+    setting it.
+  - **Auto exposure switched on mid-preview:** settled at 506.75 ms, with frames gone
+    for 1.45 s after the switch (eee4760 rebuilt the preview there; it no longer does).
+  - **Auto exposure switched off:** kept 487.76 ms with the rate off; ten frames' signal
+    matched the frame before within 0.1 %.
+  - **A manual 2 s exposure in a 2×2 preview:** kept at 1999.7 ms, the limit at
+    37.92 MB/s in preview and 80.38 after.
+  - **First preview frame** after a 2×2 preview starts under auto exposure: 1.2–4.1 s.
+    A lowered limit silences the camera for a few frame periods ([Hazards](#hazards)).
+- **Checked again on 101769d** (same camera and scene; the fit scaled by width but only
+  lowered the limit):
+  - **The contract case passed** at 80.38 and 180.86 MB/s: free-running 487.76 and
+    216.89 ms, preview 506.75 ms both times, each settled after 9 frames (3.6–7.7 s).
+    The limit read 37.92 in preview both times, the camera's own choice, and was back
+    after stopping.
+  - **Auto exposure switched on mid-preview:** 0.02 s, first frame 0.04 s later,
+    settled at 506.75 ms.
+  - **A region (0.25, 0.25, 0.5, 0.5) without decimation:** Width 1232, the limit at
+    38.40 (the camera's again; the fit's would be 40.45), maximum 503.42 ms against a
+    capture's 487.76.
+  - **`open()`** brought back 80.38 after a decimation write left it, and couldn't
+    after a `Width`/`Height` write had raised it to 195.94 before the process died: it
+    held 190.91, what it found.
+  - **`pytest -m hardware` through Aravis:** 42 passed, 1 failed, 3 skipped. The
+    region-move test failed at correlation 0.77 on a nearly flat dim frame; the region
+    tests now skip a region a second capture doesn't match.
+- **Checked on 53341f4** (same camera and scene; preview sets its limit under auto
+  exposure):
+  - **The contract case passed** at 180.86 MB/s: the limit 88.48 in preview (35 steps of
+    2.528), preview 217.23 ms against 216.89 free-running. At 80.38: 37.92 in preview,
+    506.75 ms against 487.76, since the step below 40.19 is 37.92.
+  - **A region (0.25, 0.25, 0.5, 0.5):** the limit 38.40, the step at or below
+    40.45 for 1232 × 1026; 503.42 ms against 487.76.
+  - **`pytest -m hardware` through Aravis:** 41 passed, 0 failed, 5 skipped, both
+    region tests among the skips on the dim scene.
+  - Not yet through Spinnaker or GenTL, nor on a CM3-U3-31S4C.
 - The **minimum exposure depends on the pixel format**: 13.35 µs in the format the
   camera was in before the run, and from about 25 µs to 0.126 ms reported in Mono16
   (minimum-exposure runs set 0.126 ms, 0.119 ms, and 0.0595 ms). `el-devices spinnaker

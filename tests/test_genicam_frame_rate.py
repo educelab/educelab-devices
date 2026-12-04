@@ -2,6 +2,7 @@
 undoing a write the camera would cut the exposure for (cm3-exposure_20261120),
 on fakes with the probe's measured timing."""
 
+import dataclasses
 from datetime import UTC, datetime
 
 import pytest
@@ -22,9 +23,8 @@ SERIAL = "20298452"
 
 
 def cm3_fake(**options):
-    return cm3_50s5m(
-        SERIAL, timing=CM3_50S5M_TIMING, auto=False, formats=("Mono16",), **options
-    )
+    options.setdefault("timing", CM3_50S5M_TIMING)
+    return cm3_50s5m(SERIAL, auto=False, formats=("Mono16",), **options)
 
 
 def ids_fake(**options):
@@ -126,6 +126,159 @@ def test_a_format_change_keeps_a_long_exposure(cm3):
         camera.set_setting(EXPOSURE_TIME, 0.04)
         camera.set_setting("pixel_format", "Mono8")
         assert fake.get("ExposureTime") == pytest.approx(40_000.0)
+
+
+# --- Auto exposure ----------------------------------------------------------------
+# The fake's auto exposure wants 1 s, more than a dim room allows; with the rate off
+# its ceiling goes as 1/limit, and halves at 2 x 2 (the rig, 2026-12-04).
+
+LIMIT_MBPS = 80.0
+FREE_MS = 487.76  # free-running, 1 x 1, at 80 MB/s
+
+
+def decimating_fake():
+    return cm3_fake(roi=True, decimation=2, decimation_horizontal_follows=True)
+
+
+def limit_mbps(fake):
+    return fake.get("DeviceLinkThroughputLimit") / 1e6
+
+
+def test_auto_exposure_is_not_capped_by_the_automatic_rate(cm3):
+    camera, fake = cm3
+    camera.set_setting(THROUGHPUT_LIMIT, LIMIT_MBPS)
+    camera.set_setting("ExposureAuto", "Continuous")
+    assert fake.get("AcquisitionFrameRateEnabled") is False
+    assert fake.get("ExposureTime") == pytest.approx(FREE_MS * 1000, rel=0.03)
+
+
+@pytest.mark.parametrize("auto_first", [True, False], ids=["before", "during"])
+def test_preview_under_auto_exposure_reaches_what_a_capture_does(auto_first):
+    # pgs-scan, 2026-12-04: decimated preview held auto exposure to 14.11 ms,
+    # then, with the rate off, to 109.28 ms at the limit decimation took.
+    fake = decimating_fake()
+    with opened(fake) as camera:
+        camera.set_setting(THROUGHPUT_LIMIT, LIMIT_MBPS)
+        if auto_first:
+            camera.set_setting("ExposureAuto", "Continuous")
+        camera.start_preview(min_size=4)
+        if not auto_first:
+            camera.set_setting("ExposureAuto", "Continuous")
+        assert fake.get("DecimationVertical") == 2
+        camera.preview_frame()
+        assert fake.get("ExposureTime") == pytest.approx(FREE_MS * 1000, rel=0.03)
+        assert limit_mbps(fake) == pytest.approx(LIMIT_MBPS / 2, rel=0.03)
+        camera.stop_preview()
+        assert limit_mbps(fake) == pytest.approx(LIMIT_MBPS, rel=0.001)
+        assert fake.get("ExposureTime") == pytest.approx(FREE_MS * 1000, rel=0.03)
+
+
+def test_preview_refits_its_limit_to_a_new_one():
+    fake = decimating_fake()
+    with opened(fake) as camera:
+        camera.set_setting("ExposureAuto", "Continuous")
+        camera.start_preview(min_size=4)
+        camera.set_setting(THROUGHPUT_LIMIT, LIMIT_MBPS)
+        assert limit_mbps(fake) == pytest.approx(LIMIT_MBPS / 2, rel=0.03)
+        camera.stop_preview()
+        assert limit_mbps(fake) == pytest.approx(LIMIT_MBPS, rel=0.001)
+
+
+def test_preview_fits_its_limit_to_each_limit_set():
+    # The rig, 2026-12-04: a second preview at 180.86 MB/s landed at the first's.
+    fake = decimating_fake()
+    with opened(fake) as camera:
+        camera.set_setting("ExposureAuto", "Continuous")
+        for limit in (LIMIT_MBPS, 180.0):
+            camera.set_setting(THROUGHPUT_LIMIT, limit)
+            free = fake.get("ExposureTime")
+            camera.start_preview(min_size=4)
+            assert limit_mbps(fake) == pytest.approx(limit / 2, rel=0.03)
+            assert fake.get("ExposureTime") == pytest.approx(free, rel=0.03)
+            camera.stop_preview()
+
+
+def test_preview_raises_a_limit_the_camera_set_too_low():
+    # The rig, 2026-12-04: decimation took the limit to 37.92 MB/s by itself,
+    # so a preview fitted from 180.86 by lowering stayed there.
+    timing = dataclasses.replace(CM3_50S5M_TIMING, resize_limit=37.92e6)
+    fake = cm3_fake(
+        roi=True, decimation=2, decimation_horizontal_follows=True, timing=timing
+    )
+    with opened(fake) as camera:
+        camera.set_setting(THROUGHPUT_LIMIT, 180.0)
+        camera.set_setting("ExposureAuto", "Continuous")
+        free = fake.get("ExposureTime")
+        camera.start_preview(min_size=4)
+        assert limit_mbps(fake) == pytest.approx(90.0, rel=0.03)
+        assert fake.get("ExposureTime") == pytest.approx(free, rel=0.03)
+
+
+def test_a_region_under_auto_exposure_fits_the_limit_to_its_width():
+    fake = cm3_fake(roi=True, width=32, height=24)
+    with opened(fake) as camera:
+        camera.set_setting(THROUGHPUT_LIMIT, LIMIT_MBPS)
+        camera.set_setting("ExposureAuto", "Continuous")
+        free = fake.get("ExposureTime")
+        camera.start_preview((0.25, 0.25, 0.5, 0.5))
+        width = fake.get("Width")
+        assert width < 32
+        assert limit_mbps(fake) == pytest.approx(LIMIT_MBPS * width / 32, rel=0.03)
+        assert fake.get("ExposureTime") == pytest.approx(free, rel=0.03)
+
+
+def test_open_lowers_a_limit_the_whole_image_write_raised():
+    fake = decimating_fake()
+    fake.nodes["AcquisitionFrameRateEnabled"].value = False
+    fake.nodes["DeviceLinkThroughputLimit"].value = 80_000_000
+    with opened(fake):
+        assert limit_mbps(fake) <= LIMIT_MBPS
+
+
+def test_preview_never_raises_the_limit_past_the_one_set():
+    # A manual exposure past the slowest rate has the rate off too.
+    fake = decimating_fake()
+    with opened(fake) as camera:
+        camera.set_setting(THROUGHPUT_LIMIT, LIMIT_MBPS)
+        camera.set_setting(EXPOSURE_TIME, 2.0)
+        camera.start_preview(min_size=4)
+        assert fake.get("DecimationVertical") == 2
+        assert limit_mbps(fake) <= LIMIT_MBPS
+        assert fake.get("ExposureTime") == pytest.approx(2_000_000.0)
+
+
+def test_a_held_rate_in_preview_keeps_the_limit_set():
+    fake = decimating_fake()
+    with opened(fake) as camera:
+        camera.set_setting(THROUGHPUT_LIMIT, LIMIT_MBPS)
+        camera.set_setting(FRAME_RATE, 5.0)
+        camera.set_setting("ExposureAuto", "Continuous")
+        camera.start_preview(min_size=4)
+        assert limit_mbps(fake) == pytest.approx(LIMIT_MBPS, rel=0.001)
+        assert fake.get("ExposureTime") == pytest.approx(199_800.0)
+
+
+def test_auto_exposure_switched_off_holds_what_it_chose_without_a_cut(cm3):
+    camera, fake = cm3
+    camera.set_setting(THROUGHPUT_LIMIT, LIMIT_MBPS)
+    camera.set_setting("ExposureAuto", "Continuous")
+    chose = fake.get("ExposureTime")
+    fake.writes.clear()
+    camera.set_setting("ExposureAuto", "Off")
+    assert camera.setting(EXPOSURE_TIME).value == pytest.approx(chose / 1e6)
+    # Switching the rate on would run the fastest rate first and cut it.
+    assert ("AcquisitionFrameRateEnabled", True) not in fake.writes
+    assert not [w for w in fake.writes if w[0] == "ExposureTime"]
+    camera.set_setting(EXPOSURE_TIME, 0.01)
+    assert fake.get("AcquisitionFrameRateEnabled") is True
+
+
+def test_a_held_rate_caps_auto_exposure_at_one_period(cm3):
+    camera, fake = cm3
+    camera.set_setting(FRAME_RATE, 5.0)
+    camera.set_setting("ExposureAuto", "Continuous")
+    assert fake.get("AcquisitionFrameRate") == pytest.approx(5.0)
+    assert fake.get("ExposureTime") == pytest.approx(199_800.0)
 
 
 # --- A held rate ------------------------------------------------------------------

@@ -949,6 +949,7 @@ class GenICamCamera(FrameCamera):
         if isinstance(value, Auto):
             # Only frame_rate takes AUTO, and validation let nothing else through.
             self._timing_now.write_frame_rate(value)
+            self._after_timing_change()
             return
         if not descriptor.timing:
             descriptor.write(self, value)
@@ -957,6 +958,7 @@ class GenICamCamera(FrameCamera):
         before = None if found is None else found.value
         descriptor.write(self, value)
         if self._timing_now.check():
+            self._after_timing_change()
             return
         # The camera won't keep the exposure or rate asked for: undo the write.
         problem = self._timing_now.problem
@@ -1111,8 +1113,11 @@ class GenICamCamera(FrameCamera):
             if conn.is_writable("DecimationVertical"):
                 low, high, _ = self._int_range("DecimationVertical")
                 self._decimations = tuple(d for d in (1, 2, 4, 8) if low <= d <= high)
+            found = self._read_limit()
             whole = _Geometry(1, 0, 0, *self._enter_decimation(1).full)
             self._write_geometry(whole, decimate=False)
+            if found is not None:
+                self._hold_limit(found)
         except DeviceError as exc:
             logger.warning("%r: previews will crop on the host: %s", self, exc)
             return
@@ -1145,6 +1150,7 @@ class GenICamCamera(FrameCamera):
                 limits = self._enter_decimation(decimation)
                 target = limits.roi(region, decimation)
                 self._write_geometry(target, decimate=False)
+                self._fit_preview_limit(target)
             if not self._timing_now.check():
                 return self._start_whole_frame_preview(region, max_size, min_size)
         elif target != current:
@@ -1315,6 +1321,63 @@ class GenICamCamera(FrameCamera):
         if not (conn.is_readable(node) and _ThroughputLimit()._active(self)):
             return None
         return self._call(f"read {node}", lambda: conn.get_int(node))
+
+    def _after_timing_change(self) -> None:
+        """Fit preview's limit again after a timing write during preview."""
+        applied = self._applied
+        if applied is None or applied is _UNKNOWN_GEOMETRY:
+            return
+        self._fit_preview_limit(applied)
+        self._check_timing()
+
+    def _fit_preview_limit(self, preview: "_Geometry") -> None:
+        """Hold preview's throughput limit at or below the one set. Under auto
+        exposure, set it to the one set × the preview's width ÷ the capture's,
+        so auto exposure reaches as far as in a capture: on a CM3 its ceiling
+        goes as line width over the limit (spinnaker.md, Settings)."""
+        saved, capture = self._limit_before_preview, self._capture_geometry
+        if saved is None:
+            return
+        if capture is not None and self._timing_now.auto_free():
+            # Set, not only lowered: the CM3 picks its own limit on a resize.
+            self._hold_limit(saved * preview.width / capture.width, exact=True)
+        else:
+            self._hold_limit(saved)
+
+    def _hold_limit(self, ceiling: float, *, exact: bool = False) -> None:
+        """Lower the throughput limit to ``ceiling`` (B/s), on the step at or
+        below it, if it's above; with ``exact``, raise it there too. Writes to
+        Width, Height or decimation with a CM3's rate off move the limit by
+        themselves (spinnaker.md, Settings)."""
+        conn, node = self._connection, "DeviceLinkThroughputLimit"
+        try:
+            found = self._read_limit()
+            if found is None or (found <= ceiling and not exact):
+                return
+            low, high, inc = self._int_range(node)
+            inc = max(inc, 1)
+            # On the step: the CM3 keeps its exposure ceiling for one off it.
+            native = max(low, low + int((min(ceiling, high) - low) // inc) * inc)
+            if native == found:
+                return
+            if conn.is_writable(node):
+                self._set_int(node, native)
+            else:
+                with self._acquisition_paused():
+                    self._set_int(node, native)
+        except DeviceError as exc:
+            logger.warning("%r: throughput limit not fitted: %s", self, exc)
+            return
+        if native < found:
+            answered_after = host_time() + (self._exposure() or 0.0)
+            self._limit_unanswered = (native / _BYTES_PER_MB, answered_after)
+        if native > ceiling:
+            logger.info(
+                "%r: the throughput limit can't go below %g MB/s; under auto "
+                "exposure, preview reaches less than a capture",
+                self,
+                native / _BYTES_PER_MB,
+            )
 
     def _restore_limit(self, saved: int | None) -> None:
         """Put back the throughput limit a smaller payload lowered, with

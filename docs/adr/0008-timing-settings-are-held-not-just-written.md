@@ -17,3 +17,7 @@ The GenICam core treats `exposure_time` and `frame_rate` as requests it holds, n
 - A write that used to succeed silently can now raise `CommandRejected`, naming the change and the exposure it would have cut.
 - Timing writes cost a few node reads more, and on the CM3 a rate fit.
 - Moving `ExposureAuto`, `GainAuto` and white balance onto `AUTO` is #52.
+
+## Amendments
+
+*Amended 2026-12-04.* Under auto exposure the CM3's rate is switched off rather than left to the camera's automatic rate, and the throughput limit is a ceiling that preview may lower to keep a capture's auto-exposure reach (ADR 0009).

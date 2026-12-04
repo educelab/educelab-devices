@@ -79,6 +79,14 @@ class CM3Timing:
     off. The rate nodes go away under trigger and come back as they were. A
     pixel format write resets the limit to the format's maximum.
 
+    Under ``ExposureAuto`` the camera wants ``auto_exposure``, a dim room's,
+    and gets as much of it as the ceiling allows. With the rate off, that
+    ceiling is ``auto_reach`` times the line width over the limit, and a write
+    to the image size or decimation sets the limit itself: to ``resize_limit``,
+    or to its maximum (50S5M, 2026-12-04; within 2.5 %, and 5 % high at 512
+    rows; the camera took a decimation write to 176.96 MB/s one day and to
+    37.92 the next).
+
     Within 3 % of every ceiling the probe measured, except the 31S4C's RGB8 at
     80 MB/s (5 % short).
     """
@@ -88,6 +96,9 @@ class CM3Timing:
     link_max: float  # bytes/s, the limit's top where the sensor isn't slower
     readout: float = 200.0  # µs
     longest: float = 32_000_000.0  # µs
+    auto_exposure: float = 1_000_000.0  # µs
+    auto_reach: float = 3.921e13  # µs × bytes/s, whole width
+    resize_limit: float | None = None  # bytes/s
     round_trip_fault: bool = True
 
     def nodes(self, camera: "FakeCamera") -> list[Node]:
@@ -142,10 +153,14 @@ class CM3Timing:
         wanted = min(self.link_max, self.sensor_rate * per_pixel * self.pixels * 1.01)
         low, inc = int(limit.minimum or 0), limit.inc
         limit.maximum = low + (int(wanted) - low) // inc * inc
-        if written in (None, "PixelFormat"):
-            limit.value = limit.maximum
-        limit.value = min(limit.value, limit.maximum)
         off = not camera.nodes[ENABLED].value
+        # With the rate off, the 50S5M takes a size write to the maximum.
+        resized = off and (written or "").startswith(("Decimation", "Width", "Height"))
+        if written in (None, "PixelFormat") or (resized and not self.resize_limit):
+            limit.value = limit.maximum
+        elif resized and self.resize_limit:
+            limit.value = low + (int(self.resize_limit) - low) // inc * inc
+        limit.value = min(limit.value, limit.maximum)
         if written == ENABLED:
             camera.timing_state["lifted"] = off and camera.nodes[AUTO].value != "Off"
         elif written == "PixelFormat" and off:
@@ -157,7 +172,17 @@ class CM3Timing:
             rate.value = rate.maximum
         rate.value = min(rate.value, rate.maximum)
         period = self._period(camera)
-        _cut_exposure(camera, self.longest if period is None else period - self.readout)
+        auto = camera.has("ExposureAuto") and camera.get("ExposureAuto") != "Off"
+        if period is not None:
+            ceiling = period - self.readout
+        elif auto and not _triggered(camera):
+            line = camera.width / camera.full_size[0]
+            ceiling = min(self.longest, self.auto_reach * line / camera.get(LIMIT))
+        else:
+            ceiling = self.longest
+        _cut_exposure(camera, ceiling)
+        if auto:
+            camera.nodes[camera.exposure_node].value = min(self.auto_exposure, ceiling)
 
     def _fastest(self, camera: "FakeCamera") -> float:
         rows = camera.height / camera.full_size[1]

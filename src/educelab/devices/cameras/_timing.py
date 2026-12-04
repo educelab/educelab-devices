@@ -37,6 +37,9 @@ _RATE_ENABLE_NODES = ("AcquisitionFrameRateEnabled", "AcquisitionFrameRateEnable
 _FIT_TRIES = 3
 # Room left so float error never puts the longest exposure a hair short.
 _SLACK = 1e-6
+# Room for an unmeasured readout gap when judging, with the rate off, whether
+# the fastest rate allows an exposure.
+_ENABLE_ROOM = 0.02
 # Room for timestamp error when telling the frame in flight at an exposure
 # write from the ones after it, in seconds.
 _IN_FLIGHT_SLACK_S = 0.01
@@ -139,6 +142,18 @@ class Timing:
         if end >= written_at:
             self._written = None
         return before
+
+    def auto_free(self) -> bool:
+        """Whether auto exposure runs with the rate off, so its ceiling is set
+        by the throughput limit and the line width (spinnaker.md, Settings)."""
+        return (
+            self.style == "mode"
+            and self.exposure is None
+            and isinstance(self.frame_rate, Auto)
+            and self._camera._exposure_node is not None
+            and not self._triggered()
+            and not self._rate_enabled()
+        )
 
     def period(self) -> float:
         """Seconds from one frame to the next, or 0 if the camera doesn't say."""
@@ -268,8 +283,10 @@ class Timing:
 
     def _deliver_mode(self) -> bool:
         if isinstance(self.frame_rate, Auto) and self.exposure is None:
-            # Auto exposure: the camera picks both, as it was made to.
-            self._rate_automatic()
+            # Auto exposure: the rate off, so the period follows the camera's
+            # choice. Its automatic rate would cap it at a period, which a
+            # decimated preview shortens (14 ms on a CM3, pgs-scan 2026-12-04).
+            self._rate_off()
             return True
         if isinstance(self.frame_rate, Auto):
             assert self.exposure is not None
@@ -284,7 +301,8 @@ class Timing:
 
     def _fit(self, exposure: float) -> bool:
         """The fastest rate that allows ``exposure``, or the rate switched off
-        for one longer than the slowest rate allows.
+        for one longer than the slowest rate allows. A rate already off stays
+        off for one longer than the fastest rate allows.
 
         Never writes a rate faster than the one found, which would cut the
         exposure (the CM3 does, silently), and decides from the readout gap
@@ -293,6 +311,12 @@ class Timing:
         low, high = self._float_range(_RATE)
         if self._rate_enabled():
             self._gap = self._measure_gap()
+        elif exposure * (1 + _ENABLE_ROOM) + self._gap > 1e6 / high and self._kept(
+            self._node_maximum(), exposure
+        ):
+            # Switched on, the rate would run at its fastest for a moment and
+            # cut the exposure; off, the period already follows it.
+            return True
         for _ in range(_FIT_TRIES):
             target = min(high, 1e6 / (exposure * (1 + _SLACK) + self._gap))
             if target < low:

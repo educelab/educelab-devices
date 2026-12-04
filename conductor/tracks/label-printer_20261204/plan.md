@@ -19,17 +19,34 @@ A short hardware session with the prototype comes first, because what the printe
   - `pt.py batch N` prints N numbered labels as one job, with `--mode`, `--advanced`, `--cut-each`, `--once`, `--separate` and `--out`. `decode_prn.py` now reads raw jobs and shows `0C` page ends.
   - Checked against Brother's *Raster Command Reference* for the PT-E550W/P750W/P710BT (v1.02), all **assumed** for the PT-1950/1960:
     - A multi-page job repeats the control codes (`ESC i M`, `ESC i A`, `ESC i K`, `M`) before each page and ends each page but the last with `0C`, the last with `1A`. `--once` sends them before the first page only.
-    - `ESC i M` bit 6 (`0x40`) is **auto cut**, not cut marks. `ESC i A n` cuts every n labels when auto cut is on (default 1).
-    - `ESC i K` bit 3 (`0x08`) is "no chain printing". Chain printing (bit clear) means the **last** label isn't fed and cut; it doesn't control cuts between pages. So "a cut between labels" is auto cut, and chaining is about the leader on the next job.
+    - In that reference `ESC i M` bit 6 (`0x40`) is auto cut, and `ESC i A n` cuts every n labels when auto cut is on. On the PT-1950/1960 `0x40` is cut marks (already verified before this track) and `ESC i A` is refused (Task 1.2).
+    - `ESC i K` bit 3 (`0x08`) is "no chain printing". Chain printing (bit clear) means the **last** label isn't fed and cut; it doesn't control cuts between pages.
     - The printer sends "printing completed" once per page, so `print_job` waits for one per label.
     - The reference's status table puts model code at byte 4 (bytes 2–5 are Brother code, series, model, country), so `B050` is probably not firmware.
-- [ ] Task 1.2: Print on hardware: two labels chained with cuts, two chained without, and two as separate jobs. Record for each whether it cut where expected, how much leader was fed, and the status messages received.
-- [ ] Task 1.3: Media detection: dump full status with 12 mm tape and with no cassette, and compare every byte with Brother's raster documentation (tape colour, text colour, media type, error bits). If P-touch Editor reads anything beyond `ESC i S`, find it in the USB capture.
-- [ ] Task 1.4: Record the results in `docs/hardware/pt-1950.md`, marked verified, assumed or unknown.
+- [x] Task 1.2: Print on hardware: two labels chained with cuts, two chained without, and two as separate jobs. Record for each whether it cut where expected, how much leader was fed, and the status messages received.
+- [x] Task 1.3: Media detection: dump full status with 12 mm tape and with no cassette, and compare every byte with Brother's raster documentation (tape colour, text colour, media type, error bits). If P-touch Editor reads anything beyond `ESC i S`, find it in the USB capture.
+- [x] Task 1.4: Record the results in `docs/hardware/pt-1950.md`, marked verified, assumed or unknown.
+
+### Results (2026-12-04, unit `A6G180619`)
+
+Recorded in `docs/hardware/pt-1950.md` (Several labels in one job, Status, Geometry, Brother's references).
+
+- Labels in one job print on one strip: one leader, ~4 mm between labels, one cut at the end, one "printing completed" per label.
+- No command cuts between labels in a job: `ESC i A` is refused; `ESC i M` bits `0x01`–`0x40` and `ESC i K` bits `0x01`, `0x02`, `0x04`, `0x10` don't cut or half cut. A label that must come off alone is its own job, with its own ~25 mm leader.
+- Chain printing (`ESC i K 00`) leaves the last label uncut, and the next job continues the strip with no leader.
+- `ESC i M` `0x04`/`0x08` and `0x10` widen the margins (~4 mm and ~12 mm a side, against ~2 mm).
+- Status reports width and type only: no colour (white and clear tape both `00`), no cover open. No cassette gives status type `02` and byte 8 `01`, unlatched.
+- P-touch Editor reads only `ESC @` `ESC i S` (existing USB capture), so there is no hidden media query.
+
+For the role and driver:
+
+- Batch options the PT-1950/1960 can offer: no cut between labels (one job), or a cut after each (separate jobs). Chaining across batches is possible but leaves the last label in the printer until the next print.
+- Drain queued status messages before `ESC i S` and check byte 18: a stale phase change was read as the reply three times.
+- Read status while sending. Two 4.9 KB jobs sent whole got one completion for two labels and a `04`, though both printed; cause unknown.
 
 ### Verification
 
-- [ ] The hardware doc says which batch options the PT-1950/1960 supports, and which status bytes describe the media.
+- [x] The hardware doc says which batch options the PT-1950/1960 supports, and which status bytes describe the media.
 
 ## Phase 2: Printer Role (approval required)
 

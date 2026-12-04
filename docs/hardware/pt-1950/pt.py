@@ -162,11 +162,10 @@ def encode_job(
 ) -> bytes:
     """One job of one or more labels (pages), each a list of raster lines.
 
-    Follows Brother's raster reference for the PT-E550W/P750W/P710BT, 2.1: control
-    codes before each page, 0C after every page but the last, 1A after the last. In
-    that reference ESC i M 0x40 is auto cut, ESC i A n cuts every n labels when auto
-    cut is on, and ESC i K 0x08 clear is chain printing (no feed and cut after the
-    last label). None of that is verified on the PT-1950/1960 yet (pt-1950.md).
+    Control codes go before each page, 0C after every page but the last, 1A after
+    the last, as in Brother's raster reference for the PT-E550W/P750W/P710BT. On the
+    PT-1950/1960 the labels print on one strip; nothing cuts between them, and
+    ESC i A is refused (pt-1950.md, Several labels in one job).
     """
     out = bytearray()
     for i, lines in enumerate(pages):
@@ -410,7 +409,7 @@ def main():
     bp.add_argument("count", type=int)
     bp.add_argument("--length", type=float, default=20, help="label length, mm")
     bp.add_argument(
-        "--mode", type=hexint, default=MODE, help="ESC i M byte (0x40: auto cut)"
+        "--mode", type=hexint, default=MODE, help="ESC i M byte (0x40: cut marks)"
     )
     bp.add_argument(
         "--advanced",
@@ -418,7 +417,9 @@ def main():
         default=ADVANCED,
         help="ESC i K byte (0x08: no chain printing)",
     )
-    bp.add_argument("--cut-each", type=int, help="send ESC i A N: cut every N labels")
+    bp.add_argument(
+        "--cut-each", type=int, help="send ESC i A N (refused by the PT-1950)"
+    )
     bp.add_argument(
         "--once", action="store_true", help="control codes before the first label only"
     )

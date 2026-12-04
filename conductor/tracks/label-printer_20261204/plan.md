@@ -114,7 +114,7 @@ For the role and driver:
 
 ### Tasks
 
-- [ ] Task 5.1: Tests, then `el-devices ptouch`: status and loaded media for the one printer attached, `--serial-number` to pick one, and `test` printing a numpy calibration pattern (edges, a 5 mm ruler, a start bar).
+- [x] Task 5.1: Tests, then `el-devices ptouch`: status and loaded media for the one printer attached, `--serial-number` to pick one, and `test` printing a numpy calibration pattern (edges, a 5 mm ruler, a start bar).
 - [ ] Task 5.2: `docs/hardware/onboarding/printers.md`: the checklist for a new printer model or media size.
 - [ ] Task 5.3 (after the `pt.py edges` run under Phase 3, Hardware runs owed): Update `docs/hardware/pt-1950.md` for the driver: constants it links to, the Manual check through `el-devices ptouch`, and a Linux access section (the udev rule for `04f9:2019`, where to install it, the reload commands, `usblp` and CUPS). Remove `pt.py`; keep `decode_prn.py`.
 - [ ] Task 5.4: Amend the `docs-site_20261012` spec so its shipped rules file covers Brother `04f9`.

@@ -22,6 +22,7 @@ SUBCOMMANDS = (
     "hub",
     "misha",
     "preview",
+    "ptouch",
     "simulate",
     "spinnaker",
     "xcarve",

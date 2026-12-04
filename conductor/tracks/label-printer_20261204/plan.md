@@ -1,0 +1,102 @@
+# Implementation Plan: Printers and the Brother PT-1950/1960
+
+**Track ID:** label-printer_20261204
+**Spec:** [spec.md](./spec.md)
+**Created:** 2026-12-04
+**Status:** [ ] Not Started
+
+## Overview
+
+A short hardware session with the prototype comes first, because what the printer can chain shapes the batch options the role offers. Then the role, its terms, the simulated printer and the contract suite, approved before any driver code. Then the driver, test-first against a fake USB transport, then the CLI and docs. The driver's hardware checks are batched into the final phase.
+
+**Hardware sessions:** two, Phase 1 (exploration with `docs/hardware/pt-1950/pt.py`) and Phase 6 (the driver). 12 mm tape is enough for both.
+
+## Phase 1: Chaining and Media Detection (hardware, prototype)
+
+### Tasks
+
+- [ ] Task 1.1: Add chained jobs to the prototype: several labels in one job with `ESC i K` not `08`, ending each label but the last in `0C`, and an option for a cut between labels. Check the encoding against Brother's raster documentation for other PT models, and mark what's assumed.
+- [ ] Task 1.2: Print on hardware: two labels chained with cuts, two chained without, and two as separate jobs. Record for each whether it cut where expected, how much leader was fed, and the status messages received.
+- [ ] Task 1.3: Media detection: dump full status with 12 mm tape and with no cassette, and compare every byte with Brother's raster documentation (tape colour, text colour, media type, error bits). If P-touch Editor reads anything beyond `ESC i S`, find it in the USB capture.
+- [ ] Task 1.4: Record the results in `docs/hardware/pt-1950.md`, marked verified, assumed or unknown.
+
+### Verification
+
+- [ ] The hardware doc says which batch options the PT-1950/1960 supports, and which status bytes describe the media.
+
+## Phase 2: Printer Role (approval required)
+
+### Tasks
+
+- [ ] Task 2.1: Propose the role: the `Printer` ABC's methods and the types for the loaded media and the printer's capabilities (resolution, printable height, accepted image kinds, batch and cut options), plus the `CONTEXT.md` terms. Get the maintainer's approval, and ask whether "printers take images; layout belongs to consumers" should be an ADR.
+- [ ] Task 2.2: Contract suite `tests/contracts/printers.py`: image validation (dtype, shape, height, empty) before anything is sent, batches, cut options refused when unsupported, media reported after open, errors raised.
+- [ ] Task 2.3: The `Printer` ABC in `educelab.devices.printers.base`, with validation in the base so every driver gets it.
+- [ ] Task 2.4: `SimulatedPrinter`, which keeps each printed batch and its options; it passes the contract. Add a printer to `el-devices simulate`, which exercises one simulated device per role.
+- [ ] Task 2.5: Add the approved terms to `CONTEXT.md`, and the role to `docs/guide.md` ("Roles at a glance", image layout, and image conversion under "What the library deliberately doesn't do").
+
+### Verification
+
+- [ ] Full suite: `pytest`, `ruff check .`, `ruff format --check .`.
+
+## Phase 3: PT-1950/1960 Protocol
+
+### Tasks
+
+- [ ] Task 3.1: Fake USB transport in `tests/fakes/`: it replies to `ESC @` `ESC i S` with status, parses jobs, sends phase-change and "printing completed" messages, and refuses a job over 4 KB when the status endpoint isn't read while sending. Its errors and media are configurable.
+- [ ] Task 3.2: Tests, then the job encoder: raster lines (bit order, centring on the head for the tape width), PackBits, `Z` for blank lines, `1A` at the end, and the chained form from Phase 1.
+- [ ] Task 3.3: Tests, then status parsing: media width and type, the tape-width table (links to the hardware doc's Geometry section), and error bits mapped to `DeviceError`s with readable messages.
+- [ ] Task 3.4: Tests, then sending: write the job, read the status endpoint until "printing completed" or an error, with timeouts that scale with job length and link to the hardware doc.
+- [ ] Task 3.5: `PTouchPrinter` passes the printer contract on the fake.
+
+### Verification
+
+- [ ] Full suite: `pytest`, `ruff check .`, `ruff format --check .`.
+
+## Phase 4: Discovery, Opening and Packaging
+
+### Tasks
+
+- [ ] Task 4.1: Tests, then `discover()`: printers by VID:PID with USB serial numbers, nothing sent; `PTouchPrinter(serial_number=...)` picks one.
+- [ ] Task 4.2: Tests, then `open()`: claim the interface, read status, read once more to clear a latched communication error, raise on a real error. On Windows, raise a `DeviceError` explaining that the Brother driver holds the printer.
+- [ ] Task 4.3: The `[usb]` extra (pyusb) in `pyproject.toml` and `[all]`; pyusb imported through `errors.import_optional("usb.core", extra="usb")`. A missing libusb (pyusb's `NoBackendError`) gets a message saying how to install it.
+
+### Verification
+
+- [ ] Full suite: `pytest`, `ruff check .`, `ruff format --check .`.
+
+## Phase 5: CLI and Docs
+
+### Tasks
+
+- [ ] Task 5.1: Tests, then `el-devices ptouch`: status and loaded media for the one printer attached, `--serial-number` to pick one, and `test` printing a numpy calibration pattern (edges, a 5 mm ruler, a start bar).
+- [ ] Task 5.2: `docs/hardware/onboarding/printers.md`: the checklist for a new printer model or media size.
+- [ ] Task 5.3: Update `docs/hardware/pt-1950.md` for the driver: constants it links to, the Manual check through `el-devices ptouch`. Remove `pt.py`; keep `decode_prn.py`.
+- [ ] Task 5.4: `conductor/product.md` (roadmap row, roles), `conductor/tech-stack.md` (`[usb]`, libusb, interface surface), `CLAUDE.md` (extras and vendor SDKs), and the hardware index row.
+- [ ] Task 5.5: File issues for Windows support and for measuring 18 mm tape with the onboarding checklist.
+
+### Verification
+
+- [ ] Full suite: `pytest`, `ruff check .`, `ruff format --check .`.
+
+## Phase 6: Hardware Check
+
+### Tasks
+
+- [ ] Task 6.1: `pytest -m hardware` for the printer contract on the PT-1950/1960, 12 mm tape.
+- [ ] Task 6.2: `el-devices ptouch` and `el-devices ptouch test`, and a 5 KB+ image and a batch through the API. Record results in the hardware doc's Manual check (unit, tape, date).
+- [ ] Task 6.3: Run the onboarding checklist's steps that 12 mm tape allows, and record what's left for 18 mm.
+
+### Verification
+
+- [ ] Hardware results recorded in `docs/hardware/pt-1950.md`.
+
+## Final Verification
+
+- [ ] All acceptance criteria met
+- [ ] Tests passing on the CI matrix
+- [ ] Documentation updated
+- [ ] Ready for review
+
+---
+
+_Generated by Conductor. Tasks will be marked [~] in progress and [x] complete._

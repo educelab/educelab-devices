@@ -1840,6 +1840,24 @@ def test_no_frame_since_a_limit_write_is_a_timeout_that_says_so(camera, fake):
         camera.capture_frame(timeout=0.05)
 
 
+def test_the_frame_in_flight_at_a_limit_write_doesnt_answer_it(camera, fake):
+    # A CM3 still sends the frame it was exposing, then goes quiet (2026-12-04).
+    camera.capture_frame()
+    before_write = fake.device_time_ns()
+    camera.set_setting(THROUGHPUT_LIMIT, camera.setting(THROUGHPUT_LIMIT).minimum)
+    fake.queue_frames(FrameSpec(before_write))
+    camera.capture_frame()
+    fake.sending = False
+    with pytest.raises(DeviceTimeout, match="throughput limit") as info:
+        camera.capture_frame(timeout=0.05)
+    assert not isinstance(info.value, StreamStalled)
+    fake.sending = True
+    camera.capture_frame()
+    fake.sending = False
+    with pytest.raises(StreamStalled):
+        camera.capture_frame(timeout=0.05)
+
+
 def test_a_capture_that_saw_frames_hasnt_stalled(camera, fake):
     fake.queue_frames(*(stale(fake) for _ in range(100_000)))
     with pytest.raises(DeviceTimeout) as info:

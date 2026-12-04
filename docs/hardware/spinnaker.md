@@ -792,12 +792,18 @@ them.
   After any `DeviceLinkThroughputLimit` write, the camera restarts its frame count and
   sends nothing for a number of frame periods that grows as the limit falls: about 37
   at the 5.0 MB/s minimum (18.6 s at a 0.5 s exposure, 71–73 s at 2 s), about 7 at
-  50 MB/s, and about one when raised to the maximum. Writing it with acquisition paused
-  doesn't shorten it. Frames then come normally. So set limits up front or at short
-  exposures, and don't lower one on a camera about to capture. A capture that times
-  out before the first frame raises `DeviceTimeout` naming the write, not
-  `StreamStalled`. Zoomed preview only raises the limit back, so it costs about one
-  period.
+  50 MB/s, and about one when raised to the maximum. At a 5 ms exposure it was about 3
+  at both 50 and 5 MB/s (325 ms and 3 s; verified 2026-12-04 on `0135D4E2`). Writing
+  it with acquisition paused doesn't shorten it. Frames then come normally. So set
+  limits up front or at short exposures, and don't lower one on a camera about to
+  capture.
+- **The frame already begun still arrives first.** Free-running, the frame the camera
+  had begun when the limit was lowered arrives at once (it ended 2–4 ms before the write
+  returned, every time), and the silence follows it (verified 2026-12-04). So a frame
+  arriving doesn't end the silence: the driver waits for one that began after the
+  write, and until then a capture that times out raises `DeviceTimeout` naming the
+  write, not `StreamStalled`. Zoomed preview only raises the limit back, so it costs
+  about one period.
 - **Clearing a camera list while iterating it** (`pgs-scan` #90): `_remove_cameras` called
   `Clear()` inside the loop over the list, so only the first camera was de-initialized and
   the rest were left initialized, which makes `ReleaseInstance()` fail and is a likely

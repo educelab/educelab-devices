@@ -340,6 +340,11 @@ white at 0.03 for the CM3s and 0.15 for the IDS; contract gain at minimum):
 - [x] Code review on PR #55 (2026-12-03): seven findings fixed; 3596 passed, 30
   skipped. The guess at which exposure a free-running frame had after a cut is
   documented in exposure.md, with chunk data as the fix (#56).
+- [x] Review fixes checked on the CM3 (2026-12-04, usb3-vision.md, Hardware runs): a
+  refused limit write is undone, and only a lowered limit is waited for. The check
+  found the frame already begun at a lowered limit ending the wait before the silence,
+  so a timeout in it read as a stall; the wait now ends at a frame begun after the
+  write. 3597 passed, 30 skipped.
 - [x] Documentation updated
 - [x] Ready for review
 

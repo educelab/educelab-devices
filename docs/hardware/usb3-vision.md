@@ -285,6 +285,28 @@ Spinnaker installs a GenTL producer on macOS, in `/usr/local/lib/spinnaker-gentl
 
 Loading it makes genicam print five lines such as "GenTL producer does not implement DSGetNumFlows" to stderr, one for each optional GenTL 1.6 function the producer lacks. They are harmless. The driver logs them at debug level instead of letting them reach the console.
 
+### 2026-12-04, macOS, review fixes (cm3-exposure_20261120)
+
+The PR #55 review fixes, on the 50S5M `0135D4E2` (`20305122`) through Aravis, with the
+same setup as 2026-12-03 but a dimmer scene (gain 0, Mono8). [V for each point]
+
+- **A refused limit write is undone.** With `frame_rate` held at 30, `throughput_limit =
+  40` was refused ("would leave frame_rate 30.0 unheld; left at 180.864"). The limit
+  read 180.864 again, frames came every 33.35 ms, and three were lost to the write and
+  its undo. The CM3 has no `DeviceLinkThroughputLimitMode` through Aravis, so undoing a
+  write that switched the limit on is tested only on the fake.
+- **Only a lowered limit is waited for.** Of 16 writes, the 8 that lowered the limit
+  marked it as waiting for a frame, and the 8 that raised it didn't.
+- **The frame already begun arrives before the silence.** After a lowered limit at a 5 ms
+  exposure, the first frame had ended 2–4 ms before the write returned. The next came
+  325 ms later at 50 MB/s, and 3 s later at 5 MB/s ([spinnaker.md](spinnaker.md#hazards)).
+  That first frame ended the wait, so a capture timing out in the silence raised
+  `StreamStalled` (6 of 6). Fixed: the wait now ends at a frame that began after the
+  write, and the same captures raised `DeviceTimeout` naming the limit (5 of 5).
+- **A timeout shorter than the frame period still reads as a stall.** At 5 MB/s a frame
+  takes about 1 s to send, and a capture with a 0.5 s timeout raised `StreamStalled`
+  between healthy frames. Only the exposure is compared with the timeout.
+
 ### 2026-12-03, macOS, timing (cm3-exposure_20261120)
 
 The lab Mac (macOS 27.2.1, Python 3.12.15, Aravis 0.8.36, Spinnaker 4.4.0.246 and its

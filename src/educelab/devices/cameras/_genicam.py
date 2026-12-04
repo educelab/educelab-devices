@@ -547,7 +547,9 @@ class GenICamCamera(FrameCamera):
         self._limit_before_preview: int | None = None
         # The throughput limit written since the last frame, in MB/s: a CM3 then
         # sends nothing for up to about 40 frame periods (spinnaker.md, Hazards).
-        self._limit_unanswered: float | None = None
+        # A lowered limit (MB/s), and the host time a frame must end after to
+        # have started since it was written.
+        self._limit_unanswered: tuple[float, float] | None = None
         self._timing: Timing | None = None
         # Frames from before this show the previous preview geometry.
         self._preview_floor: datetime | None = None
@@ -1481,7 +1483,7 @@ class GenICamCamera(FrameCamera):
         if self._limit_unanswered is not None:
             return DeviceTimeout(
                 f"{timeout}; none has come since the throughput limit was set to "
-                f"{self._limit_unanswered:g} MB/s, and a CM3 sends none for up to "
+                f"{self._limit_unanswered[0]:g} MB/s, and a CM3 sends none for up to "
                 "about 40 frame periods after its limit is lowered "
                 "(spinnaker.md, Hazards): wait and try again"
             )
@@ -1503,9 +1505,19 @@ class GenICamCamera(FrameCamera):
         else:
             self._delivered = True
             self._last_frame_at = time.perf_counter()
-            self._limit_unanswered = None
+            if self._limit_unanswered is not None and self._answers_limit(buffer):
+                self._limit_unanswered = None
             return buffer
         raise error
+
+    def _answers_limit(self, buffer: Buffer) -> bool:
+        """Whether a frame began after the last lowered limit was written. A CM3
+        still sends the one it had begun, then goes quiet (spinnaker.md)."""
+        assert self._limit_unanswered is not None
+        if self._timestamp_offset is None:
+            return True
+        end = self._timestamp_offset + buffer.device_timestamp_ns() / 1e9
+        return end > self._limit_unanswered[1]
 
     def _fire(self) -> float:
         """Execute ``TriggerSoftware``; returns the host time just before."""
@@ -2163,7 +2175,8 @@ class _ThroughputLimit(_Descriptor):
                     )
                 write()
         if lowered:
-            camera._limit_unanswered = native / _BYTES_PER_MB
+            answered_after = host_time() + (camera._exposure() or 0.0)
+            camera._limit_unanswered = (native / _BYTES_PER_MB, answered_after)
         if camera._limit_before_preview is not None:
             # Set during preview, so this is what stopping should leave.
             camera._limit_before_preview = native

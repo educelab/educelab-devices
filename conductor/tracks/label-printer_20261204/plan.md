@@ -119,7 +119,7 @@ For the role and driver:
 - [~] Task 5.3 (after the `pt.py edges` run under Phase 3, Hardware runs owed): Update `docs/hardware/pt-1950.md` for the driver: constants it links to, the Manual check through `el-devices ptouch`, and a Linux access section (the udev rule for `04f9:2019`, where to install it, the reload commands, `usblp` and CUPS). Remove `pt.py`; keep `decode_prn.py`. *Doc written 2026-12-04; `pt.py` stays, and the Geometry and Manual check sections still name it, until the edges run.*
 - [x] Task 5.4: Amend the `docs-site_20261012` spec so its shipped rules file covers Brother `04f9`.
 - [x] Task 5.5: `conductor/product.md` (roadmap row, roles), `conductor/tech-stack.md` (`[usb]`, libusb, interface surface), `CLAUDE.md` (extras and vendor SDKs), and the hardware index row.
-- [ ] Task 5.6: File issues for Windows support and for measuring 18 mm tape with the onboarding checklist.
+- [x] Task 5.6: File issues for Windows support and for measuring 18 mm tape with the onboarding checklist. *#60 (Windows), #61 (18 mm).*
 
 ### Verification
 

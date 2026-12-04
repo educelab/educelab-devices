@@ -93,6 +93,7 @@ ended:
   frame is dated by the new exposure, so `not_before` lets it through. Neither
   assumption has been checked on hardware.
 
-To be safe after a large cut, wait one old exposure plus a frame period before taking
-`not_before`. Reading each frame's exposure from the camera's chunk data would remove
+When timestamp accuracy matters after a large cut, wait one old exposure plus a frame
+period before taking `not_before`. Preview and other uses that only need frames can
+pull them at once. Reading each frame's exposure from the camera's chunk data would remove
 the guess: #56.

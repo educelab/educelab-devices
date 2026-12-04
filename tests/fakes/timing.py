@@ -81,9 +81,9 @@ class CM3Timing:
 
     Under ``ExposureAuto`` the camera wants ``auto_exposure``, a dim room's,
     and gets as much of it as the ceiling allows. With the rate off, that
-    ceiling is ``auto_reach`` over the limit, less for fewer rows, and a
-    decimation write takes the limit to its maximum (50S5M, 2026-12-04; within
-    2.5 %, rows assumed from decimation alone).
+    ceiling is ``auto_reach`` times the line width over the limit, and a write
+    to the image size or decimation takes the limit to its maximum (50S5M,
+    2026-12-04; within 2.5 %, and 5 % high at 512 rows).
 
     Within 3 % of every ceiling the probe measured, except the 31S4C's RGB8 at
     80 MB/s (5 % short).
@@ -95,7 +95,7 @@ class CM3Timing:
     readout: float = 200.0  # µs
     longest: float = 32_000_000.0  # µs
     auto_exposure: float = 1_000_000.0  # µs
-    auto_reach: float = 3.921e13  # µs × bytes/s, whole height
+    auto_reach: float = 3.921e13  # µs × bytes/s, whole width
     round_trip_fault: bool = True
 
     def nodes(self, camera: "FakeCamera") -> list[Node]:
@@ -151,9 +151,9 @@ class CM3Timing:
         low, inc = int(limit.minimum or 0), limit.inc
         limit.maximum = low + (int(wanted) - low) // inc * inc
         off = not camera.nodes[ENABLED].value
-        # With the rate off, the 50S5M takes a decimation write to the maximum.
-        decimated = off and (written or "").startswith("Decimation")
-        if written in (None, "PixelFormat") or decimated:
+        # With the rate off, the 50S5M takes a size write to the maximum.
+        resized = off and (written or "").startswith(("Decimation", "Width", "Height"))
+        if written in (None, "PixelFormat") or resized:
             limit.value = limit.maximum
         limit.value = min(limit.value, limit.maximum)
         if written == ENABLED:
@@ -171,8 +171,8 @@ class CM3Timing:
         if period is not None:
             ceiling = period - self.readout
         elif auto and not _triggered(camera):
-            rows = camera.height / camera.full_size[1]
-            ceiling = min(self.longest, self.auto_reach * rows / camera.get(LIMIT))
+            line = camera.width / camera.full_size[0]
+            ceiling = min(self.longest, self.auto_reach * line / camera.get(LIMIT))
         else:
             ceiling = self.longest
         _cut_exposure(camera, ceiling)

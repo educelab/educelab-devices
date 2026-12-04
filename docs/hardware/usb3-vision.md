@@ -174,8 +174,8 @@ How `start_preview(region, max_size)` maps onto a camera, on every backend:
   throughput limit until auto exposure reaches as far as in a capture
   ([spinnaker.md](spinnaker.md#settings)).
 - **Preview never raises the throughput limit.** With its rate off, a CM3 takes a
-  decimation write to the limit's maximum (80.38 to 176.96 MB/s, 2026-12-04); the
-  driver lowers it back to the one set.
+  write to the image size or decimation up to as much as the limit's maximum (80.38 to
+  176.96 MB/s, 2026-12-04); the driver lowers it back to the one set.
 
 `el-devices genicam --preview [FRAMES] --region X,Y,W,H --max-size PIXELS` (and the
 same on `el-devices spinnaker`) previews each camera after its captures, and prints

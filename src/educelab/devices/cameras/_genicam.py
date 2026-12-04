@@ -545,12 +545,6 @@ class GenICamCamera(FrameCamera):
         # What preview last wrote, or None while the capture geometry stands.
         self._applied: _Geometry | None = None
         self._limit_before_preview: int | None = None
-        # The preview asked for, to rebuild it from the capture geometry.
-        self._preview_request: tuple[PreviewRegion, int | None, int | None] | None = (
-            None
-        )
-        # The pixel format and `Timing.auto_reach` at the capture geometry.
-        self._capture_reach: tuple[str, float] | None = None
         # The throughput limit written since the last frame, in MB/s: a CM3 then
         # sends nothing for up to about 40 frame periods (spinnaker.md, Hazards).
         # A lowered limit (MB/s), and the host time a frame must end after to
@@ -736,7 +730,7 @@ class GenICamCamera(FrameCamera):
         self._arrival_gaps.clear()
         self._crop = self._applied = self._capture_geometry = None
         self._limit_before_preview = self._preview_floor = None
-        self._limit_unanswered = self._preview_request = self._capture_reach = None
+        self._limit_unanswered = None
         self._timing = None
         self._limits = {}
         return problems
@@ -1119,8 +1113,11 @@ class GenICamCamera(FrameCamera):
             if conn.is_writable("DecimationVertical"):
                 low, high, _ = self._int_range("DecimationVertical")
                 self._decimations = tuple(d for d in (1, 2, 4, 8) if low <= d <= high)
+            found = self._read_limit()
             whole = _Geometry(1, 0, 0, *self._enter_decimation(1).full)
             self._write_geometry(whole, decimate=False)
+            if found is not None:
+                self._hold_limit(found)
         except DeviceError as exc:
             logger.warning("%r: previews will crop on the host: %s", self, exc)
             return
@@ -1132,7 +1129,6 @@ class GenICamCamera(FrameCamera):
         capture = self._capture_geometry
         if capture is None:
             return self._start_host_preview(region, max_size, min_size)
-        self._preview_request = (region, max_size, min_size)
         decimation = pick_decimation(
             region,
             max_size,
@@ -1146,7 +1142,6 @@ class GenICamCamera(FrameCamera):
             target = self._limits[decimation].roi(region, decimation)
         if self._applied is None:
             self._limit_before_preview = self._read_limit()
-            self._learn_capture_reach()
         tearing = 0.0
         if target is None or target.size != current.size:
             # Marked first, so a failure part-way still restores the camera.
@@ -1155,7 +1150,7 @@ class GenICamCamera(FrameCamera):
                 limits = self._enter_decimation(decimation)
                 target = limits.roi(region, decimation)
                 self._write_geometry(target, decimate=False)
-                self._fit_preview_limit()
+                self._fit_preview_limit(target)
             if not self._timing_now.check():
                 return self._start_whole_frame_preview(region, max_size, min_size)
         elif target != current:
@@ -1239,9 +1234,8 @@ class GenICamCamera(FrameCamera):
             # The ROI is now unknown, so the next preview or capture rewrites it.
             self._applied = _UNKNOWN_GEOMETRY
             raise
-        self._applied = self._limit_before_preview = self._preview_request = None
+        self._applied = self._limit_before_preview = None
         self._check_timing()
-        self._learn_capture_reach()
 
     def _preview_frame(self, not_before: datetime | None) -> PreviewFrame:
         assert self._crop is not None
@@ -1329,73 +1323,52 @@ class GenICamCamera(FrameCamera):
         return self._call(f"read {node}", lambda: conn.get_int(node))
 
     def _after_timing_change(self) -> None:
-        """Learn a capture's auto-exposure reach, or fit preview's limit to it
-        after a timing write during preview."""
-        if self._applied is None:
-            self._learn_capture_reach()
+        """Fit preview's limit again after a timing write during preview."""
+        applied = self._applied
+        if applied is None or applied is _UNKNOWN_GEOMETRY:
             return
-        request = self._preview_request
-        if request is None or self._applied is _UNKNOWN_GEOMETRY:
-            return
-        if self._timing_now.auto_reach() is not None and self._known_reach() is None:
-            # Auto exposure came on in preview: learn a capture's reach at the
-            # capture geometry, then rebuild the preview.
-            try:
-                self._stop_preview()
-                self._start_preview(*request)
-            except BaseException:
-                self._end_preview()
-                raise
-            return
-        self._fit_preview_limit()
+        self._fit_preview_limit(applied)
         self._check_timing()
 
-    def _learn_capture_reach(self) -> None:
-        reach = self._timing_now.auto_reach()
-        if reach is not None:
-            self._capture_reach = (self._read_enum("PixelFormat"), reach)
-
-    def _known_reach(self) -> float | None:
-        """A capture's auto-exposure reach in the current pixel format."""
-        known = self._capture_reach
-        if known is None or known[0] != self._read_enum("PixelFormat"):
-            return None
-        return known[1]
-
-    def _fit_preview_limit(self) -> None:
-        """Hold preview's throughput limit at or below the one set (a CM3 with
-        its rate off takes decimation to its maximum), and under auto exposure
-        low enough that auto exposure reaches as far as in a capture."""
-        saved = self._limit_before_preview
-        found = self._read_limit()
-        if saved is None or found is None:
+    def _fit_preview_limit(self, preview: "_Geometry") -> None:
+        """Hold preview's throughput limit at or below the one set, and under
+        auto exposure low enough that auto exposure reaches as far as in a
+        capture: on a CM3 its ceiling goes as line width over the limit
+        (spinnaker.md, Settings)."""
+        saved, capture = self._limit_before_preview, self._capture_geometry
+        if saved is None:
             return
-        wanted = float(saved)
-        reach, known = self._timing_now.auto_reach(), self._known_reach()
-        if reach is not None and known is not None:
-            # The ceiling goes as 1/limit (spinnaker.md, Settings).
-            wanted = min(wanted, saved * reach / known)
-        if found <= wanted:
-            return
+        ceiling = float(saved)
+        if capture is not None and self._timing_now.auto_free():
+            ceiling *= preview.width / capture.width
+        self._hold_limit(ceiling)
+
+    def _hold_limit(self, ceiling: float) -> None:
+        """Lower the throughput limit to ``ceiling`` (B/s) or the step below it,
+        if it's above. Writes to Width, Height or decimation with a CM3's rate
+        off take the limit up by themselves (spinnaker.md, Settings)."""
         conn, node = self._connection, "DeviceLinkThroughputLimit"
         try:
+            found = self._read_limit()
+            if found is None or found <= ceiling:
+                return
             low, high, inc = self._int_range(node)
             inc = max(inc, 1)
-            native = max(low, low + int((min(wanted, high) - low) // inc) * inc)
+            native = max(low, low + int((min(ceiling, high) - low) // inc) * inc)
             if conn.is_writable(node):
                 self._set_int(node, native)
             else:
                 with self._acquisition_paused():
                     self._set_int(node, native)
         except DeviceError as exc:
-            logger.warning("%r: preview's throughput limit not fitted: %s", self, exc)
+            logger.warning("%r: throughput limit not lowered: %s", self, exc)
             return
         answered_after = host_time() + (self._exposure() or 0.0)
         self._limit_unanswered = (native / _BYTES_PER_MB, answered_after)
-        if native > wanted:
+        if native > ceiling:
             logger.info(
-                "%r: preview's limit can't go below %g MB/s, so auto exposure "
-                "reaches less than in a capture",
+                "%r: the throughput limit can't go below %g MB/s; under auto "
+                "exposure, preview reaches less than a capture",
                 self,
                 native / _BYTES_PER_MB,
             )

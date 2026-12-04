@@ -40,8 +40,10 @@ SIGNAL_TOLERANCE = 0.03
 # Sensors aren't quite linear: the IDS reads 3.77-3.86 at every level and
 # exposure tried (2026-11-24). A cut shows as far more (0.66 s of 2 s reads 1.3).
 LINEARITY_TOLERANCE = 0.07
-# Frames auto exposure gets to settle; the pgs-scan report read 30.
-AUTO_SETTLE_FRAMES = 30
+# Frames auto exposure gets to settle, and the first ones it may not have
+# reacted in yet (6 sufficed on a CM3, 2026-12-04).
+AUTO_SETTLE_FRAMES = 40
+AUTO_WARMUP_FRAMES = 6
 
 
 def manual(camera: GenICamCamera) -> None:
@@ -111,16 +113,29 @@ def assert_integrates(camera: GenICamCamera, exposure: float) -> None:
     camera.set_setting(EXPOSURE_TIME, exposure)
 
 
-def settled(camera: GenICamCamera, grab: Callable[[], Any]) -> float:
-    """The exposure auto exposure settles at, in seconds, grabbing frames
-    until three in a row agree within 1 %."""
+def settled(
+    camera: GenICamCamera, grab: Callable[[], Any], start: float | None = None
+) -> float:
+    """The exposure auto exposure settles at, in seconds: three readings in a
+    row within 1 %, counted after `AUTO_WARMUP_FRAMES` and, given ``start``,
+    once auto exposure has left it. A CM3 takes a few frames to move, and
+    readings before that agree (2026-12-04)."""
     seen: list[float] = []
-    for _ in range(AUTO_SETTLE_FRAMES):
+    for n in range(1, AUTO_SETTLE_FRAMES + 1):
         grab()
-        seen.append(float(camera.setting(EXPOSURE_TIME).value))  # type: ignore[arg-type]
+        value = float(camera.setting(EXPOSURE_TIME).value)  # type: ignore[arg-type]
+        waiting = start is not None and not seen and value <= start * 1.01
+        if n <= AUTO_WARMUP_FRAMES or waiting:
+            continue
+        seen.append(value)
         last = seen[-3:]
         if len(last) == 3 and max(last) <= min(last) * 1.01:
-            return seen[-1]
+            return value
+    if not seen:
+        raise AssertionError(
+            f"auto exposure never left {start} s in {AUTO_SETTLE_FRAMES} frames: "
+            "dim the scene"
+        )
     raise AssertionError(
         f"auto exposure didn't settle in {AUTO_SETTLE_FRAMES} frames: {seen[-3:]}"
     )
@@ -286,9 +301,7 @@ class GenICamTimingContract:
             dict.fromkeys(readings, 1.0), rel=SIGNAL_TOLERANCE
         )
 
-    def test_preview_leaves_auto_exposure_its_free_running_reach(
-        self, timed, offers_frame_rate
-    ):
+    def test_preview_leaves_auto_exposure_its_free_running_reach(self, timed):
         """A smaller, faster preview image doesn't cap the exposure auto
         exposure chooses below what it chooses free-running, and preview never
         runs the link above the limit set (pgs-scan, 2026-12-04: a decimated
@@ -296,13 +309,17 @@ class GenICamTimingContract:
         found = timed.settings().get("ExposureAuto")
         if found is None or found.read_only:
             pytest.skip("no ExposureAuto")
-        if not offers_frame_rate:
-            pytest.skip("the frame rate is the camera's")
+        if not timed.info.model.startswith("Chameleon3"):
+            pytest.skip("promised on the CM3s only (exposure.md, Auto exposure)")
         manual(timed)
         timed.set_setting(TRIGGER, "Off")
         timed.set_setting(FRAME_RATE, AUTO)
+        # From the shortest, so auto exposure has to move to settle.
+        shortest = timed.setting(EXPOSURE_TIME).minimum
+        assert shortest is not None
+        timed.set_setting(EXPOSURE_TIME, shortest)
         timed.set_setting("ExposureAuto", "Continuous")
-        free = settled(timed, lambda: capture(timed))
+        free = settled(timed, lambda: capture(timed), start=shortest)
         limit = timed.settings().get(THROUGHPUT_LIMIT)
         size = max(int(timed.setting(WIDTH).value), int(timed.setting(HEIGHT).value))  # type: ignore[arg-type]
         timed.start_preview(min_size=size // 4)

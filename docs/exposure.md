@@ -54,14 +54,15 @@ With `ExposureAuto` on, the camera picks the exposure. On the CM3s, under
   shortens: a decimated preview held it to 14.11 ms in a dim room, where free-running
   reached 124.03 ms (pgs-scan, 2026-12-04).
 - **`throughput_limit` sets how long it can go.** With the rate off, the camera's
-  ceiling goes as 1/limit, from 975.86 ms at 40 MB/s to 216.89 ms at 181 MB/s (Mono16).
-  A lower limit lets auto exposure go longer and sends frames slower; for the longest
-  auto exposures, lower it ([spinnaker.md](hardware/spinnaker.md#settings)).
-- **Preview reaches what a capture does.** A decimated image halves the ceiling at the
-  same limit, so preview lowers its limit until the ceiling matches a capture's, about
-  half the limit set. Bright scenes then preview at about half the frame rate the limit
-  would allow, still faster than whole frames. If auto exposure comes on during
-  preview, the camera goes back to the capture's image once to measure the ceiling.
+  ceiling goes as 1/limit: on a 50S5M in Mono16, 3.90 s at 10 MB/s, 487.76 ms at
+  80 MB/s, 216.89 ms at 181 MB/s. A lower limit lets auto exposure go longer and sends
+  frames slower; for the longest auto exposures, lower it
+  ([spinnaker.md](hardware/spinnaker.md#settings)).
+- **Preview reaches what a capture does.** The ceiling also goes with the line width,
+  so a decimated or narrower image lowers it at the same limit. Preview lowers its
+  limit by the same factor, about half at 2×2, and bright scenes then preview at about
+  half the frame rate the limit would allow, still faster than whole frames. A short,
+  full-width region can fall up to 5 % short.
 - **At the limit's minimum** preview can't go lower, and reaches about half a capture's
   ceiling. A preview with no `max_size` or `min_size` sends whole frames and always
   matches.

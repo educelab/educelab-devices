@@ -143,22 +143,17 @@ class Timing:
             self._written = None
         return before
 
-    def auto_reach(self) -> float | None:
-        """The longest exposure auto exposure can choose times the throughput
-        limit, in µs × bytes/s, while auto exposure runs with the rate off; None
-        otherwise. On a CM3 it's the same at any limit (spinnaker.md, Settings)."""
-        camera = self._camera
-        if (
-            self.style != "mode"
-            or self.exposure is not None
-            or not isinstance(self.frame_rate, Auto)
-            or camera._exposure_node is None
-            or self._triggered()
-            or self._rate_enabled()
-        ):
-            return None
-        limit = camera._read_limit()
-        return None if limit is None else self._node_maximum() * limit
+    def auto_free(self) -> bool:
+        """Whether auto exposure runs with the rate off, so its ceiling is set
+        by the throughput limit and the line width (spinnaker.md, Settings)."""
+        return (
+            self.style == "mode"
+            and self.exposure is None
+            and isinstance(self.frame_rate, Auto)
+            and self._camera._exposure_node is not None
+            and not self._triggered()
+            and not self._rate_enabled()
+        )
 
     def period(self) -> float:
         """Seconds from one frame to the next, or 0 if the camera doesn't say."""

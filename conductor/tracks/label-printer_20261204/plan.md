@@ -76,7 +76,7 @@ For the role and driver:
 
 ### Tasks
 
-- [ ] Task 3.1: Fake USB transport in `tests/fakes/`: it replies to `ESC @` `ESC i S` with status, parses jobs, sends phase-change and "printing completed" messages, and refuses a job over 4 KB when the status endpoint isn't read while sending. Its errors and media are configurable.
+- [x] Task 3.1: Fake USB transport in `tests/fakes/`: it replies to `ESC @` `ESC i S` with status, parses jobs, sends phase-change and "printing completed" messages, and refuses a job over 4 KB when the status endpoint isn't read while sending. Its errors and media are configurable.
 - [ ] Task 3.2: Tests, then the job encoder: raster lines (bit order, centring on the head for the tape width), PackBits, `Z` for blank lines, `1A` at the end, and the chained form from Phase 1.
 - [ ] Task 3.3: Tests, then status parsing: media width and type, the tape-width table (links to the hardware doc's Geometry section), and error bits mapped to `DeviceError`s with readable messages.
 - [ ] Task 3.4: Tests, then sending: write the job, read the status endpoint until "printing completed" or an error, with timeouts that scale with job length and link to the hardware doc.

@@ -31,13 +31,81 @@ DPI = 180
 TAPE_PX = {6: 32, 9: 52, 12: 76, 18: 112}
 FONT = "/System/Library/Fonts/Supplemental/Courier New Bold.ttf"
 # Status byte 18, from Brother's raster references for other PT models (assumed here).
+# Status tables from Brother's raster reference for the PT-E550W/P750W/P710BT (v1.02)
+# and PT-P900 (v1.02); assumed here.
 STATUS_TYPE = {
     0x00: "reply",
     0x01: "printing completed",
     0x02: "error",
+    0x04: "turned off",
+    0x05: "notification",
     0x06: "phase change",
 }
-MEDIA = {0x00: "none", 0x01: "laminated", 0x03: "non-laminated", 0x11: "heat-shrink"}
+MEDIA = {
+    0x00: "none",
+    0x01: "laminated",
+    0x03: "non-laminated",
+    0x11: "heat-shrink 2:1",
+    0x17: "heat-shrink 3:1",
+    0xFF: "incompatible",
+}
+ERROR_1 = {
+    0x01: "no media",
+    0x04: "cutter jam",
+    0x08: "weak batteries",
+    0x40: "high-voltage adapter",
+}
+ERROR_2 = {
+    0x01: "replace media",
+    0x04: "communication error (P900)",
+    0x08: "communication buffer full (P900)",
+    0x10: "cover open",
+    0x20: "overheating",
+}
+TAPE_COLOR = {
+    0x01: "white",
+    0x02: "other",
+    0x03: "clear",
+    0x04: "red",
+    0x05: "blue",
+    0x06: "yellow",
+    0x07: "green",
+    0x08: "black",
+    0x09: "clear (white text)",
+    0x20: "matte white",
+    0x21: "matte clear",
+    0x22: "matte silver",
+    0x23: "satin gold",
+    0x24: "satin silver",
+    0x30: "blue (D)",
+    0x31: "red (D)",
+    0x40: "fluorescent orange",
+    0x41: "fluorescent yellow",
+    0x50: "berry pink (S)",
+    0x51: "light gray (S)",
+    0x52: "lime green (S)",
+    0x60: "yellow (F)",
+    0x61: "pink (F)",
+    0x62: "blue (F)",
+    0x70: "white (heat-shrink)",
+    0x90: "white (flex ID)",
+    0x91: "yellow (flex ID)",
+    0xF0: "cleaning",
+    0xF1: "stencil",
+    0xFF: "incompatible",
+}
+TEXT_COLOR = {
+    0x01: "white",
+    0x02: "other",
+    0x04: "red",
+    0x05: "blue",
+    0x08: "black",
+    0x0A: "gold",
+    0x62: "blue (F)",
+    0xF0: "cleaning",
+    0xF1: "stencil",
+    0xFF: "incompatible",
+}
 PRN_HEADER = 58  # Brother spool wrapper at the start of a captured .prn
 
 
@@ -210,10 +278,32 @@ class Printer:
         sys.exit(f"{done} of {pages} completion messages from the printer")
 
 
+def flags(v: int, names: dict[int, str]) -> str:
+    return ", ".join(names.get(1 << b, f"bit {b}") for b in range(8) if v >> b & 1)
+
+
 def describe(st: bytes):
+    """Every status byte, named as in Brother's raster references (assumed here)."""
     print("status:", st.hex(" "))
-    print(f"media width: {st[10]} mm  type: {MEDIA.get(st[11], hex(st[11]))}")
-    print(f"error bytes: {st[8]:#04x} {st[9]:#04x}")
+    print(f"  0-1   head mark, size: {st[0]:#04x} {st[1]:#04x}")
+    print(f"  2-5   Brother, series, model, country: {st[2:6]!r}")
+    print(f"  6-7   reserved: {st[6]:#04x} {st[7]:#04x}")
+    print(f"  8     error 1: {st[8]:#04x} {flags(st[8], ERROR_1)}")
+    print(f"  9     error 2: {st[9]:#04x} {flags(st[9], ERROR_2)}")
+    print(f"  10    media width: {st[10]} mm")
+    print(f"  11    media type: {MEDIA.get(st[11], hex(st[11]))}")
+    print(f"  12-14 colors, fonts, reserved: {st[12]:#04x} {st[13]:#04x} {st[14]:#04x}")
+    print(f"  15    mode: {st[15]:#04x}")
+    print(f"  16    density: {st[16]:#04x}")
+    print(f"  17    media length: {st[17]} mm")
+    print(f"  18    status type: {STATUS_TYPE.get(st[18], hex(st[18]))}")
+    print(f"  19-21 phase: type {st[19]:#04x}, number {st[20]:02x}{st[21]:02x}")
+    print(f"  22    notification: {st[22]:#04x}")
+    print(f"  23    expansion bytes: {st[23]}")
+    print(f"  24    tape color: {TAPE_COLOR.get(st[24], hex(st[24]))}")
+    print(f"  25    text color: {TEXT_COLOR.get(st[25], hex(st[25]))}")
+    print(f"  26-29 hardware settings: {st[26:30].hex(' ')}")
+    print(f"  30-31 reserved: {st[30]:#04x} {st[31]:#04x}")
 
 
 def calib(height: int, length_mm: float = 50) -> Image.Image:

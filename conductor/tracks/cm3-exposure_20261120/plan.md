@@ -337,6 +337,9 @@ white at 0.03 for the CM3s and 0.15 for the IDS; contract gain at minimum):
   - on hardware, preview keeping the exposure is checked by the node, not by signal
     (#54)
 - [x] Tests passing: 3594 passed, 30 skipped; Ruff check and format clean.
+- [x] Code review on PR #55 (2026-12-03): seven findings fixed; 3596 passed, 30
+  skipped. The guess at which exposure a free-running frame had after a cut is
+  documented in exposure.md, with chunk data as the fix (#56).
 - [x] Documentation updated
 - [x] Ready for review
 

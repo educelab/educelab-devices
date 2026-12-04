@@ -25,7 +25,8 @@ hardware doc reflects what the change taught us (workflow.md).
 Add a row when a doc is created, and link it from the Doc column.
 
 Before a rig relies on a new model, run its category's checklist in
-[onboarding/](onboarding/) (GenICam cameras: [genicam-cameras.md](onboarding/genicam-cameras.md)).
+[onboarding/](onboarding/) (GenICam cameras: [genicam-cameras.md](onboarding/genicam-cameras.md);
+printers: [printers.md](onboarding/printers.md)).
 
 ## How sure we are
 

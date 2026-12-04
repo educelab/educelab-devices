@@ -123,7 +123,7 @@ For the role and driver:
 
 ### Verification
 
-- [ ] Full suite: `pytest`, `ruff check .`, `ruff format --check .`.
+- [x] Full suite: `pytest`, `ruff check .`, `ruff format --check .`. *2026-12-04: 3738 passed, 84 skipped; Ruff and mypy clean. Task 5.3 stays open until `pt.py` can be removed.*
 
 ## Phase 6: Hardware Check
 

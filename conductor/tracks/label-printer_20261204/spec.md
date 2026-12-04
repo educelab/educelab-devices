@@ -43,6 +43,7 @@ As a developer of a consumer such as `pgs-scan`, I want to print an image I've l
 - [ ] Chained printing is tested on hardware early in the track: several labels in one job (`ESC i K` without `08`), with and without a cut between them, and whether the leader is fed once. The driver offers what's verified; without chaining, a batch prints as separate jobs, each cut.
 - [ ] Tape width maps to printable dots through a table that links to the hardware doc; widths not measured are marked assumed there.
 - [ ] Media detection is explored: which status bytes P-touch Editor uses to report the loaded tape (width, type, colors), recorded in the hardware doc.
+- [ ] On Linux, opening detaches the `usblp` kernel driver if it has claimed the printer, and a permission failure raises a `DeviceError` that names the udev rule.
 - [ ] On Windows, opening raises a clear `DeviceError` saying the driver needs libusb access the Brother driver holds; Windows support is filed as an issue.
 - [ ] Protocol tests run against a fake USB transport that replays the printer, including refusing a large job when the status endpoint isn't read.
 
@@ -51,6 +52,8 @@ As a developer of a consumer such as `pgs-scan`, I want to print an image I've l
 
 **Docs**
 - [ ] `docs/hardware/onboarding/printers.md`: the checklist for a new printer model or media size (identity and status, media detection, geometry per media width, resolution along the media, cutting and leader, large jobs, the hardware tests).
+- [ ] `docs/hardware/pt-1950.md` documents Linux access: the udev rule for `04f9:2019` (its text, a file name, and the install and reload commands), what `usblp` and CUPS do with the printer, and how the driver handles them. Verified on a Linux machine.
+- [ ] The `docs-site_20261012` spec lists Brother `04f9` among the vendors its shipped rules file covers.
 - [ ] `docs/hardware/pt-1950.md` updated to the driver, with a Manual check from `el-devices ptouch`; the prototype `pt.py` removed once the driver covers it (`decode_prn.py` stays).
 - [ ] `product.md`, `tech-stack.md`, `CLAUDE.md` and the hardware index list the new category, extra and driver.
 
@@ -58,7 +61,7 @@ As a developer of a consumer such as `pgs-scan`, I want to print an image I've l
 
 - Existing code: `device.py` (`Device`, `DeviceInfo`), `errors.py`, `app/cli.py`, `tests/contracts/device.py`.
 - Knowledge: `docs/hardware/pt-1950.md`, `docs/hardware/pt-1950/pt.py`.
-- System: libusb (Homebrew or apt). On Linux, non-root access needs a udev rule, which the docs-site track's shipped udev files should include.
+- System: libusb (Homebrew or apt). On Linux, non-root access needs a udev rule, documented in this track; the docs-site track later ships it.
 
 ## Out of Scope
 
@@ -71,6 +74,8 @@ As a developer of a consumer such as `pgs-scan`, I want to print an image I've l
 ## Technical Notes
 
 - Approval needed (workflow.md): the new role's signature, the `CONTEXT.md` terms, and an ADR if the maintainer wants "printers take images; layout belongs to consumers" recorded as one.
+- On Linux, `usblp` binds printer-class interfaces (7/1/2), so libusb can't claim the interface until it's detached, and CUPS may also open the printer (**assumed**; check in Phase 6).
+- The udev rule's permission style (`MODE="0666"` or `TAG+="uaccess"`) follows the docs-site track's decision if made by then; otherwise use the style `usb3-vision.md` documents and note it.
 - Extra name: `[usb]` (pyusb), so later USB devices can share it; libusb is installed manually like Aravis.
 - The prototype's 0.6 s wait before a job isn't needed (verified); the driver can drop it.
 - About 25 mm of tape is fed before each job, more than a third of a 66 mm label, which is why batches matter. A printer may report it through the role if the maintainer wants.

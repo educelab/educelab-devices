@@ -11,7 +11,7 @@
 ## Progress
 
 - Phases: 0/6 complete
-- Tasks: 0/25 complete
+- Tasks: 0/27 complete
 
 ## Quick Links
 

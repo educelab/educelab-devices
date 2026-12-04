@@ -9,7 +9,7 @@
 
 A short hardware session with the prototype comes first, because what the printer can chain shapes the batch options the role offers. Then the role, its terms, the simulated printer and the contract suite, approved before any driver code. Then the driver, test-first against a fake USB transport, then the CLI and docs. The driver's hardware checks are batched into the final phase.
 
-**Hardware sessions:** two, Phase 1 (exploration with `docs/hardware/pt-1950/pt.py`) and Phase 6 (the driver). 12 mm tape is enough for both.
+**Hardware sessions:** two, Phase 1 (exploration with `docs/hardware/pt-1950/pt.py`, on macOS) and Phase 6 (the driver, on macOS and a Linux machine). 12 mm tape is enough for both.
 
 ## Phase 1: Chaining and Media Detection (hardware, prototype)
 
@@ -57,7 +57,7 @@ A short hardware session with the prototype comes first, because what the printe
 ### Tasks
 
 - [ ] Task 4.1: Tests, then `discover()`: printers by VID:PID with USB serial numbers, nothing sent; `PTouchPrinter(serial_number=...)` picks one.
-- [ ] Task 4.2: Tests, then `open()`: claim the interface, read status, read once more to clear a latched communication error, raise on a real error. On Windows, raise a `DeviceError` explaining that the Brother driver holds the printer.
+- [ ] Task 4.2: Tests, then `open()`: claim the interface, read status, read once more to clear a latched communication error, raise on a real error. On Linux, detach `usblp` if it holds the interface, and turn a permission failure into a `DeviceError` naming the udev rule. On Windows, raise a `DeviceError` explaining that the Brother driver holds the printer.
 - [ ] Task 4.3: The `[usb]` extra (pyusb) in `pyproject.toml` and `[all]`; pyusb imported through `errors.import_optional("usb.core", extra="usb")`. A missing libusb (pyusb's `NoBackendError`) gets a message saying how to install it.
 
 ### Verification
@@ -70,9 +70,10 @@ A short hardware session with the prototype comes first, because what the printe
 
 - [ ] Task 5.1: Tests, then `el-devices ptouch`: status and loaded media for the one printer attached, `--serial-number` to pick one, and `test` printing a numpy calibration pattern (edges, a 5 mm ruler, a start bar).
 - [ ] Task 5.2: `docs/hardware/onboarding/printers.md`: the checklist for a new printer model or media size.
-- [ ] Task 5.3: Update `docs/hardware/pt-1950.md` for the driver: constants it links to, the Manual check through `el-devices ptouch`. Remove `pt.py`; keep `decode_prn.py`.
-- [ ] Task 5.4: `conductor/product.md` (roadmap row, roles), `conductor/tech-stack.md` (`[usb]`, libusb, interface surface), `CLAUDE.md` (extras and vendor SDKs), and the hardware index row.
-- [ ] Task 5.5: File issues for Windows support and for measuring 18 mm tape with the onboarding checklist.
+- [ ] Task 5.3: Update `docs/hardware/pt-1950.md` for the driver: constants it links to, the Manual check through `el-devices ptouch`, and a Linux access section (the udev rule for `04f9:2019`, where to install it, the reload commands, `usblp` and CUPS). Remove `pt.py`; keep `decode_prn.py`.
+- [ ] Task 5.4: Amend the `docs-site_20261012` spec so its shipped rules file covers Brother `04f9`.
+- [ ] Task 5.5: `conductor/product.md` (roadmap row, roles), `conductor/tech-stack.md` (`[usb]`, libusb, interface surface), `CLAUDE.md` (extras and vendor SDKs), and the hardware index row.
+- [ ] Task 5.6: File issues for Windows support and for measuring 18 mm tape with the onboarding checklist.
 
 ### Verification
 
@@ -84,7 +85,8 @@ A short hardware session with the prototype comes first, because what the printe
 
 - [ ] Task 6.1: `pytest -m hardware` for the printer contract on the PT-1950/1960, 12 mm tape.
 - [ ] Task 6.2: `el-devices ptouch` and `el-devices ptouch test`, and a 5 KB+ image and a batch through the API. Record results in the hardware doc's Manual check (unit, tape, date).
-- [ ] Task 6.3: Run the onboarding checklist's steps that 12 mm tape allows, and record what's left for 18 mm.
+- [ ] Task 6.3: On a Linux machine (the lab's Fedora box), install the documented udev rule and run `el-devices ptouch` and `el-devices ptouch test` as an ordinary user, with and without `usblp` loaded. Record the results in the Linux access section.
+- [ ] Task 6.4: Run the onboarding checklist's steps that 12 mm tape allows, and record what's left for 18 mm.
 
 ### Verification
 

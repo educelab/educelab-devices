@@ -6,12 +6,23 @@ docs/hardware/pt-1950.md, which every constant here links to.
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from enum import IntEnum
 
 import numpy as np
 
-from educelab.devices.printers.base import CutMode
+from educelab.devices.errors import PrintError
+from educelab.devices.printers.base import CutMode, Media
 
-__all__ = ["TAPE_GEOMETRY", "TapeGeometry", "encode_jobs", "packbits", "raster_lines"]
+__all__ = [
+    "TAPE_GEOMETRY",
+    "Status",
+    "StatusType",
+    "TapeGeometry",
+    "encode_jobs",
+    "media_from_status",
+    "packbits",
+    "raster_lines",
+]
 
 VENDOR_ID, PRODUCT_ID = 0x04F9, 0x2019
 HEAD_DOTS = 112  # pt-1950.md, Job format: 14-byte raster lines
@@ -123,3 +134,124 @@ def encode_jobs(
         for i, image in enumerate(images)
     ]
     return [(b"".join(pages), len(pages))]
+
+
+class StatusType(IntEnum):
+    """Status byte 18 (pt-1950.md, Status)."""
+
+    REPLY = 0x00
+    COMPLETED = 0x01
+    ERROR = 0x02
+    TURNED_OFF = 0x04
+    NOTIFICATION = 0x05
+    PHASE_CHANGE = 0x06
+
+
+STATUS_SIZE = 32
+STATUS_HEADER = b"\x80\x20"
+NO_MEDIA = 0x01  # error information 1
+COMMUNICATION_ERROR = 0x04  # error information 2; latches until read
+
+# Error bits from Brother's references for other PT models (pt-1950.md,
+# Status); only "no media" and "communication error" are seen on this printer.
+ERROR_1 = {
+    0x01: "no tape cassette",
+    0x04: "cutter jam",
+    0x08: "weak batteries",
+    0x40: "high-voltage adapter",
+}
+ERROR_2 = {
+    0x01: "wrong tape",
+    0x04: "communication error",
+    0x08: "communication buffer full",
+    0x10: "cover open",
+    0x20: "overheating",
+}
+TAPE_TYPES = {
+    0x01: "laminated tape",
+    0x03: "non-laminated tape",
+    0x11: "heat-shrink tube",
+    0x17: "heat-shrink tube",
+}
+
+
+@dataclass(frozen=True)
+class Status:
+    """A 32-byte status message, reduced to the bytes the driver reads.
+
+    Attributes:
+        error1: Error information 1 (byte 8).
+        error2: Error information 2 (byte 9).
+        tape_mm: Tape width in millimetres, 0 with no cassette (byte 10).
+        tape_type: Tape type code (byte 11).
+        mode: The last job's ``ESC i M`` value (byte 15).
+        kind: What the message is (byte 18); a plain int if unknown.
+        phase: 0 receiving, 1 printing (byte 19).
+    """
+
+    error1: int
+    error2: int
+    tape_mm: int
+    tape_type: int
+    mode: int
+    kind: StatusType | int
+    phase: int
+
+    @classmethod
+    def parse(cls, data: bytes) -> "Status":
+        """Read a status message.
+
+        Raises:
+            ValueError: ``data`` isn't a 32-byte status message.
+        """
+        data = bytes(data)
+        if len(data) != STATUS_SIZE or not data.startswith(STATUS_HEADER):
+            raise ValueError(f"not a status message: {data.hex(' ')!r}")
+        try:
+            kind: StatusType | int = StatusType(data[18])
+        except ValueError:
+            kind = data[18]
+        return cls(
+            error1=data[8],
+            error2=data[9],
+            tape_mm=data[10],
+            tape_type=data[11],
+            mode=data[15],
+            kind=kind,
+            phase=data[19],
+        )
+
+    def errors(self) -> list[str]:
+        """The error bits set, by name."""
+        names = []
+        for value, table, byte in (
+            (self.error1, ERROR_1, 8),
+            (self.error2, ERROR_2, 9),
+        ):
+            for bit in range(8):
+                mask = 1 << bit
+                if value & mask:
+                    names.append(
+                        table.get(mask, f"error bit {mask:#04x} in byte {byte}")
+                    )
+        return names
+
+
+def media_from_status(status: Status) -> Media | None:
+    """The loaded tape described by ``status``, or ``None`` with no cassette.
+
+    Raises:
+        PrintError: The tape's width has no entry in `TAPE_GEOMETRY`.
+    """
+    if status.error1 & NO_MEDIA or status.tape_mm == 0:
+        return None
+    geometry = TAPE_GEOMETRY.get(status.tape_mm)
+    if geometry is None:
+        raise PrintError(
+            f"{status.tape_mm} mm tape is loaded, and the PT-1950/1960 driver has "
+            f"no geometry for it; see docs/hardware/pt-1950.md, Geometry"
+        )
+    kind = TAPE_TYPES.get(status.tape_type, f"tape type {status.tape_type:#04x}")
+    return Media(
+        kind=kind, width_mm=float(status.tape_mm), printable_height=geometry.dots
+    )

@@ -1,11 +1,15 @@
 import numpy as np
 import pytest
 
-from educelab.devices.printers import CutMode
+from educelab.devices.errors import PrintError
+from educelab.devices.printers import CutMode, Media
 from educelab.devices.printers.ptouch import (
     HEAD_DOTS,
     TAPE_GEOMETRY,
+    Status,
+    StatusType,
     encode_jobs,
+    media_from_status,
     packbits,
     raster_lines,
 )
@@ -125,3 +129,67 @@ def test_blank_columns_are_zero_lines():
     [(job, _)] = encode_jobs([image], CutMode.EACH, first_dot=14)
     assert job.count(b"Z") >= 4
     assert job.count(b"G") == 1
+
+
+def _status(**bytes_at) -> bytes:
+    msg = bytearray(32)
+    msg[0:6] = b"\x80\x20B050"
+    msg[10], msg[11] = 12, 0x01
+    for offset, value in bytes_at.items():
+        msg[int(offset[1:])] = value
+    return bytes(msg)
+
+
+def test_status_parses_the_fields_the_driver_uses():
+    status = Status.parse(_status(b8=0x04, b9=0x10, b15=0x02, b18=0x06, b19=0x01))
+    assert (status.error1, status.error2) == (0x04, 0x10)
+    assert (status.tape_mm, status.tape_type, status.mode) == (12, 0x01, 0x02)
+    assert status.kind is StatusType.PHASE_CHANGE
+    assert status.phase == 1
+
+
+@pytest.mark.parametrize(
+    "data", [b"", bytes(16), b"\x81" + _status()[1:], _status()[:31]]
+)
+def test_status_rejects_anything_but_a_status_message(data):
+    with pytest.raises(ValueError):
+        Status.parse(data)
+
+
+def test_status_keeps_unknown_types_as_numbers():
+    assert Status.parse(_status(b18=0x21)).kind == 0x21
+
+
+def test_errors_are_named():
+    status = Status.parse(_status(b8=0x05, b9=0x14))
+    assert status.errors() == [
+        "no tape cassette",
+        "cutter jam",
+        "communication error",
+        "cover open",
+    ]
+    assert Status.parse(_status()).errors() == []
+
+
+def test_unknown_error_bits_are_still_reported():
+    assert Status.parse(_status(b8=0x80)).errors() == ["error bit 0x80 in byte 8"]
+
+
+def test_media_from_status():
+    media = media_from_status(Status.parse(_status()))
+    assert media == Media("laminated tape", 12.0, TAPE_GEOMETRY[12].dots)
+
+
+def test_no_cassette_is_no_media():
+    status = Status.parse(_status(b8=0x01, b10=0, b11=0, b18=0x02))
+    assert media_from_status(status) is None
+
+
+def test_unknown_tape_type_keeps_its_code():
+    media = media_from_status(Status.parse(_status(b11=0x42)))
+    assert media.kind == "tape type 0x42"
+
+
+def test_tape_width_without_geometry_raises_print_error():
+    with pytest.raises(PrintError, match="24 mm"):
+        media_from_status(Status.parse(_status(b10=24)))

@@ -182,7 +182,7 @@ ARAVIS_SERIAL=4110091493 pytest -m hardware tests/test_aravis_hardware.py -s
 
 2026-11-24, macOS (arm64), Python 3.12, Aravis 0.8.36, Mono8: the software-trigger ceiling checked through raw Aravis and by signal, as in [Frame rate](#frame-rate). The camera was left at 162 MB/s, 15 ms, trigger `"Off"`.
 
-2026-11-23, macOS (arm64), Python 3.12, Aravis 0.8.36, Mono8, with four CM3-U3-50S5M on the same hub: the exposure-integrity probe (`conductor/tracks/cm3-exposure_20261120/probe/`, runs `160416` and `160710`), as in [Frame rate](#frame-rate), [Software trigger](#software-trigger) and [Hazards](#hazards). The camera was left at 162 MB/s and 15 ms.
+2026-11-23, macOS (arm64), Python 3.12, Aravis 0.8.36, Mono8, with four CM3-U3-50S5M on the same hub: the exposure-integrity probe (`conductor/tracks/_archive/cm3-exposure_20261120/probe/`, runs `160416` and `160710`), as in [Frame rate](#frame-rate), [Software trigger](#software-trigger) and [Hazards](#hazards). The camera was left at 162 MB/s and 15 ms.
 
 2026-11-04, macOS 27 (arm64), Python 3.12.15, Aravis 0.8.36, Mono8 at 162 MB/s, through `AravisCamera` (a script, not the hardware tests): the frame-rate raise, as in [Frame rate](#frame-rate), and `gain` as 49 dB choices, each of which read back exactly; 6.0 dB was refused, and `el-devices genicam --gain 6` set 6.02 dB. `tests/test_aravis_hardware.py`: 24 passed, 2 skipped. The camera was left at 15 ms, 4.99971 Hz, factor 1, as found.
 

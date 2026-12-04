@@ -786,7 +786,7 @@ them.
   nodes and frame metadata read the exposure set. One more frame, a restart, or writing
   the limits with acquisition paused clears it; rewriting the exposure doesn't.
   pgs-scan met it as a 2.3× brighter capture after raising an idle camera's limit for a
-  shot. Details: `conductor/tracks/cm3-exposure_20261120/plan.md`, The bright state.
+  shot. Details: `conductor/tracks/_archive/cm3-exposure_20261120/plan.md`, The bright state.
 - **A lowered throughput limit silences the camera for many frame periods**
   (firmware 1.12.3.00, verified 2026-12-03 through Aravis on five CM3-U3-50S5Ms).
   After any `DeviceLinkThroughputLimit` write, the camera restarts its frame count and

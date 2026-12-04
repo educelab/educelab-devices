@@ -4,7 +4,7 @@
   "type": "bug",
   "status": "complete",
   "created": "2026-11-20T00:00:00Z",
-  "updated": "2026-12-03T00:00:00Z",
+  "updated": "2026-12-04T17:08:10Z",
   "phases": {
     "total": 5,
     "completed": 5
@@ -29,6 +29,9 @@
   ],
   "follow_up_issues": [
     53,
-    54
-  ]
+    54,
+    56
+  ],
+  "pr": 55,
+  "archived": true
 }

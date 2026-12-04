@@ -3,7 +3,7 @@
 **Track ID:** cm3-exposure_20261120
 **Spec:** [spec.md](./spec.md)
 **Created:** 2026-11-20
-**Status:** [x] Complete (2026-12-03)
+**Status:** [x] Complete (merged as #55, 2026-12-04)
 
 **Phase checkpoints:** stop for maintainer verification after each phase (workflow
 default). Phase 1 ends with a decision stop. Hardware runs are batched in Phase 5, except

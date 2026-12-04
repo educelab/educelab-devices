@@ -1,6 +1,6 @@
 """Exposure-integrity probe for GenICam cameras (cm3-exposure_20261120, Task 1.1).
 
-    venv/bin/python conductor/tracks/cm3-exposure_20261120/probe/probe.py CHECK \
+    venv/bin/python conductor/tracks/_archive/cm3-exposure_20261120/probe/probe.py CHECK \
         [--serial S ...] [--target S] [--monitor S] [--backend aravis]
 
 Checks, from the track's plan:

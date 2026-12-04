@@ -1,5 +1,5 @@
 """Timing profiles for `FakeCamera`, from the exposure-integrity probe
-(conductor/tracks/cm3-exposure_20261120/plan.md, Probe results; spinnaker.md
+(conductor/tracks/_archive/cm3-exposure_20261120/plan.md, Probe results; spinnaker.md
 and ids-u3-36p0xcp.md).
 
 A profile sets the exposure's ceiling in each state and cuts a longer exposure

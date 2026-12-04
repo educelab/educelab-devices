@@ -94,7 +94,11 @@ class Setting:
             )
         converted = _as_kind(value, self.value)
         if converted is None:
-            kind = "float" if self.value is None else type(self.value).__name__
+            kind = (
+                "float"
+                if self.value is None or self.value is AUTO
+                else type(self.value).__name__
+            )
             raise TypeError(
                 f"setting {self.name!r} takes {kind}, not {type(value).__name__}"
             )

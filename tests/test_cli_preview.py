@@ -569,3 +569,21 @@ def test_a_refused_rate_doesnt_keep_t_on_it(opencv, capsys):
     assert "frame_rate 10 Hz refused" in out
     assert "frame_rate 2 Hz refused" in out
     assert out.rstrip().splitlines()[-1] == "frame_rate 1 Hz"
+
+
+def test_t_goes_to_auto_when_no_fixed_rate_fits(capsys):
+    from educelab.devices.settings import Setting
+
+    class Slow:
+        written = None
+
+        def settings(self):
+            rate = Setting(FRAME_RATE, 0.4, minimum=0.1, maximum=0.5, accepts_auto=True)
+            return {FRAME_RATE: rate}
+
+        def set_setting(self, name, value):
+            self.written = value
+
+    camera = Slow()
+    assert preview._next_rate(camera, None) is AUTO
+    assert camera.written is AUTO

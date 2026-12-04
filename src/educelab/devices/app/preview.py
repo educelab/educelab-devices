@@ -379,7 +379,8 @@ def _next_rate(camera: "Camera", tried: Any) -> Any:
     high = setting.maximum or float("inf")
     cycle: list[float | Auto] = [AUTO, *(r for r in FIXED_RATES if low <= r <= high)]
     after = setting.value if tried is None else tried
-    chosen = cycle[(cycle.index(after) + 1) % len(cycle) if after in cycle else 1]
+    step = cycle.index(after) + 1 if after in cycle else 1
+    chosen = cycle[step % len(cycle)]
     try:
         camera.set_setting(FRAME_RATE, chosen)
     except (DeviceError, ValueError) as exc:

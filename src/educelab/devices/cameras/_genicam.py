@@ -728,6 +728,7 @@ class GenICamCamera(FrameCamera):
         self._arrival_gaps.clear()
         self._crop = self._applied = self._capture_geometry = None
         self._limit_before_preview = self._preview_floor = None
+        self._limit_unanswered = None
         self._timing = None
         self._limits = {}
         return problems
@@ -851,6 +852,7 @@ class GenICamCamera(FrameCamera):
             self._trigger_turnaround = time.perf_counter() - started
             self._call("release a frame", buffer.release)
             self._delivered = True
+            self._limit_unanswered = None
             logger.info(
                 "%r answered software trigger %d, in %.3f s",
                 self,
@@ -956,11 +958,12 @@ class GenICamCamera(FrameCamera):
             return
         # The camera won't keep the exposure or rate asked for: undo the write.
         problem = self._timing_now.problem
-        if before is not None and not isinstance(before, Auto):
-            descriptor.write(self, before)
+        undone = not isinstance(before, Auto) and descriptor.restore(self, before)
+        if undone:
             self._check_timing()
+        outcome = f"left at {before!r}" if undone else "and couldn't be undone"
         raise CommandRejected(
-            f"{self!r}: {name} = {value!r} would {problem}; left at {before!r}"
+            f"{self!r}: {name} = {value!r} would {problem}; {outcome}"
         )
 
     @property
@@ -1727,6 +1730,13 @@ class _Descriptor:
         """Write a value `Setting.validate` has accepted."""
         raise AssertionError(f"{self.name} is read-only")
 
+    def restore(self, camera: GenICamCamera, before: SettingValue | None) -> bool:
+        """Put back the value read before a refused write; False if it can't be."""
+        if before is None:
+            return False
+        self.write(camera, before)
+        return True
+
     def current(self, camera: GenICamCamera) -> float | None:
         """Just the value, for frame metadata (exposure and gain only)."""
         return None
@@ -2123,12 +2133,15 @@ class _ThroughputLimit(_Descriptor):
 
     def write(self, camera: GenICamCamera, value: SettingValue) -> None:
         conn, node = camera._connection, self.node
-        if not self._active(camera):
+        was_on = self._active(camera)
+        if not was_on:
             camera._set_enum(self.mode, "On", kind=CommandRejected)
         low, high, inc = camera._call(
             f"read the limits of {node}", lambda: conn.int_range(node)
         )
         native = _snap(float(value) * _BYTES_PER_MB, low, high, inc)
+        previous = camera._call(f"read {node}", lambda: conn.get_int(node))
+        lowered = native < previous or not was_on
 
         def write() -> None:
             camera._call(
@@ -2149,10 +2162,20 @@ class _ThroughputLimit(_Descriptor):
                         f"{camera!r} won't accept {node}, even stopped"
                     )
                 write()
-        camera._limit_unanswered = native / _BYTES_PER_MB
+        if lowered:
+            camera._limit_unanswered = native / _BYTES_PER_MB
         if camera._limit_before_preview is not None:
             # Set during preview, so this is what stopping should leave.
             camera._limit_before_preview = native
+
+    def restore(self, camera: GenICamCamera, before: SettingValue | None) -> bool:
+        if before is not None:
+            return super().restore(camera, before)
+        # None means the limit was off; the refused write switched it on.
+        if not camera._connection.is_writable(self.mode):
+            return False
+        camera._set_enum(self.mode, "Off", kind=CommandRejected)
+        return True
 
     def _active(self, camera: GenICamCamera) -> bool:
         if not camera._connection.is_readable(self.mode):

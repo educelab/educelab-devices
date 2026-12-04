@@ -1,3 +1,4 @@
+import math
 import time
 from datetime import UTC, datetime, timedelta
 
@@ -265,9 +266,13 @@ class FrameCameraContract(CameraContract):
         if gain is None or gain.read_only:
             return
         low = gain.value
-        options = gain.choices or [
-            v for v in (low + 6.0, low - 6.0) if gain.minimum <= v <= gain.maximum
+        bottom = -math.inf if gain.minimum is None else gain.minimum
+        top = math.inf if gain.maximum is None else gain.maximum
+        options = [v for v in gain.choices or () if v != low] or [
+            v for v in (low + 6.0, low - 6.0) if bottom <= v <= top
         ]
+        if not options:
+            return
         high = min(options, key=lambda v: abs(v - (low + 6.0)))
         device.set_setting(GAIN, high)
         factor = 10 ** ((device.setting(GAIN).value - low) / 20)

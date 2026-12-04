@@ -297,3 +297,15 @@ def test_a_frame_from_before_a_shortened_exposure_is_dated_by_the_old_one():
         frame = camera.capture_frame()
         start = camera.timestamp_offset + end / 1e9 - 0.1
         assert frame.timestamp.timestamp() == pytest.approx(start, abs=1e-6)
+
+
+def test_a_frame_long_after_a_shortened_exposure_is_dated_by_the_new_one():
+    fake = FakeCamera(SERIAL, auto=False)
+    with opened(fake) as camera:
+        camera.set_setting(EXPOSURE_TIME, 0.1)
+        camera.set_setting(EXPOSURE_TIME, 0.01)
+        end = fake.device_time_ns() + 5_000_000_000
+        fake.queue_frames(FrameSpec(end))
+        frame = camera.capture_frame()
+        start = camera.timestamp_offset + end / 1e9 - 0.01
+        assert frame.timestamp.timestamp() == pytest.approx(start, abs=1e-6)

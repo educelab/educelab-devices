@@ -37,6 +37,9 @@ _RATE_ENABLE_NODES = ("AcquisitionFrameRateEnabled", "AcquisitionFrameRateEnable
 _FIT_TRIES = 3
 # Room left so float error never puts the longest exposure a hair short.
 _SLACK = 1e-6
+# Room for timestamp error when telling the frame in flight at an exposure
+# write from the ones after it, in seconds.
+_IN_FLIGHT_SLACK_S = 0.01
 
 # How the camera's frame rate is set: "mode" for SFNC's automatic mode and an
 # enable switch (the CM3s), "self_slowing" for a rate the camera lowers itself
@@ -129,6 +132,10 @@ class Timing:
         if self._written is None:
             return None
         written_at, before = self._written
+        if end > written_at + before / 1e6 + _IN_FLIGHT_SLACK_S:
+            # Began after the write, so it never integrated the old exposure.
+            self._written = None
+            return None
         if end >= written_at:
             self._written = None
         return before
@@ -180,7 +187,12 @@ class Timing:
                 the rate before is put back.
         """
         before, self.frame_rate = self.frame_rate, rate
-        if not self.check():
+        try:
+            kept = self.check()
+        except DeviceError:
+            self.frame_rate = before
+            raise
+        if not kept:
             problem = self.problem
             self.frame_rate = before
             self.check()

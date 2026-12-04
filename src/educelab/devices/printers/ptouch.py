@@ -6,7 +6,9 @@ docs/hardware/pt-1950.md, which every constant here links to.
 
 import errno
 import logging
+import os
 import queue
+import sys
 import threading
 import time
 from collections.abc import Sequence
@@ -18,6 +20,7 @@ import numpy as np
 
 from educelab.devices.device import DeviceInfo
 from educelab.devices.errors import (
+    DeviceBusy,
     DeviceError,
     DeviceNotFound,
     DeviceTimeout,
@@ -295,13 +298,70 @@ WRITE_TIMEOUT = 5.0
 READ_POLL = 0.1
 DRAIN_LIMIT = 64  # messages; a printer that never stops talking is broken
 
+INTERFACE = 0
+HARDWARE_DOC = "docs/hardware/pt-1950.md"
+LINUX_ACCESS = f"{HARDWARE_DOC}#linux-access"
+# ctypes doesn't search Homebrew's library folders, so pyusb misses its libusb.
+HOMEBREW_LIBUSB = (
+    "/opt/homebrew/lib/libusb-1.0.dylib",
+    "/usr/local/lib/libusb-1.0.dylib",
+)
+NO_LIBUSB = (
+    "pyusb found no libusb to talk to USB devices through. Install it: "
+    "`brew install libusb` on macOS, `sudo apt install libusb-1.0-0` on Debian "
+    f"or Ubuntu, `sudo dnf install libusb1` on Fedora. See {HARDWARE_DOC}."
+)
+
 
 def load_usb() -> Any:
     """Import pyusb, or explain how to install it."""
     usb = import_optional("usb", extra="usb")
-    import_optional("usb.core", extra="usb")
-    import_optional("usb.util", extra="usb")
+    for module in ("usb.core", "usb.util", "usb.backend.libusb1"):
+        import_optional(module, extra="usb")
     return usb
+
+
+def find_printers(usb: Any) -> list[Any]:
+    """The attached PT-1950/1960 printers, as pyusb devices.
+
+    Raises:
+        ImportError: pyusb can't find libusb.
+    """
+    try:
+        found = usb.core.find(
+            find_all=True,
+            idVendor=VENDOR_ID,
+            idProduct=PRODUCT_ID,
+            backend=_backend(usb),
+        )
+        return list(found)
+    except usb.core.NoBackendError as exc:
+        raise ImportError(NO_LIBUSB) from exc
+
+
+def _backend(usb: Any) -> Any:
+    """Homebrew's libusb on macOS if pyusb can't find one, else ``None`` (pyusb's)."""
+    if sys.platform != "darwin" or usb.backend.libusb1.get_backend() is not None:
+        return None
+    for path in HOMEBREW_LIBUSB:
+        if os.path.exists(path):
+            backend = usb.backend.libusb1.get_backend(find_library=lambda _, p=path: p)
+            if backend is not None:
+                return backend
+    return None
+
+
+def read_serial(usb: Any, device: Any) -> str | None:
+    """A device's USB serial number, or ``None`` if it can't be read.
+
+    pyusb raises ``ValueError`` when it can't read string descriptors, which on
+    Linux usually means the udev rule isn't installed.
+    """
+    try:
+        return device.serial_number
+    except (ValueError, usb.core.USBError) as exc:
+        logger.debug("can't read the serial number of a %s: %s", MODEL, exc)
+        return None
 
 
 class _Link:
@@ -466,41 +526,126 @@ class PTouchPrinter(Printer):
             image_kinds=frozenset({ImageKind.BILEVEL}),
         )
 
+    @classmethod
+    def discover(cls) -> list[DeviceInfo]:
+        """List attached PT-1950/1960 printers by USB serial number.
+
+        Nothing is sent to the printers. A serial number that can't be read
+        (on Linux, usually a missing udev rule) is ``None``.
+
+        Raises:
+            ImportError: pyusb or libusb isn't installed.
+        """
+        usb = load_usb()
+        return [
+            DeviceInfo(
+                backend="ptouch",
+                model=MODEL,
+                serial_number=read_serial(usb, device),
+                vendor="Brother",
+            )
+            for device in find_printers(usb)
+        ]
+
     def __repr__(self) -> str:
         serial = f" {self._serial_number}" if self._serial_number else ""
         return f"<PTouchPrinter{serial}>"
 
     def _open(self) -> None:
         usb = self._usb if self._usb is not None else load_usb()
-        found = list(
-            usb.core.find(find_all=True, idVendor=VENDOR_ID, idProduct=PRODUCT_ID)
-        )
+        device = self._select(usb, find_printers(usb))
+        self._usb, self._device = usb, device
+        try:
+            self._claim(usb, device)
+            self._link = _Link(usb, device)
+            status = self._status()
+            errors = [e for e in status.errors() if e != ERROR_1[NO_MEDIA]]
+            if errors:
+                raise PrintError(f"{self!r} reports {', '.join(errors)}")
+        except BaseException:
+            self._close()
+            raise
+
+    def _select(self, usb: Any, found: list[Any]) -> Any:
+        serials = [read_serial(usb, device) for device in found]
         if self._serial_number is not None:
-            found = [d for d in found if d.serial_number == self._serial_number]
+            matches = [
+                d
+                for d, s in zip(found, serials, strict=True)
+                if s == self._serial_number
+            ]
+            if not matches and None in serials:
+                raise DeviceError(
+                    f"can't read the serial number of an attached {MODEL}, so "
+                    f"can't tell whether it is {self._serial_number}. On Linux, "
+                    f"install the udev rule for {VENDOR_ID:04x}:{PRODUCT_ID:04x}; "
+                    f"see {LINUX_ACCESS}."
+                )
+            found = matches
         if not found:
             wanted = (
                 f" with serial {self._serial_number}" if self._serial_number else ""
             )
             raise DeviceNotFound(
-                f"no {MODEL} ({VENDOR_ID:04x}:{PRODUCT_ID:04x}){wanted}"
+                f"no {MODEL} ({VENDOR_ID:04x}:{PRODUCT_ID:04x}) attached{wanted}"
             )
         if len(found) > 1:
-            serials = ", ".join(str(d.serial_number) for d in found)
+            listed = ", ".join(str(s) for s in serials)
             raise DeviceNotFound(
-                f"{len(found)} {MODEL} printers are attached ({serials}); "
+                f"{len(found)} {MODEL} printers are attached ({listed}); "
                 f"pass serial_number to choose one"
             )
         device = found[0]
-        device.set_configuration()
-        self._usb, self._device = usb, device
-        self._serial_number = device.serial_number
-        self._link = _Link(usb, device)
-        self._status()
+        if self._serial_number is None:
+            self._serial_number = read_serial(usb, device)
+        return device
+
+    def _claim(self, usb: Any, device: Any) -> None:
+        try:
+            # usblp binds printer-class interfaces on Linux (pt-1950.md, Linux access).
+            if sys.platform.startswith("linux") and device.is_kernel_driver_active(
+                INTERFACE
+            ):
+                logger.info("detaching the usblp kernel driver from %r", self)
+                device.detach_kernel_driver(INTERFACE)
+            device.set_configuration()
+            usb.util.claim_interface(device, INTERFACE)
+        except usb.core.USBError as exc:
+            raise self._open_error(exc) from exc
+
+    def _open_error(self, exc: Exception) -> DeviceError:
+        code = getattr(exc, "errno", None)
+        if code == errno.ENODEV:
+            return NotConnected(f"{self!r} was disconnected while opening ({exc})")
+        if sys.platform == "win32":
+            return DeviceError(
+                f"couldn't open {self!r} ({exc}). This driver reaches the printer "
+                f"through libusb, and Brother's Windows driver holds it; Windows "
+                f"isn't supported yet. See {HARDWARE_DOC}."
+            )
+        if code in (errno.EACCES, errno.EPERM):
+            return DeviceError(
+                f"no permission to open {self!r} ({exc}). On Linux, install the "
+                f"udev rule for {VENDOR_ID:04x}:{PRODUCT_ID:04x}; see {LINUX_ACCESS}."
+            )
+        if code == errno.EBUSY:
+            return DeviceBusy(
+                f"another process holds {self!r} ({exc}); on Linux, usually CUPS. "
+                f"See {LINUX_ACCESS}."
+            )
+        return DeviceError(f"couldn't open {self!r}: {exc}")
 
     def _close(self) -> None:
-        device, self._device, self._link = self._device, None, None
-        if device is not None and self._usb is not None:
-            self._usb.util.dispose_resources(device)
+        usb, device = self._usb, self._device
+        self._device, self._link = None, None
+        if device is None or usb is None:
+            return
+        try:
+            usb.util.release_interface(device, INTERFACE)
+        except usb.core.USBError as exc:
+            # The printer may already be gone; disposing below still frees it.
+            logger.debug("couldn't release %r: %s", self, exc)
+        usb.util.dispose_resources(device)
 
     def _status(self) -> Status:
         """Read status, reading again once to clear a latched communication error."""

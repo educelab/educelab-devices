@@ -18,6 +18,11 @@ real printer does (docs/hardware/pt-1950.md) and records each job it prints in
   ``ESC @`` is ignored.
 
 The printer finishes instantly; nothing here waits for real printing time.
+
+For opening, `FakePTouch.fail` makes a pyusb call raise a `FakeUSBError` with
+the given errno (as pyusb reports a permission or busy error), and
+``serial_readable=False`` makes the serial number raise as pyusb does on Linux
+without access to the device.
 """
 
 import threading
@@ -122,7 +127,11 @@ class FakePTouch:
         tape_mm: int | None = 12,
         tape_type: int = 0x01,
     ) -> None:
-        self.serial_number = serial_number
+        self._serial_number = serial_number
+        self.serial_readable = True
+        self.fail: dict[str, int] = {}  # pyusb call -> errno it raises
+        self.claimed = False
+        self.detached = 0
         self.tape_mm = tape_mm
         self.tape_type = tape_type
         self.error1 = 0  # persistent conditions, e.g. 0x04 cutter jam
@@ -155,14 +164,32 @@ class FakePTouch:
 
     # pyusb device calls
 
+    @property
+    def serial_number(self) -> str:
+        if not self.serial_readable:
+            raise ValueError(
+                "The device has no langid (permission issue, no string "
+                "descriptors supported or device error)"
+            )
+        return self._serial_number
+
+    def _maybe_fail(self, call: str) -> None:
+        if call in self.fail:
+            raise FakeUSBError(
+                f"[Errno {self.fail[call]}] {call} failed", self.fail[call]
+            )
+
     def set_configuration(self) -> None:
+        self._maybe_fail("set_configuration")
         self.configured = True
 
     def is_kernel_driver_active(self, interface: int) -> bool:
         return self.kernel_driver_active
 
     def detach_kernel_driver(self, interface: int) -> None:
+        self._maybe_fail("detach_kernel_driver")
         self.kernel_driver_active = False
+        self.detached += 1
 
     def write(self, endpoint: int, data: bytes, timeout: int | None = None) -> int:
         assert endpoint == 0x02, f"bulk OUT is 0x02, not {endpoint:#x}"
@@ -366,20 +393,52 @@ class FakePTouch:
 
 
 class FakeUsb:
-    """The slice of the ``usb`` package (pyusb) the driver uses."""
+    """The slice of the ``usb`` package (pyusb) the driver uses.
+
+    ``default_backend`` says whether pyusb finds libusb on its own;
+    ``libraries`` lists library paths a ``find_library`` may name instead.
+    """
 
     def __init__(self, *printers: FakePTouch) -> None:
         self.printers = list(printers)
         self.disposed: list[FakePTouch] = []
+        self.default_backend = True
+        self.libraries: set[str] = set()
+        self.find_backends: list[object] = []
         self.core = SimpleNamespace(
             find=self._find,
             USBError=FakeUSBError,
             USBTimeoutError=FakeUSBTimeoutError,
             NoBackendError=FakeNoBackendError,
         )
-        self.util = SimpleNamespace(dispose_resources=self._dispose)
+        self.util = SimpleNamespace(
+            dispose_resources=self._dispose,
+            claim_interface=self._claim,
+            release_interface=self._release,
+        )
+        self.backend = SimpleNamespace(
+            libusb1=SimpleNamespace(get_backend=self._get_backend)
+        )
 
-    def _find(self, find_all=False, idVendor=None, idProduct=None, **kwargs):
+    def _get_backend(self, find_library=None):
+        if find_library is None:
+            return "libusb" if self.default_backend else None
+        path = find_library("usb-1.0")
+        return f"libusb at {path}" if path in self.libraries else None
+
+    def _claim(self, device: FakePTouch, interface: int) -> None:
+        device._maybe_fail("claim_interface")
+        device.claimed = True
+
+    def _release(self, device: FakePTouch, interface: int) -> None:
+        device.claimed = False
+
+    def _find(
+        self, find_all=False, idVendor=None, idProduct=None, backend=None, **kwargs
+    ):
+        self.find_backends.append(backend)
+        if backend is None and not self.default_backend:
+            raise FakeNoBackendError("No backend available")
         found = [
             p
             for p in self.printers

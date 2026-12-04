@@ -5,7 +5,7 @@ import pytest
 
 from contracts import PrinterContract
 from educelab.devices.errors import DeviceTimeout, PrintError
-from educelab.devices.printers import CutMode, ImageKind, Media
+from educelab.devices.printers import CutMode, ImageKind, Media, ptouch
 from educelab.devices.printers.ptouch import TAPE_GEOMETRY, PTouchPrinter
 from fakes.ptouch import FakePTouch, FakeUsb
 
@@ -22,6 +22,10 @@ def ink(rows: int = 40, columns: int = 60, seed: int = 0) -> np.ndarray:
 
 
 class TestPTouchPrinter(PrinterContract):
+    @pytest.fixture(autouse=True)
+    def fake_usb(self, monkeypatch):
+        monkeypatch.setattr(ptouch, "load_usb", lambda: FakeUsb(FakePTouch()))
+
     def batches_sent(self, device):
         return len(device._usb.printers[0].jobs)
 

@@ -52,7 +52,16 @@ For the role and driver:
 
 ### Tasks
 
-- [ ] Task 2.1: Propose the role: the `Printer` ABC's methods and the types for the loaded media and the printer's capabilities (resolution, printable height, accepted image kinds, batch and cut options), plus the `CONTEXT.md` terms. Get the maintainer's approval, and ask whether "printers take images; layout belongs to consumers" should be an ADR.
+- [x] Task 2.1: Propose the role: the `Printer` ABC's methods and the types for the loaded media and the printer's capabilities (resolution, printable height, accepted image kinds, batch and cut options), plus the `CONTEXT.md` terms. Get the maintainer's approval, and ask whether "printers take images; layout belongs to consumers" should be an ADR.
+  - Approved 2026-12-04 (ADR 0009, `CONTEXT.md`: Printer, Media, Batch, Image kind):
+    - `Printer(Device)`: `capabilities` (abstract property), `media() -> Media | None` read from the printer on each call (`None`: nothing loaded), `print(images: Sequence[np.ndarray], cut: CutMode = CutMode.EACH) -> None`, returning once the printer reports the batch done.
+    - `CutMode`: `EACH`, `END`. `Media(kind: str, width_mm: float, printable_height: int, length_mm: float | None = None)`. `PrinterCapabilities(resolution_dpi: tuple[float, float], cut_modes: frozenset[CutMode], image_kinds: frozenset[ImageKind])`; later fields get defaults.
+    - `ImageKind`: `BILEVEL` (2-D bool, `True` is ink), `GRAYSCALE` (2-D uint8, 0 black, 255 no ink), `COLOR` (uint8 `(rows, columns, 3)`, RGB). All three defined now.
+    - Rows run across the media, column 0 prints first; row 0 is the top of the printable area, so shorter images align to the top (maintainer's choice over centring).
+    - Validation in the base, before any print data is sent: a bare array, or an image of no kind or an unlisted kind, raises `TypeError`; mixed kinds in a batch, an empty batch or image, an image taller than `printable_height`, or an unlisted `cut` raise `ValueError`.
+    - `PrintError(DeviceError)` for what the printer reports (no media, refused job, cutter jam), with `printed: int`, the images the printer confirmed before the error (at least this many printed). Timeouts stay `DeviceTimeout`.
+    - PT-1950/1960: `{BILEVEL}`, both cut modes (`EACH` as separate jobs), 180 × 180 dpi; no chaining or margin options in the role.
+    - `SimulatedPrinter(media=..., capabilities=...)` keeps `printed: list[PrintedBatch]` (images and cut); `media=None` makes `print()` raise `PrintError`.
 - [ ] Task 2.2: Contract suite `tests/contracts/printers.py`: image validation (dtype, shape, height, empty) before anything is sent, batches, cut options refused when unsupported, media reported after open, errors raised.
 - [ ] Task 2.3: The `Printer` ABC in `educelab.devices.printers.base`, with validation in the base so every driver gets it.
 - [ ] Task 2.4: `SimulatedPrinter`, which keeps each printed batch and its options; it passes the contract. Add a printer to `el-devices simulate`, which exercises one simulated device per role.

@@ -1,0 +1,9 @@
+cameras 0135BAD4, 0135BAEF, 0135D4D9, 0135D4DA, 0135D4E2; target 0135BAD4, monitor 0135BAEF; format Mono16
+0135BAEF: exposure 25.0 ms (p99.9 4688 DN at 6 ms, black ~13220, full scale 65504)
+0135BAD4: 151 nodes logged
+0135BAEF: 151 nodes logged
+0135D4D9: 151 nodes logged
+0135D4DA: 151 nodes logged
+0135D4E2: 151 nodes logged
+[nodes: 1 s]
+results in /Users/seth/source/educelab-devices/conductor/tracks/cm3-exposure_20261120/probe/results/20261123-094340-nodes

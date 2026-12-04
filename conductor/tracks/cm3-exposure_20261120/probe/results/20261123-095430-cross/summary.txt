@@ -1,0 +1,11 @@
+cameras 0135BAD4, 0135BAEF, 0135D4D9, 0135D4DA, 0135D4E2; target 0135BAD4, monitor 0135BAEF; format Mono16
+
+cross-mode: each state against a1 (black-subtracted, monitor-corrected)
+camera        c-fires  c-trigger         a2 c2-trigger         a3    b-fires b-trigger
+0135BAD4        0.999      1.000      1.002      0.999      0.998     1.001     1.000
+0135BAEF        0.995      1.001      0.998      1.000      0.998       nan       nan
+0135D4D9        0.993      0.999      0.991      0.994      0.996     0.999     0.991
+0135D4DA        1.048      1.053      1.050      1.052      1.048     1.050     1.049
+0135D4E2        0.999      1.000      1.003      0.999      0.971     1.004     0.991
+[cross: 82 s]
+results in /Users/seth/source/educelab-devices/conductor/tracks/cm3-exposure_20261120/probe/results/20261123-095430-cross

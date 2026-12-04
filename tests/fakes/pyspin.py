@@ -40,6 +40,7 @@ from fakes.genicam import (
 )
 
 __all__ = [
+    "NODE_MAP_ONLY",
     "CameraList",
     "CameraPtr",
     "FakeImage",
@@ -93,12 +94,25 @@ _STREAM_BUFFER_MODES = (
     "NewestOnly",
     "NewestFirst",
 )
+# CM3 nodes that Spinnaker 4.x's QuickSpin doesn't name (it follows newer
+# models: SharpeningEnable, LinkRecoveryCount). The real CM3 has them, and the
+# driver reaches every node by name through the node map, never by attribute.
+NODE_MAP_ONLY = frozenset(
+    {
+        "AcquisitionFrameRateAuto",
+        "SharpnessEnabled",
+        "TransmitFailureCount",
+        "USB3LinkRecoveryCount",
+    }
+)
+# Enum entry constants PySpin defines, e.g. PySpin.TriggerMode_On.
 _EXPORTED_ENUMS = {
-    **ENUMS,
+    **{k: v for k, v in ENUMS.items() if k not in NODE_MAP_ONLY},
     "PixelFormat": _PYSPIN_FORMATS,
     "StreamBufferHandlingMode": _STREAM_BUFFER_MODES,
 }
 _ENUMS = {
+    **ENUMS,
     **_EXPORTED_ENUMS,
     "PixelFormat": (
         *_PYSPIN_FORMATS,

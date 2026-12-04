@@ -2,15 +2,33 @@
   "id": "cm3-exposure_20261120",
   "title": "Exposure Integrity Across Capture Modes",
   "type": "bug",
-  "status": "pending",
+  "status": "complete",
   "created": "2026-11-20T00:00:00Z",
-  "updated": "2026-11-20T00:00:00Z",
+  "updated": "2026-12-03T00:00:00Z",
   "phases": {
     "total": 5,
-    "completed": 0
+    "completed": 5
   },
   "tasks": {
     "total": 16,
-    "completed": 0
-  }
+    "completed": 16
+  },
+  "current_phase": 5,
+  "current_task": null,
+  "commits": [
+    "c0eacdc: Add the exposure-integrity probe (cm3-exposure_20261120)",
+    "2ea2f6c: Record the probe's runs on the five CM3-U3-50S5Ms (cm3-exposure_20261120)",
+    "fede1f3: Find the CM3's bright state: throughput-limit round trips (cm3-exposure_20261120)",
+    "4d6f5eb: Run the probe on the 31S4C and the IDS (cm3-exposure_20261120)",
+    "82aca3a: Write up the probe's findings (cm3-exposure_20261120)",
+    "ddd60aa: Record the decision stop and confirm the IDS's triggered ceiling (cm3-exposure_20261120)",
+    "9d5d7af: Give the fake GenICam camera a scene and measured timing profiles (cm3-exposure_20261120)",
+    "a79eca5: Check that frame signal follows exposure and gain (cm3-exposure_20261120)",
+    "f1163a6: Add the GenICam timing contract, failing where the camera cuts exposure (cm3-exposure_20261120)",
+    "4747b52: Add AUTO, a value a setting takes when the library chooses (cm3-exposure_20261120)"
+  ],
+  "follow_up_issues": [
+    53,
+    54
+  ]
 }

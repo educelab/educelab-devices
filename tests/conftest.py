@@ -1,5 +1,8 @@
 import pytest
 
+# The shared contracts and fakes report failed asserts in full, like test modules.
+pytest.register_assert_rewrite("contracts", "fakes")
+
 from educelab.devices.app import discover
 
 

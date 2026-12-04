@@ -15,6 +15,7 @@ with the library's own message. The core adds which camera and what it was
 doing.
 """
 
+import dataclasses
 import enum
 import functools
 import logging
@@ -37,6 +38,7 @@ from educelab.devices.cameras._preview import (
     host_crop,
     pick_decimation,
 )
+from educelab.devices.cameras._timing import Timing
 from educelab.devices.cameras.base import (
     EXPOSURE_TIME,
     GAIN,
@@ -62,9 +64,11 @@ from educelab.devices.errors import (
     NotConnected,
     StreamStalled,
 )
+from educelab.devices.settings import Auto
 
 __all__ = [
     "ARRIVAL_SAMPLES",
+    "FRAME_RATE",
     "RETRIES_BEFORE_REMEASURE",
     "THROUGHPUT_LIMIT",
     "TIMESTAMP_SAMPLES",
@@ -352,7 +356,6 @@ _GAIN_MANTISSA_BITS = 4
 _SELF_SLOWING_VENDORS = frozenset({_IDS})
 # "Once" isn't offered: it reverts to "Off" by itself, so it never reads back.
 _AUTO_MODES = ("Off", "Continuous")
-_RATE_AUTO = "AcquisitionFrameRateAuto"
 # White balance: its automatic mode, and each ratio's setting by the
 # BalanceRatioSelector entry it reads (spinnaker.md, White balance).
 _BALANCE_AUTO = "BalanceWhiteAuto"
@@ -366,12 +369,12 @@ _SATURATION = {
     ("Chameleon3 CM3-U3-31S4C", "Mono12Packed"): 4094,
     ("Chameleon3 CM3-U3-31S4C", "Mono12p"): 4094,
 }
-# A geometry change re-rounds the exposure a little; less than this is a cut.
-_EXPOSURE_KEPT = 0.99
 _US_PER_S = 1e6
 
 THROUGHPUT_LIMIT = "throughput_limit"
-"""The cap on the camera's USB bandwidth, in MB/s, where the camera has one."""
+"""The cap on the camera's USB bandwidth, in MB/s, where the camera has one.
+Lowering it can stop a CM3's frames for many frame periods (spinnaker.md,
+Hazards), so set it up front or at a short exposure."""
 # MB here is 10^6 bytes. DeviceLinkThroughputLimit counts bytes per second
 # (verified on the CM3-U3-50S5M; see spinnaker.md).
 _BYTES_PER_MB = 1e6
@@ -379,6 +382,15 @@ _BYTES_PER_MB = 1e6
 TRIGGER = "trigger"
 """``"Off"`` to free-run, ``"Software"`` to expose a frame only when a capture
 asks for one. Only on cameras with a software trigger."""
+
+FRAME_RATE = "frame_rate"
+"""Frames per second while free-running: a rate to hold, or `AUTO` (as it
+opens) for the fastest the exposure, image size and throughput limit allow,
+which the driver sets itself rather than the camera's own automatic rate.
+Holding a rate
+caps the exposure at one frame period. Under a software trigger it limits
+nothing. Only on cameras whose rate behavior was verified (the CM3s and the
+IDS U3-36PxXCP; docs/exposure.md)."""
 _TRIGGER_MODES = ("Off", "Software")
 # How far before a software trigger a frame's exposure may seem to start and still
 # count as triggered by it: room for error in the timestamp offset.
@@ -533,10 +545,12 @@ class GenICamCamera(FrameCamera):
         # What preview last wrote, or None while the capture geometry stands.
         self._applied: _Geometry | None = None
         self._limit_before_preview: int | None = None
-        # The frame rate's automatic mode, while preview holds the rate fixed.
-        self._rate_auto: str | None = None
-        # The longest exposure seen at each ROI size, in the node's unit.
-        self._exposure_caps: dict[tuple[int, int, int], float] = {}
+        # The throughput limit written since the last frame, in MB/s: a CM3 then
+        # sends nothing for up to about 40 frame periods (spinnaker.md, Hazards).
+        # A lowered limit (MB/s), and the host time a frame must end after to
+        # have started since it was written.
+        self._limit_unanswered: tuple[float, float] | None = None
+        self._timing: Timing | None = None
         # Frames from before this show the previous preview geometry.
         self._preview_floor: datetime | None = None
 
@@ -638,6 +652,7 @@ class GenICamCamera(FrameCamera):
         before = self._diagnostics()
         with self._acquisition_paused():
             pass
+        self._check_timing()
         logger.warning(
             "%r: restarted acquisition; counters before: %s; after: %s",
             self,
@@ -715,9 +730,9 @@ class GenICamCamera(FrameCamera):
         self._arrival_gaps.clear()
         self._crop = self._applied = self._capture_geometry = None
         self._limit_before_preview = self._preview_floor = None
-        self._rate_auto = None
+        self._limit_unanswered = None
+        self._timing = None
         self._limits = {}
-        self._exposure_caps = {}
         return problems
 
     def _not_found_message(self) -> str:
@@ -751,9 +766,11 @@ class GenICamCamera(FrameCamera):
         self._self_slowing = self._vendor in _SELF_SLOWING_VENDORS
         self._color_filter = self._read_color_filter()
         self._setup_geometry()
+        self._timing = Timing(self, self_slowing=self._self_slowing)
         self._descriptors = self._describe_settings()
-        # Another program may have left the camera slowed down.
-        self._raise_frame_rate()
+        # Takes the exposure and rate as found; another program may have left
+        # the camera slowed down.
+        self._timing.open()
 
     def _read_color_filter(self) -> str | None:
         conn, node = self._connection, "PixelColorFilter"
@@ -837,6 +854,7 @@ class GenICamCamera(FrameCamera):
             self._trigger_turnaround = time.perf_counter() - started
             self._call("release a frame", buffer.release)
             self._delivered = True
+            self._limit_unanswered = None
             logger.info(
                 "%r answered software trigger %d, in %.3f s",
                 self,
@@ -924,10 +942,46 @@ class GenICamCamera(FrameCamera):
             raise KeyError(f"{self!r} has no setting {name!r}")
         return found
 
-    def _set_setting(self, name: str, value: SettingValue) -> None:
+    def _set_setting(self, name: str, value: SettingValue | Auto) -> None:
         logger.debug("%r: %s = %r", self, name, value)
         self._fixed_balance = None
-        self._descriptors[name].write(self, value)
+        descriptor = self._descriptors[name]
+        if isinstance(value, Auto):
+            # Only frame_rate takes AUTO, and validation let nothing else through.
+            self._timing_now.write_frame_rate(value)
+            return
+        if not descriptor.timing:
+            descriptor.write(self, value)
+            return
+        found = descriptor.read(self)
+        before = None if found is None else found.value
+        descriptor.write(self, value)
+        if self._timing_now.check():
+            return
+        # The camera won't keep the exposure or rate asked for: undo the write.
+        problem = self._timing_now.problem
+        undone = not isinstance(before, Auto) and descriptor.restore(self, before)
+        if undone:
+            self._check_timing()
+        outcome = f"left at {before!r}" if undone else "and couldn't be undone"
+        raise CommandRejected(
+            f"{self!r}: {name} = {value!r} would {problem}; {outcome}"
+        )
+
+    @property
+    def _timing_now(self) -> Timing:
+        if self._timing is None:
+            raise NotConnected(f"{self!r} is not open")
+        return self._timing
+
+    def _check_timing(self) -> None:
+        """Hold the exposure and rate after a change the caller didn't ask for
+        (a restart, preview), logging if the camera won't."""
+        if not self._timing_now.check():
+            logger.warning(
+                "%r: the camera no longer keeps the exposure or frame rate asked for",
+                self,
+            )
 
     def _describe_settings(self) -> dict[str, "_Descriptor"]:
         """Each setting's descriptor, for this camera's nodes and vendor."""
@@ -943,10 +997,8 @@ class GenICamCamera(FrameCamera):
         found: list[_Descriptor | None] = [
             None
             if self._exposure_node is None
-            else _Float(
-                EXPOSURE_TIME, self._exposure_node, "s", _US_PER_S, moves_rate=True
-            ),
-            _Enum("ExposureAuto", "ExposureAuto", _AUTO_MODES),
+            else _Exposure(EXPOSURE_TIME, self._exposure_node, "s", _US_PER_S),
+            _Enum("ExposureAuto", "ExposureAuto", _AUTO_MODES, timing=True),
             gain,
             _Enum("GainAuto", "GainAuto", _AUTO_MODES),
             # On-camera sharpening, which the CM3s open with on in the formats
@@ -957,7 +1009,9 @@ class GenICamCamera(FrameCamera):
                 _Selected(name, "BalanceRatio", "BalanceRatioSelector", entry)
                 for name, entry in _BALANCE_RATIOS.items()
             ),
-            _Enum(PIXEL_FORMAT, "PixelFormat", _PIXEL_FORMATS, paused=True),
+            _Enum(
+                PIXEL_FORMAT, "PixelFormat", _PIXEL_FORMATS, paused=True, timing=True
+            ),
             # Read-only even where the camera could crop: only preview sets an ROI.
             _FrameSize(WIDTH, ("Width",), "px", integer=True),
             _FrameSize(HEIGHT, ("Height",), "px", integer=True),
@@ -973,6 +1027,7 @@ class GenICamCamera(FrameCamera):
                 integer=True,
             ),
             _ReadOnly("resulting_frame_rate", rate_nodes, "Hz"),
+            _FrameRate(),
             _LinkSpeed(),
         ]
         return {d.name: d for d in found if d is not None}
@@ -996,6 +1051,12 @@ class GenICamCamera(FrameCamera):
         """The exposure time in seconds, or None if the camera has no such node."""
         exposure = self._descriptors.get(EXPOSURE_TIME)
         return None if exposure is None else exposure.current(self)
+
+    def _frame_exposure(self) -> float | None:
+        """The exposure in seconds a frame's metadata records: the one the
+        timing module verified, or the camera's own choice under auto."""
+        found = self._timing_now.frame_exposure()
+        return None if found is None else found / _US_PER_S
 
     def _gain(self) -> float | None:
         """The gain in dB, or None if the camera has no ``Gain`` node."""
@@ -1021,29 +1082,6 @@ class GenICamCamera(FrameCamera):
             return {}
         return {_factor_to_db(f): f for f in factors}
 
-    def _raise_frame_rate(self) -> None:
-        """Set ``AcquisitionFrameRate`` to its maximum on a camera that slows
-        itself down.
-
-        Such a camera lowers the rate to fit a long exposure and leaves it low
-        after a shorter one, so every frame still takes as long (the IDS
-        U3-36PxXCP; ids-u3-36p0xcp.md, Frame rate). The driver free-runs as fast
-        as it can, so it raises the rate after anything that moves the cap.
-        """
-        conn = self._connection
-        node = "AcquisitionFrameRate"
-        if not (self._self_slowing and conn.is_writable(node)):
-            return
-        try:
-            current, (_, high) = self._call(
-                f"read {node}", lambda: (conn.get_float(node), conn.float_range(node))
-            )
-            if current < high:
-                logger.debug("%r: raising %s from %g to %g", self, node, current, high)
-                self._call(f"set {node}", lambda: conn.set_float(node, high))
-        except DeviceError as exc:
-            logger.warning("%s", exc)
-
     def _capture_frame(self, not_before: datetime | None, timeout: float) -> Frame:
         return self._grab(not_before, timeout)
 
@@ -1059,7 +1097,6 @@ class GenICamCamera(FrameCamera):
         conn = self._connection
         self._capture_geometry = self._applied = None
         self._limits = {}
-        self._exposure_caps = {}
         self._decimations = (1,)
         nodes = ("Width", "Height", "OffsetX", "OffsetY")
         locked = [node for node in nodes if not conn.is_writable(node)]
@@ -1098,29 +1135,18 @@ class GenICamCamera(FrameCamera):
         target = None
         if decimation in self._limits:
             target = self._limits[decimation].roi(region, decimation)
-        exposure = self._manual_exposure()
-        if exposure is not None and target is not None:
-            cap = self._exposure_caps.get(target.size)
-            if cap is not None and cap < exposure * _EXPOSURE_KEPT:
-                return self._start_whole_frame_preview(
-                    region, max_size, min_size, exposure
-                )
         if self._applied is None:
             self._limit_before_preview = self._read_limit()
         tearing = 0.0
         if target is None or target.size != current.size:
             # Marked first, so a failure part-way still restores the camera.
             self._applied = current
-            self._hold_frame_rate()
             with self._acquisition_paused():
                 limits = self._enter_decimation(decimation)
                 target = limits.roi(region, decimation)
                 self._write_geometry(target, decimate=False)
-            self._raise_frame_rate()
-            if exposure is not None and not self._keep_exposure(exposure, target):
-                return self._start_whole_frame_preview(
-                    region, max_size, min_size, exposure
-                )
+            if not self._timing_now.check():
+                return self._start_whole_frame_preview(region, max_size, min_size)
         elif target != current:
             self._applied = current
             tearing = self._move(target)
@@ -1142,87 +1168,21 @@ class GenICamCamera(FrameCamera):
         return self._crop.geometry
 
     def _start_whole_frame_preview(
-        self,
-        region: PreviewRegion,
-        max_size: int | None,
-        min_size: int | None,
-        exposure: float,
+        self, region: PreviewRegion, max_size: int | None, min_size: int | None
     ) -> PreviewGeometry:
         """Preview from whole frames, for an exposure too long for the frame
         rate of a smaller image (the CM3; usb3-vision.md, Preview)."""
         logger.info(
-            "%r: a smaller image would shorten the exposure (%g); "
+            "%r: a smaller image would shorten the exposure (%s); "
             "cropping whole frames instead",
             self,
-            exposure,
+            self._timing_now.exposure,
         )
         changed = self._applied is not None
         self._stop_preview()
         if changed:
-            self._keep_exposure(exposure, None)
             self._preview_floor = datetime.fromtimestamp(host_time(), UTC)
         return self._start_host_preview(region, max_size, min_size)
-
-    def _hold_frame_rate(self) -> None:
-        """Fix an automatic frame rate where it is before the image shrinks.
-
-        Left alone, the CM3 speeds up for a smaller image, and its longest
-        exposure is one frame period, so it cuts a longer one short
-        (usb3-vision.md, Preview).
-        """
-        conn, auto, node = self._connection, _RATE_AUTO, "AcquisitionFrameRate"
-        if self._rate_auto is not None or not conn.is_writable(auto):
-            return
-        try:
-            mode = self._read_enum(auto)
-            if mode == "Off" or "Off" not in conn.enum_entries(auto):
-                return
-            rate = self._read_float(node)
-            self._set_enum(auto, "Off")
-            self._rate_auto = mode
-            # Off brings back the last rate set by hand, not the current one.
-            self._call(f"set {node}", lambda: conn.set_float(node, rate))
-        except DeviceError as exc:
-            logger.warning("%r: frame rate not held: %s", self, exc)
-
-    def _release_frame_rate(self) -> None:
-        """Hand the frame rate back to the camera, if preview took it."""
-        mode, self._rate_auto = self._rate_auto, None
-        if mode is None:
-            return
-        try:
-            self._set_enum(_RATE_AUTO, mode)
-        except DeviceError as exc:
-            logger.warning("%r: frame rate left fixed: %s", self, exc)
-
-    def _manual_exposure(self) -> float | None:
-        """The exposure in the node's unit, if it's the caller's to set rather
-        than the camera's (auto exposure)."""
-        conn, node = self._connection, self._exposure_node
-        if node is None or not (conn.is_readable(node) and conn.is_writable(node)):
-            return None
-        return self._read_float(node)
-
-    def _keep_exposure(self, exposure: float, target: "_Geometry | None") -> bool:
-        """Put the exposure back if a geometry change cut it. False if the
-        camera no longer allows one that long."""
-        conn, node = self._connection, self._exposure_node
-        assert node is not None
-        try:
-            now, (_, high) = self._call(
-                f"read {node}", lambda: (conn.get_float(node), conn.float_range(node))
-            )
-            if target is not None:
-                self._exposure_caps[target.size] = high
-            if now >= exposure * _EXPOSURE_KEPT:
-                return True
-            if high < exposure * _EXPOSURE_KEPT:
-                return False
-            self._call(f"set {node}", lambda: conn.set_float(node, exposure))
-        except DeviceError as exc:
-            logger.warning("%r: exposure not kept: %s", self, exc)
-            return False
-        return True
 
     def _start_host_preview(
         self, region: PreviewRegion, max_size: int | None, min_size: int | None
@@ -1269,8 +1229,7 @@ class GenICamCamera(FrameCamera):
             self._applied = _UNKNOWN_GEOMETRY
             raise
         self._applied = self._limit_before_preview = None
-        self._release_frame_rate()
-        self._raise_frame_rate()
+        self._check_timing()
 
     def _preview_frame(self, not_before: datetime | None) -> PreviewFrame:
         assert self._crop is not None
@@ -1337,7 +1296,7 @@ class GenICamCamera(FrameCamera):
 
         if conn.is_writable("OffsetX") and conn.is_writable("OffsetY"):
             write()
-            period = self._frame_period()
+            period = self._timing_now.period()
             if self._timestamp_offset is None:
                 # A camera that can't time frames: let the torn one arrive,
                 # then drop it with the others already here.
@@ -1348,21 +1307,6 @@ class GenICamCamera(FrameCamera):
         # IDS peak's GenTL producer locks offsets while streaming.
         with self._acquisition_paused():
             write()
-        return 0.0
-
-    def _frame_period(self) -> float:
-        """Seconds from one frame to the next, or 0 if the camera doesn't say."""
-        conn = self._connection
-        for node in ("AcquisitionResultingFrameRate", "AcquisitionFrameRate"):
-            if not conn.is_readable(node):
-                continue
-            try:
-                rate = self._read_float(node)
-            except DeviceError as exc:
-                logger.debug("%s", exc)
-                continue
-            if rate > 0:
-                return 1.0 / rate
         return 0.0
 
     def _read_limit(self) -> int | None:
@@ -1434,7 +1378,7 @@ class GenICamCamera(FrameCamera):
             if wait > 0:
                 # No frame from before not_before would do, so don't grab any.
                 time.sleep(wait)
-        exposure_time = self._exposure()
+        exposure_time = self._frame_exposure()
         # Without an exposure time, the frame's timestamp is the device's stamp.
         exposure = exposure_time or 0.0
         retrigger_s = math.inf
@@ -1462,7 +1406,7 @@ class GenICamCamera(FrameCamera):
                 floor = datetime.fromtimestamp(fired_at, UTC) - tolerance
                 not_before = floor if not_before is None else max(not_before, floor)
         stale = incomplete = retriggers = 0
-        stalled: StreamStalled | None
+        stalled: DeviceTimeout | None
         remeasured = False
         while True:
             remaining = deadline - time.perf_counter()
@@ -1534,8 +1478,15 @@ class GenICamCamera(FrameCamera):
                 self._measure_timestamp_offset()
                 remeasured = True
 
-    def _stalled(self, timeout: DeviceTimeout) -> StreamStalled:
+    def _stalled(self, timeout: DeviceTimeout) -> DeviceTimeout:
         """The error for a free-running capture that got no frame at all."""
+        if self._limit_unanswered is not None:
+            return DeviceTimeout(
+                f"{timeout}; none has come since the throughput limit was set to "
+                f"{self._limit_unanswered[0]:g} MB/s, and a CM3 sends none for up to "
+                "about 40 frame periods after its limit is lowered "
+                "(spinnaker.md, Hazards): wait and try again"
+            )
         counters = self._diagnostics()
         return StreamStalled(
             f"{timeout}; the camera stopped sending frames while free-running "
@@ -1554,8 +1505,20 @@ class GenICamCamera(FrameCamera):
         else:
             self._delivered = True
             self._last_frame_at = time.perf_counter()
+            if self._limit_unanswered is not None and self._answers_limit(buffer):
+                self._limit_unanswered = None
             return buffer
         raise error
+
+    def _answers_limit(self, buffer: Buffer) -> bool:
+        """Whether a frame began after the last lowered limit was written, so a
+        later timeout is a stall. A CM3 still sends the frame it had begun, then
+        goes quiet (spinnaker.md). Only the error depends on this, not delivery."""
+        assert self._limit_unanswered is not None
+        if self._timestamp_offset is None:
+            return True
+        end = self._timestamp_offset + buffer.device_timestamp_ns() / 1e9
+        return end > self._limit_unanswered[1]
 
     def _fire(self) -> float:
         """Execute ``TriggerSoftware``; returns the host time just before."""
@@ -1604,10 +1567,13 @@ class GenICamCamera(FrameCamera):
                 triggered_at = self._first_fire_after(arrival / 1e9)
         if triggered_at is not None:
             frame_time, source = triggered_at, "trigger"
-        elif self._timestamp_offset is None:
-            frame_time = host_time() - exposure
         else:
-            frame_time = self._timestamp_offset + device_ns / 1e9 - exposure
+            end = (
+                host_time()
+                if self._timestamp_offset is None
+                else self._timestamp_offset + device_ns / 1e9
+            )
+            frame_time = end - self._exposure_of(end, exposure)
         timestamp = datetime.fromtimestamp(frame_time, UTC)
         if not_before is not None and timestamp < not_before:
             logger.debug("%r: dropping a frame from %s", self, timestamp)
@@ -1621,6 +1587,14 @@ class GenICamCamera(FrameCamera):
             missing_trailer=missing_trailer,
             timestamp_source=source,
         )
+
+    def _exposure_of(self, end: float, exposure: float) -> float:
+        """How long a frame ending at ``end`` exposed for, at most: a free-running
+        frame in flight when the exposure was shortened integrated the old one."""
+        if self._software_trigger:
+            return exposure
+        before = self._timing_now.exposure_in_flight(end)
+        return exposure if before is None else max(exposure, before / _US_PER_S)
 
     def _first_fire_after(self, arrival: float) -> float | None:
         """When the trigger that exposed a frame arriving at ``arrival`` fired,
@@ -1757,6 +1731,9 @@ class _Descriptor:
     """
 
     name: str
+    # Whether a write can move the frame period, so the timing module checks
+    # the exposure afterwards (and the write is undone if it was cut).
+    timing: bool = False
 
     def read(self, camera: GenICamCamera) -> Setting | None:
         """The setting now, or None if the camera lacks it."""
@@ -1765,6 +1742,13 @@ class _Descriptor:
     def write(self, camera: GenICamCamera, value: SettingValue) -> None:
         """Write a value `Setting.validate` has accepted."""
         raise AssertionError(f"{self.name} is read-only")
+
+    def restore(self, camera: GenICamCamera, before: SettingValue | None) -> bool:
+        """Put back the value read before a refused write; False if it can't be."""
+        if before is None:
+            return False
+        self.write(camera, before)
+        return True
 
     def current(self, camera: GenICamCamera) -> float | None:
         """Just the value, for frame metadata (exposure and gain only)."""
@@ -1783,8 +1767,6 @@ class _Float(_Descriptor):
     node: str
     unit: str
     scale: float = 1.0
-    # Whether a write can move a self-slowing camera's frame-rate cap.
-    moves_rate: bool = False
 
     def read(self, camera: GenICamCamera) -> Setting | None:
         conn, node = camera._connection, self.node
@@ -1814,8 +1796,6 @@ class _Float(_Descriptor):
             lambda: conn.set_float(node, native),
             kind=CommandRejected,
         )
-        if self.moves_rate:
-            camera._raise_frame_rate()
 
     def current(self, camera: GenICamCamera) -> float | None:
         native = camera._read_optional_float(self.node)
@@ -1826,6 +1806,47 @@ class _Float(_Descriptor):
 
     def _to_native(self, value: float) -> float:
         return value * self.scale
+
+
+@dataclass(frozen=True)
+class _Exposure(_Float):
+    """``exposure_time``, written through the timing module and limited by the
+    frame rate it holds."""
+
+    def read(self, camera: GenICamCamera) -> Setting | None:
+        found = super().read(camera)
+        if found is None or found.maximum is None:
+            return found
+        longest = camera._timing_now.exposure_maximum(found.maximum * self.scale)
+        return dataclasses.replace(found, maximum=self._from_native(longest))
+
+    def write(self, camera: GenICamCamera, value: SettingValue) -> None:
+        camera._timing_now.write_exposure(self._to_native(float(value)))
+
+
+@dataclass(frozen=True)
+class _FrameRate(_Descriptor):
+    """``frame_rate``: a rate the timing module holds, or `AUTO`."""
+
+    name: str = FRAME_RATE
+
+    def read(self, camera: GenICamCamera) -> Setting | None:
+        timing = camera._timing_now
+        if not timing.offers_rate:
+            return None
+        found = timing.rate_range()
+        low, high = found if found is not None else (None, None)
+        return Setting(
+            FRAME_RATE,
+            timing.frame_rate,
+            minimum=low,
+            maximum=high,
+            unit="Hz",
+            accepts_auto=True,
+        )
+
+    def write(self, camera: GenICamCamera, value: SettingValue) -> None:
+        camera._timing_now.write_frame_rate(float(value))
 
 
 @dataclass(frozen=True)
@@ -1890,6 +1911,7 @@ class _Enum(_Descriptor):
     paused: bool = False
     # Recorded in each frame's metadata.
     in_frames: bool = False
+    timing: bool = False
 
     def recorded(self, camera: GenICamCamera) -> SettingValue | None:
         if not (self.in_frames and camera._connection.is_readable(self.node)):
@@ -1913,7 +1935,6 @@ class _Enum(_Descriptor):
             return
         with camera._acquisition_paused():
             camera._set_enum(self.node, str(value), kind=CommandRejected)
-        camera._raise_frame_rate()
 
 
 @dataclass(frozen=True)
@@ -2104,6 +2125,7 @@ class _ThroughputLimit(_Descriptor):
     name: str = THROUGHPUT_LIMIT
     node: str = "DeviceLinkThroughputLimit"
     mode: str = "DeviceLinkThroughputLimitMode"
+    timing: bool = True
 
     def read(self, camera: GenICamCamera) -> Setting | None:
         conn, node = camera._connection, self.node
@@ -2124,12 +2146,15 @@ class _ThroughputLimit(_Descriptor):
 
     def write(self, camera: GenICamCamera, value: SettingValue) -> None:
         conn, node = camera._connection, self.node
-        if not self._active(camera):
+        was_on = self._active(camera)
+        if not was_on:
             camera._set_enum(self.mode, "On", kind=CommandRejected)
         low, high, inc = camera._call(
             f"read the limits of {node}", lambda: conn.int_range(node)
         )
         native = _snap(float(value) * _BYTES_PER_MB, low, high, inc)
+        previous = camera._call(f"read {node}", lambda: conn.get_int(node))
+        lowered = native < previous or not was_on
 
         def write() -> None:
             camera._call(
@@ -2138,20 +2163,33 @@ class _ThroughputLimit(_Descriptor):
                 kind=CommandRejected,
             )
 
-        if conn.is_writable(node):
+        if conn.is_writable(node) and not camera._software_trigger:
             write()
         else:
-            # Some cameras may only take it while stopped (unverified; spinnaker.md).
+            # On its trigger, a CM3 written down and back up between frames
+            # integrates the next one too long, so it's always written paused
+            # (spinnaker.md, Hazards). Other cameras may only take it stopped.
             with camera._acquisition_paused():
                 if not conn.is_writable(node):
                     raise CommandRejected(
                         f"{camera!r} won't accept {node}, even stopped"
                     )
                 write()
+        if lowered:
+            answered_after = host_time() + (camera._exposure() or 0.0)
+            camera._limit_unanswered = (native / _BYTES_PER_MB, answered_after)
         if camera._limit_before_preview is not None:
             # Set during preview, so this is what stopping should leave.
             camera._limit_before_preview = native
-        camera._raise_frame_rate()
+
+    def restore(self, camera: GenICamCamera, before: SettingValue | None) -> bool:
+        if before is not None:
+            return super().restore(camera, before)
+        # None means the limit was off; the refused write switched it on.
+        if not camera._connection.is_writable(self.mode):
+            return False
+        camera._set_enum(self.mode, "Off", kind=CommandRejected)
+        return True
 
     def _active(self, camera: GenICamCamera) -> bool:
         if not camera._connection.is_readable(self.mode):
@@ -2164,6 +2202,7 @@ class _Trigger(_Descriptor):
     """``"Off"`` or ``"Software"``: whether each capture fires a software trigger."""
 
     name: str = TRIGGER
+    timing: bool = True
 
     def read(self, camera: GenICamCamera) -> Setting | None:
         conn = camera._connection

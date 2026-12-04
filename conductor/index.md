@@ -25,10 +25,8 @@ Project-level context outside this directory:
 - [CLI Errors and Missing SDKs](./tracks/cli-missing-sdks_20261104/index.md) — pending
 - [Lab Board Connection and GRBL Link](./tracks/serial-drivers_20261104/index.md) — pending
 - [Second Roles and Stage Helpers](./tracks/stages-second-roles_20261104/index.md) — pending
-- [XLC2 Unit ID and Probing](./tracks/xlc2-unit-id_20261117/index.md) — pending
 - [Camera Lens Information](./tracks/camera-lens-info_20261118/index.md) — pending
-- [Color GenICam Cameras](./tracks/color-cameras_20261119/index.md) — in progress
-- [Exposure Integrity Across Capture Modes](./tracks/cm3-exposure_20261120/index.md) — pending
+- [Exposure Integrity Across Capture Modes](./tracks/cm3-exposure_20261120/index.md) — complete, PR pending
 
 ## Completed Tracks
 
@@ -44,7 +42,9 @@ Project-level context outside this directory:
 - [gphoto2 Single-Setting Reads](./tracks/_archive/gphoto2-single-setting_20261102/index.md) — complete (archived)
 - [GenICam Deepening](./tracks/_archive/genicam-deepening_20261104/index.md) — complete (archived)
 - [GenTL Stream Stall](./tracks/_archive/gentl-stall_20261109/index.md) — complete (archived)
-- [Light Channel Concurrency](./tracks/light-concurrency_20261119/index.md) — complete
+- [XLC2 Unit ID and Probing](./tracks/_archive/xlc2-unit-id_20261117/index.md) — complete (archived)
+- [Light Channel Concurrency](./tracks/_archive/light-concurrency_20261119/index.md) — complete (archived)
+- [Color GenICam Cameras](./tracks/_archive/color-cameras_20261119/index.md) — complete (archived)
 
 ## Getting Started
 

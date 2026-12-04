@@ -33,7 +33,7 @@ from fakes.aravis import (
     GLibError,
 )
 from fakes.aravis import DeviceError as ArvDeviceError
-from fakes.genicam import FakeCamera, FakeCameraError, FrameSpec
+from fakes.genicam import SCENE, FakeCamera, FakeCameraError, FrameSpec
 
 MONO = "4108000001"
 COLOR = "4108000002"
@@ -568,7 +568,7 @@ class TestAravisBackend(BackendContract):
 class TestAravisCameraContract(FrameCameraContract):
     @pytest.fixture(autouse=True)
     def repository(self, monkeypatch):
-        repository = FakeRepository([FakeCamera(MONO, color=True)])
+        repository = FakeRepository([FakeCamera(MONO, color=True, scene=SCENE)])
         monkeypatch.setattr(aravis, "load_aravis", lambda: repository)
         return repository
 

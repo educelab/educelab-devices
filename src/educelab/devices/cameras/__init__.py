@@ -1,6 +1,7 @@
 """Cameras: devices that capture frames or camera files."""
 
 from educelab.devices.cameras._genicam import (
+    FRAME_RATE,
     THROUGHPUT_LIMIT,
     TRIGGER,
     GenICamCamera,
@@ -10,6 +11,7 @@ from educelab.devices.cameras._preview import HostCrop, host_crop
 from educelab.devices.cameras.aravis import AravisCamera
 from educelab.devices.cameras.base import (
     APERTURE,
+    AUTO,
     CANONICAL_UNITS,
     EXPOSURE_TIME,
     GAIN,
@@ -19,6 +21,7 @@ from educelab.devices.cameras.base import (
     SENSOR_HEIGHT,
     SENSOR_WIDTH,
     WIDTH,
+    Auto,
     Camera,
     CameraFile,
     FileCamera,
@@ -42,8 +45,10 @@ from educelab.devices.cameras.spinnaker import SpinnakerCamera, SpinnakerSystem
 
 __all__ = [
     "APERTURE",
+    "AUTO",
     "CANONICAL_UNITS",
     "EXPOSURE_TIME",
+    "FRAME_RATE",
     "GAIN",
     "HEIGHT",
     "ISO",
@@ -54,6 +59,7 @@ __all__ = [
     "TRIGGER",
     "WIDTH",
     "AravisCamera",
+    "Auto",
     "Camera",
     "CameraFile",
     "FileCamera",

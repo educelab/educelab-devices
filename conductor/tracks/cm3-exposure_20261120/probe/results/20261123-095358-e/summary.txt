@@ -1,0 +1,14 @@
+cameras 0135BAD4, 0135BAEF, 0135D4D9, 0135D4DA, 0135D4E2; target 0135BAD4, monitor 0135BAEF; format Mono16
+0135BAEF: exposure 25.0 ms (p99.9 5088 DN at 6 ms, black ~3900, full scale 65504)
+0135BAD4: exposure 25.0 ms (p99.9 5136 DN at 6 ms, black ~3900, full scale 65504)
+
+(e) 0135BAD4: trigger switch steps (ms)
+stop 89  TriggerMode Off 1  TriggerSource Software 2  TriggerMode On 1  start 16  prime 1107  | set_setting Software 181, Off 97 / 93
+stop 79  TriggerMode Off 1  TriggerSource Software 2  TriggerMode On 1  start 13  prime 81  | set_setting Software 182, Off 95 / 97
+stop 80  TriggerMode Off 1  TriggerSource Software 2  TriggerMode On 1  start 13  prime 81  | set_setting Software 179, Off 91 / 95
+concurrent to Software: total 1279 ms; 0135BAD4 1279
+concurrent to Off: total 136 ms; 0135BAD4 97, 0135D4D9 134, 0135D4DA 134, 0135D4E2 135
+concurrent to Software: total 1395 ms; 0135BAD4 1286, 0135D4D9 1394, 0135D4DA 1392, 0135D4E2 1394
+concurrent to Off: total 143 ms; 0135BAD4 96, 0135D4D9 131, 0135D4DA 142, 0135D4E2 133
+[e: 13 s]
+results in /Users/seth/source/educelab-devices/conductor/tracks/cm3-exposure_20261120/probe/results/20261123-095358-e

@@ -1,8 +1,12 @@
+import importlib
+import inspect
+import pkgutil
 import sys
 import types
 
 import pytest
 
+import educelab.devices
 from educelab.devices import Device, DeviceInfo
 from educelab.devices.app import discover
 from educelab.devices.app.cli import main
@@ -48,6 +52,25 @@ def backends(monkeypatch):
         )
 
     return use
+
+
+def test_discover_asks_every_driver_with_discovery():
+    # The XLC2 shipped without its entry, so its boards never showed.
+    drivers = set()
+    for found in pkgutil.walk_packages(educelab.devices.__path__, "educelab.devices."):
+        if ".app" in found.name or found.name.endswith("__main__"):
+            continue
+        module = importlib.import_module(found.name)
+        for name, cls in inspect.getmembers(module, inspect.isclass):
+            if (
+                issubclass(cls, Device)
+                and cls is not Device
+                and cls.__module__ == module.__name__
+                and "discover" in vars(cls)
+            ):
+                drivers.add((module.__name__, name))
+    listed = {(b.module, b.device_class) for b in discover.BACKENDS}
+    assert drivers - listed == set()
 
 
 def test_help_lists_subcommands(capsys):

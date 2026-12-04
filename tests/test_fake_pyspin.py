@@ -294,7 +294,8 @@ def test_fake_node_names_exist_in_pyspin(real, camera):
         (transport.device.nodes, real.TransportLayerDevice),
         (transport.stream.nodes, real.TransportLayerStream),
     ):
-        assert [n for n in nodes if not hasattr(owner, n)] == []
+        missing = [n for n in nodes if not hasattr(owner, n)]
+        assert [n for n in missing if n not in fake.NODE_MAP_ONLY] == []
 
 
 def test_fake_constants_match_pyspin(real):

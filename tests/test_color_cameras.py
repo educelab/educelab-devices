@@ -21,7 +21,7 @@ from educelab.devices.cameras.aravis import AravisCamera
 from educelab.devices.cameras.gentl import GenTLCamera
 from educelab.devices.cameras.spinnaker import SpinnakerCamera
 from fakes.aravis import FakeRepository
-from fakes.genicam import FakeBackend, FakeCamera, cm3_31s4c
+from fakes.genicam import SCENE, FakeBackend, FakeCamera, cm3_31s4c
 from fakes.gentl import PRODUCER, FakeGenicam
 from fakes.pyspin import FakePySpin
 
@@ -292,4 +292,4 @@ class TestColorCM3Contract(FrameCameraContract):
 
     @pytest.fixture
     def make_device(self, make):
-        return make(cm3_31s4c(SERIAL, width=WIDTH, height=HEIGHT))
+        return make(cm3_31s4c(SERIAL, width=WIDTH, height=HEIGHT, scene=SCENE))

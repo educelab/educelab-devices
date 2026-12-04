@@ -15,10 +15,11 @@ import numpy.typing as npt
 
 from educelab.devices.device import Device, synchronized
 from educelab.devices.errors import PreviewError
-from educelab.devices.settings import Rounding, Setting, SettingValue
+from educelab.devices.settings import AUTO, Auto, Rounding, Setting, SettingValue
 
 __all__ = [
     "APERTURE",
+    "AUTO",
     "CANONICAL_UNITS",
     "EXPOSURE_TIME",
     "GAIN",
@@ -28,6 +29,7 @@ __all__ = [
     "SENSOR_HEIGHT",
     "SENSOR_WIDTH",
     "WIDTH",
+    "Auto",
     "Camera",
     "CameraFile",
     "FileCamera",
@@ -346,10 +348,11 @@ class Camera(Device):
         return self._setting(name)
 
     @synchronized
-    def set_setting(self, name: str, value: SettingValue) -> None:
+    def set_setting(self, name: str, value: SettingValue | Auto) -> None:
         """Change a setting after checking it against the camera's limits.
 
-        Settings can change during preview and apply to preview images.
+        Settings can change during preview and apply to preview images. A
+        setting with ``accepts_auto`` also takes `AUTO`.
 
         Raises:
             KeyError: The camera has no such setting.
@@ -489,7 +492,7 @@ class Camera(Device):
             raise KeyError(f"{self!r} has no setting {name!r}") from None
 
     @abstractmethod
-    def _set_setting(self, name: str, value: SettingValue) -> None: ...
+    def _set_setting(self, name: str, value: SettingValue | Auto) -> None: ...
 
     @abstractmethod
     def _start_preview(

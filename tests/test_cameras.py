@@ -8,6 +8,7 @@ import pytest
 from educelab.devices import DeviceInfo
 from educelab.devices.cameras import (
     EXPOSURE_TIME,
+    Auto,
     CameraFile,
     FileCamera,
     Frame,
@@ -24,8 +25,8 @@ from educelab.devices.errors import DeviceError, NotConnected, PreviewError
 class StubCamera(FrameCamera):
     def __init__(self) -> None:
         super().__init__()
-        self.values: dict[str, SettingValue] = {EXPOSURE_TIME: 0.01, "mode": "a"}
-        self.writes: list[tuple[str, SettingValue]] = []
+        self.values: dict[str, SettingValue | Auto] = {EXPOSURE_TIME: 0.01, "mode": "a"}
+        self.writes: list[tuple[str, SettingValue | Auto]] = []
         self.preview_calls: list[tuple] = []
         self.fail_start = False
         self.fail_stop = False
@@ -49,7 +50,7 @@ class StubCamera(FrameCamera):
             "serial": Setting("serial", "123", read_only=True),
         }
 
-    def _set_setting(self, name: str, value: SettingValue) -> None:
+    def _set_setting(self, name: str, value: SettingValue | Auto) -> None:
         self.writes.append((name, value))
         self.values[name] = value
 

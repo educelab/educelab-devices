@@ -18,10 +18,10 @@
 | [ ] | [serial-drivers_20261104](./tracks/serial-drivers_20261104/index.md) | Lab Board Connection and GRBL Link | 2026-11-04 | 2026-11-04 |
 | [ ] | [stages-second-roles_20261104](./tracks/stages-second-roles_20261104/index.md) | Second Roles and Stage Helpers | 2026-11-04 | 2026-11-04 |
 | [x] | [gentl-stall_20261109](./tracks/_archive/gentl-stall_20261109/index.md) | GenTL Stream Stall | 2026-11-09 | 2026-11-09 |
-| [~] | [xlc2-unit-id_20261117](./tracks/xlc2-unit-id_20261117/index.md) | XLC2 Unit ID and Probing | 2026-11-17 | 2026-11-18 |
+| [x] | [xlc2-unit-id_20261117](./tracks/_archive/xlc2-unit-id_20261117/index.md) | XLC2 Unit ID and Probing | 2026-11-17 | 2026-11-18 |
 | [ ] | [camera-lens-info_20261118](./tracks/camera-lens-info_20261118/index.md) | Camera Lens Information | 2026-11-18 | 2026-11-18 |
-| [x] | [light-concurrency_20261119](./tracks/light-concurrency_20261119/index.md) | Light Channel Concurrency | 2026-11-19 | 2026-11-19 |
-| [~] | [color-cameras_20261119](./tracks/color-cameras_20261119/index.md) | Color GenICam Cameras | 2026-11-19 | 2026-11-19 |
-| [ ] | [cm3-exposure_20261120](./tracks/cm3-exposure_20261120/index.md) | Exposure Integrity Across Capture Modes | 2026-11-20 | 2026-11-20 |
+| [x] | [light-concurrency_20261119](./tracks/_archive/light-concurrency_20261119/index.md) | Light Channel Concurrency | 2026-11-19 | 2026-11-19 |
+| [x] | [color-cameras_20261119](./tracks/_archive/color-cameras_20261119/index.md) | Color GenICam Cameras | 2026-11-19 | 2026-11-20 |
+| [x] | [cm3-exposure_20261120](./tracks/cm3-exposure_20261120/index.md) | Exposure Integrity Across Capture Modes | 2026-11-20 | 2026-12-03 |
 
 <!-- Tracks registered by /conductor:new-track. Planned order is in product.md. -->

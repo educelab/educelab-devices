@@ -38,7 +38,7 @@ Behaviour the drivers add or change, and why. Each point was verified on the har
 - `ExposureTimeAbs` stands in for `ExposureTime`, and `TimestampLatchValue` for `Timestamp`, on cameras with the older names. `AcquisitionMode`, `ExposureAuto`, `GainAuto`, `SharpnessEnabled`, `SensorWidth`/`SensorHeight` and the throughput nodes are optional; `SharpnessEnabled` is offered as a setting of that name while the camera has it readable, and white balance as `BalanceWhiteAuto`, `balance_ratio_red` and `balance_ratio_blue` while the camera has `BalanceRatioSelector` writable ([spinnaker.md](spinnaker.md#color)). `color_filter` is the sensor's mosaic on the camera, and on frames only in Bayer formats. `width` and `height` are read from `Width` and `Height`, read-only, and `sensor_width` and `sensor_height` from `SensorWidth` and `SensorHeight`; checked on the IDS camera through Aravis, whose frames are smaller than its sensor ([ids-u3-36p0xcp.md](ids-u3-36p0xcp.md#identity)), and on a CM3-U3-50S5M through Aravis and GenTL (FLIR's producer), which report 2448 × 2048 for both, as Spinnaker does [V: macOS 27, 2026-10-29].
 - **Identity.** `discover()` reports each backend's own listing (Aravis's device list, the producer's device info), which comes from the transport layer. Once open, `info.vendor`, `info.model` and `info.serial_number` come from the camera's own `DeviceVendorName`, `DeviceModelName` and `DeviceSerialNumber`. The vendor is informational: a vendor that can't be read is logged and left `None`, in discovery and at open, rather than hiding the camera or failing `open()`. Discovery and the open camera agree on every camera checked, and match Spinnaker's `TLDevice` nodes: the five CM3-U3-50S5M report `Point Grey Research` / `Chameleon3 CM3-U3-50S5M` through Spinnaker, GenTL (FLIR's producer) and Aravis, and the IDS camera `IDS Imaging Development Systems GmbH` / `U3-36PxXCP-M` through Aravis [V: macOS 27, Python 3.12, Spinnaker 4.4.0.246, genicam 1.6.0, Aravis 0.8.36, 2026-10-29]. Consumers depend on these strings (`pgs-scan` writes them into EXIF and keys saved camera config on them), so `test_opening_keeps_the_discovered_vendor_and_model` checks them on each run.
 - Packed formats are unpacked to `uint16`: Mono10g40IDS, Mono12Packed, Mono12p, and the 12-bit packed Bayer formats. YCbCr8_CbYCr and YCbCr422_8_CbYCrY keep the camera's bytes, as `(H, W, 3)` and `(H, W, 2)`. A buffer's format comes as a PFNC code; the CM3-U3-31S4C sends its YCbCr formats under the older `YUV` codes, which map to the same names ([spinnaker.md](spinnaker.md#pixel-formats)). Formats without a per-pixel shape (YCbCr411) aren't offered.
-- **Vendor quirks, by `DeviceVendorName`.** On IDS cameras, `Gain` is a linear factor that the camera rounds down to 4 binary places, so `gain` offers the dB of each factor it keeps as `choices`; and `AcquisitionFrameRate` is raised to its maximum at open and after every exposure, pixel-format or throughput-limit write, because the camera lowers it to fit a long exposure and never raises it again. Without `AcquisitionResultingFrameRate`, `resulting_frame_rate` reads `AcquisitionFrameRate` on those cameras. Other vendors' frame rates are left alone: on FLIR cameras the frame rate caps the exposure instead ([spinnaker.md](spinnaker.md#settings)). See [ids-u3-36p0xcp.md](ids-u3-36p0xcp.md#frame-rate). Both quirks were measured on the U3-36PxXCP only but apply to every IDS camera; check another model's gain steps before relying on them. A gain range with no steps in it is offered as a dB range instead. [V for both, on the IDS camera through Aravis, 2026-11-04; untried through GenTL]
+- **Vendor quirks, by `DeviceVendorName`.** On IDS cameras, `Gain` is a linear factor that the camera rounds down to 4 binary places, so `gain` offers the dB of each factor it keeps as `choices`; and with `frame_rate` at `AUTO`, `AcquisitionFrameRate` is raised to its maximum at open and after every write that can move it, because the camera lowers it to fit a long exposure and never raises it again. Without `AcquisitionResultingFrameRate`, `resulting_frame_rate` reads `AcquisitionFrameRate` on those cameras. On the verified FLIR models (the CM3s) the driver fits the rate instead, and other cameras' rates are left to them ([exposure.md](../exposure.md)). See [ids-u3-36p0xcp.md](ids-u3-36p0xcp.md#frame-rate). Both quirks were measured on the U3-36PxXCP only but apply to every IDS camera; check another model's gain steps before relying on them. A gain range with no steps in it is offered as a dB range instead. [V for both, on the IDS camera through Aravis, 2026-11-04; untried through GenTL]
 
 **Aravis** (`AravisCamera`):
 
@@ -87,6 +87,8 @@ camera.set_setting("throughput_limit", 80)  # after pixel_format: see below
   - **Keep 80 MB/s unless every camera needs the same rate.** The one stall on the rig ([Hazards](#hazards)) isn't tied to the cap: 130 later runs at 80 didn't stall, and it followed a USB 2 enumeration and replug. A lower cap isn't a margin either: five cameras at 65.312 come to 326.5 MB/s, within the 322–345 MB/s the link carried at Mono8. [I]
 - **The format sets what a camera asks.** The limit's maximum is the format's: on the CM3-U3-31S4C from 117.216 MB/s in Mono8 to 198.24 in RGB8 and YCbCr8, which carry 3 bytes per pixel, 9.4 MB per 2048 × 1536 frame ([spinnaker.md](spinnaker.md#pixel-formats)). A color camera previewing in RGB8 asks about three times what it does in BayerRG8 for the same frame, so cap it as for any other format. [V 2026-11-19]
 - **Other numbers of cameras or links:** divide about 400 MB/s by the cameras on each link, round down to the camera's step, and check with the run below. Each camera's step and range are in its `setting("throughput_limit")`.
+- **The IDS's maximum doesn't fit beside another streaming camera.** At 280 or 300 MB/s, with one CM3-U3-50S5M free-running at 80 on the lab Mac, nearly every IDS frame came in `size-mismatch`; at 240 MB/s and below, none did. Its minimum is 108 MB/s in Mono8, above an 80 MB/s share. [V 2026-11-23]
+- **Moving a triggered CM3's cap between frames can brighten its next frame.** Lowering it and raising it back with no frame between is the CM3's bright state ([spinnaker.md](spinnaker.md#hazards)). [V 2026-11-23]
 
 Five CM3-U3-50S5M at 20 ms exposure through `AravisCamera` (async) on the lab Mac, each round capturing from all five in parallel with `not_before = now`, 30 rounds (2026-10-29, [details](#2026-10-29-macos-aravis-five-cameras-at-mono16)). [V]
 
@@ -154,28 +156,19 @@ How `start_preview(region, max_size)` maps onto a camera, on every backend:
   frame period: 27.9 ms for the whole image, 14.2 ms for half its height or for
   decimation by 2, 3.2 ms for a tenth. A smaller image cut a longer exposure to that
   (10 ms became 3.2 ms for a 0.1 region), and putting the whole image back left it
-  cut. So before the image shrinks, the driver holds the frame rate where it is:
-  - It turns `AcquisitionFrameRateAuto` `Off` and writes the rate it read to
-    `AcquisitionFrameRate`. `Off` alone brings back the last rate set by hand.
-  - The preview then runs at the whole image's rate (35.7 frames/s), and
-    `exposure_time` keeps the range it has for captures, so it can still be set
-    during the preview.
-  - Stop and close turn the automatic mode back on. A rate already set by hand is
-    left alone. A session that crashes mid-preview leaves the rate fixed, at the
-    whole image's value, until the mode is set again or the camera is power-cycled.
-  - The rate could be raised to what the exposure allows (49 frames/s held a 20 ms
-    exposure), but the exposure's limit would shrink with it; the driver doesn't.
-  - With the rate fixed after the image had shrunk, the exposure could be written
-    back; the driver fixes it first, so the exposure never moves.
-
-  **verified** (CM3 `20305122` through Spinnaker, Aravis and FLIR's GenTL producer,
-  2026-11-11).
-- **Without those nodes,** the driver re-reads the exposure after a size change. If
-  the camera no longer allows it, the driver puts the whole image back and has the
-  host crop and stride whole frames. It remembers the longest exposure of each size,
-  so the next such preview doesn't restart acquisition to find out. Unit-tested
-  only: no camera here needs it. The IDS kept its exposure through every preview
-  (**verified**, through Aravis).
+  cut.
+- **On the CM3s and the IDS, the driver fits the rate instead.** It holds
+  `frame_rate` (`AUTO` by default: the fastest the exposure allows), so a smaller
+  image runs faster but never shorter than the exposure, and the whole image comes
+  back at the exposure it had. With a fixed `frame_rate` the exposure is capped at one
+  period, which the size doesn't move. Verified through Aravis on five CM3-U3-50S5Ms
+  and the IDS (cm3-exposure_20261120, 2026-11-24 to 2026-12-03). The 2026-11-11 run held the whole image's rate (35.7 frames/s)
+  instead, and kept the exposure on CM3 `20305122` through Spinnaker, Aravis and
+  FLIR's GenTL producer (**verified**).
+- **On other cameras,** the driver leaves the rate to the camera and re-reads the
+  exposure after a size change. If the camera cut it, the driver puts the whole image
+  back and has the host crop and stride whole frames. Unit-tested only: no camera
+  here needs it.
 - **With auto exposure on,** the exposure is the camera's, and the driver leaves it.
 
 `el-devices genicam --preview [FRAMES] --region X,Y,W,H --max-size PIXELS` (and the
@@ -291,6 +284,55 @@ Spinnaker installs a GenTL producer on macOS, in `/usr/local/lib/spinnaker-gentl
 - **Stream counters.** `num_started` follows the frame ID (frame 7 at 8 started), so it counts every frame the producer received, including those `NewestOnly` discarded. `num_delivered` counts only frames handed to the host.
 
 Loading it makes genicam print five lines such as "GenTL producer does not implement DSGetNumFlows" to stderr, one for each optional GenTL 1.6 function the producer lacks. They are harmless. The driver logs them at debug level instead of letting them reach the console.
+
+### 2026-12-04, macOS, review fixes (cm3-exposure_20261120)
+
+The PR #55 review fixes, on the 50S5M `0135D4E2` (`20305122`) through Aravis, with the
+same setup as 2026-12-03 but a dimmer scene (gain 0, Mono8). [V for each point]
+
+- **A refused limit write is undone.** With `frame_rate` held at 30, `throughput_limit =
+  40` was refused ("would leave frame_rate 30.0 unheld; left at 180.864"). The limit
+  read 180.864 again, frames came every 33.35 ms, and three were lost to the write and
+  its undo. The CM3 has no `DeviceLinkThroughputLimitMode` through Aravis, so undoing a
+  write that switched the limit on is tested only on the fake.
+- **Only a lowered limit changes how a timeout reads.** Of 16 writes, the 8 that
+  lowered the limit marked a timeout before the next frame as the limit's doing, and
+  the 8 that raised it didn't.
+- **The frame already begun arrives before the silence.** After a lowered limit at a 5 ms
+  exposure, the first frame had ended 2–4 ms before the write returned. The next came
+  325 ms later at 50 MB/s, and 3 s later at 5 MB/s ([spinnaker.md](spinnaker.md#hazards)).
+  That first frame cleared the mark, so a capture timing out in the silence raised
+  `StreamStalled` (6 of 6). Fixed: the mark now stays until a frame that began after
+  the write arrives, and the same captures raised `DeviceTimeout` naming the limit
+  (5 of 5). Captures still deliver the frame already begun; only the error changed.
+- **A timeout shorter than the frame period still reads as a stall.** At 5 MB/s a frame
+  takes about 1 s to send, and a capture with a 0.5 s timeout raised `StreamStalled`
+  between healthy frames. Only the exposure is compared with the timeout (#57).
+
+### 2026-12-03, macOS, timing (cm3-exposure_20261120)
+
+The lab Mac (macOS 27.2.1, Python 3.12.15, Aravis 0.8.36, Spinnaker 4.4.0.246 and its
+GenTL producer): five
+CM3-U3-50S5M and the IDS on one Acroname hub, aimed at a 75 % Spectralon lit by the
+XLC2's white channel (0.03 for the CM3s, 0.15 for the IDS), gain at minimum. [V for each
+point]
+
+- **The timing contract passed** on all five 50S5Ms and the IDS through Aravis:
+  exposures to 2 s kept by node and by signal, free-running and triggered, under `AUTO`
+  and a held rate, through pixel-format, trigger and throughput-limit writes, and signal
+  within 3 % across mode history. The CM3-U3-31S4C wasn't run.
+- **`pytest -m hardware`:** the 50S5M `0135D4E2` (`20305122`) passed 40 through Aravis,
+  41 through Spinnaker and 40 through GenTL (FLIR's producer); the IDS passed 39. The
+  only failure, the 12-bit layout check on the 50S5M, was the featureless target:
+  Mono12Packed differed from Mono16 by exactly its frame-to-frame noise. The check now
+  skips when the scene has too little detail, as the two preview region-position
+  checks already did.
+- **A frame in flight when the exposure was shortened** carried the new exposure past
+  `not_before` (56 ms to 2 ms); fixed, see [exposure.md](../exposure.md).
+- **A lowered throughput limit silences a CM3** for up to about 40 frame periods
+  ([spinnaker.md](spinnaker.md#hazards)).
+- **Preview by hand** (`el-devices preview`, both cameras): exposure kept through zoom
+  and pan, the rate recovered after short exposures, no stutter.
 
 ### 2026-11-11, preview, macOS and Windows
 

@@ -1,11 +1,28 @@
 """Adjustable device parameters."""
 
+import enum
 import math
 import numbers
 from dataclasses import dataclass
-from typing import Literal
+from typing import Literal, overload
 
-__all__ = ["Rounding", "Setting", "SettingValue"]
+__all__ = ["AUTO", "Auto", "Rounding", "Setting", "SettingValue"]
+
+
+class Auto(enum.Enum):
+    """The type of `AUTO`."""
+
+    AUTO = "AUTO"
+
+    def __repr__(self) -> str:
+        return "AUTO"
+
+
+AUTO = Auto.AUTO
+"""A value meaning "the library chooses", which a setting takes only if it
+says so (`Setting.accepts_auto`). What it chooses is documented for each
+setting; it isn't necessarily the camera's own automatic mode. A setting in
+that state reads `AUTO`, so writing back what was read keeps it."""
 
 SettingValue = bool | int | float | str
 Rounding = Literal["nearest", "down", "up"]
@@ -25,21 +42,31 @@ class Setting:
     express, such as a DSLR's shutter at Bulb. The setting still says what can
     be written, and writing a value leaves that state.
 
+    A setting with ``accepts_auto`` also takes `AUTO`, and reads `AUTO` while
+    the library chooses its value.
+
     A setting is a snapshot. What a setting accepts can depend on other
     settings (e.g. maximum exposure on frame rate), so read it again after
     changing anything else.
     """
 
     name: str
-    value: SettingValue | None
+    value: SettingValue | Auto | None
     minimum: float | None = None
     maximum: float | None = None
     step: float | None = None
     choices: tuple[SettingValue, ...] | None = None
     unit: str | None = None
     read_only: bool = False
+    accepts_auto: bool = False
 
-    def validate(self, value: SettingValue) -> SettingValue:
+    @overload
+    def validate(self, value: Auto) -> Auto: ...
+
+    @overload
+    def validate(self, value: SettingValue) -> SettingValue: ...
+
+    def validate(self, value: SettingValue | Auto) -> SettingValue | Auto:
         """Check that ``value`` could be written to this setting.
 
         Returns:
@@ -54,6 +81,10 @@ class Setting:
         """
         if self.read_only:
             raise ValueError(f"setting {self.name!r} is read-only")
+        if value is AUTO:
+            if not self.accepts_auto:
+                raise ValueError(f"setting {self.name!r} doesn't take AUTO")
+            return value
         if self.choices is not None:
             for choice in self.choices:
                 if choice == value:
@@ -63,7 +94,11 @@ class Setting:
             )
         converted = _as_kind(value, self.value)
         if converted is None:
-            kind = "float" if self.value is None else type(self.value).__name__
+            kind = (
+                "float"
+                if self.value is None or self.value is AUTO
+                else type(self.value).__name__
+            )
             raise TypeError(
                 f"setting {self.name!r} takes {kind}, not {type(value).__name__}"
             )
@@ -182,12 +217,15 @@ def _pick(allowed: list[float], value: float, direction: Rounding) -> float:
     return min(tied)
 
 
-def _as_kind(value: SettingValue, current: SettingValue | None) -> SettingValue | None:
+def _as_kind(
+    value: SettingValue, current: SettingValue | Auto | None
+) -> SettingValue | None:
     """``value`` converted to the type of ``current``, or None if it can't be.
 
-    With no current value to go by, only numbers are accepted, as floats.
+    With no current value to go by (or `AUTO`), only numbers are accepted, as
+    floats.
     """
-    if current is None:
+    if current is None or current is AUTO:
         current = 0.0
     if isinstance(current, bool) or isinstance(value, bool):
         return value if isinstance(current, bool) and isinstance(value, bool) else None

@@ -1,0 +1,12 @@
+cameras 0135BAD4, 0135BAEF, 0135D4D9, 0135D4DA, 0135D4E2; target 0135BAD4, monitor 0135BAEF; format Mono16
+
+(formats) 0135BAD4 at 11.0 ms
+format     mode     black   signal/full scale  x first
+Mono8      free      14.4             0.0318    1.000
+Mono8      fires     14.5             0.0317    0.997
+Mono12Packed free     240.8             0.0312    0.980
+Mono12Packed fires    240.5             0.0314    0.985
+Mono16     free    3850.4             0.0313    0.984
+Mono16     fires   3847.9             0.0314    0.985
+[formats: 16 s]
+results in /Users/seth/source/educelab-devices/conductor/tracks/cm3-exposure_20261120/probe/results/20261123-095244-formats

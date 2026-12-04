@@ -309,13 +309,47 @@ models may use other node names. The CM3-U3-50S5M has `AcquisitionFrameRateAuto`
 holds the rate with them
 ([usb3-vision.md](usb3-vision.md#preview)).
 
-**Exposure limits** (CM3-U3-50S5M, verified 2026-10-19):
+**Exposure limits** (CM3-U3-50S5M, verified 2026-10-19 and, through Aravis with the
+exposure checked by signal, 2026-11-23; the CM3-U3-31S4C agrees except where noted):
 
-- The **maximum exposure is limited by the frame rate**: 52.27 ms at ~19 frames/s in
-  Mono16, and a 0.5 s exposure was rejected with `ValueError`. The driver doesn't expose
-  the frame-rate nodes (see [Not exposed](#not-exposed)), so a longer exposure needs a
-  lower frame rate set elsewhere, e.g. in SpinView. A lower `throughput_limit` also
-  lowers the frame rate; re-read `exposure_time` after changing it.
+- The **maximum exposure is limited by the frame rate** when free-running, and the rate
+  by the format, the geometry and `throughput_limit`. The camera keeps whatever
+  `ExposureTime`'s range allows, and the signal agrees with the node within 0.5 %:
+
+  | State | 50S5M, Mono16 | 31S4C, Mono16 | 31S4C, RGB8 |
+  |---|---|---|---|
+  | Free, rate automatic, max limit | 52.27 ms at 19.0 Hz | 32.01 ms at 31.0 Hz | 47.27 ms at 21.0 Hz |
+  | Free, rate automatic, 80 MB/s | 124.03 ms at 8.0 Hz | 76.28 ms at 13.0 Hz | 124.13 ms at 8.0 Hz |
+  | Free, `AcquisitionFrameRateAuto` `Off`, 10 Hz | 99.72 ms | 99.73 ms | 99.67 ms |
+  | Free, `Off` and `AcquisitionFrameRateEnabled` false | 32 s, frames as long as the exposure | 32 s | 32 s |
+  | Software trigger, any rate mode or limit | 32 s | 32 s | 32 s |
+
+- **Under trigger, the rate nodes go away.** `AcquisitionFrameRate` and
+  `AcquisitionFrameRateEnabled` become unavailable, `AcquisitionFrameRateAuto` reads
+  `Off`, and `SensorShutterMode` goes from `Rolling` to `Global`. Back at `"Off"`, the
+  camera brings back the rate mode it had.
+- **Writes that shrink the frame cut a longer exposure silently**, with the rate
+  automatic: on the 50S5M, Mono8 cut 40 ms to 27.87 ms (35.66 Hz), half the height to
+  25.36 ms, and vertical decimation to 14.11 ms. The node reads the cut value, so the
+  camera doesn't restore it when the frame grows back. With the rate held or disabled,
+  40 ms was kept through every geometry.
+- **No range is stale.** Each write moved every dependent range at once; a restart
+  after it moved nothing.
+- **The driver holds the exposure and `frame_rate`** on the CM3s (cm3-exposure_20261120;
+  [exposure.md](../exposure.md)). Verified through Aravis on five CM3-U3-50S5Ms by the
+  timing contract and a hands-on preview check (2026-11-24 to 2026-12-03); the 31S4C
+  not yet. It turns `AcquisitionFrameRateAuto` `Off` and sets
+  `AcquisitionFrameRate` itself: for `frame_rate = AUTO`, the fastest rate the
+  exposure allows (it measures the gap between the period and the longest exposure,
+  and never writes a faster rate first, which would cut the exposure), or
+  `AcquisitionFrameRateEnabled` false for an exposure longer than the slowest rate
+  (1 Hz) allows. Switched off from `Continuous`, `Enabled` false lifts the ceiling to
+  32 s; from `Off`, the held rate's ceiling stays until a pixel format write
+  (2026-11-24), so the driver always switches it off from `Continuous`. Auto is
+  read-only while `Enabled` is false. After every write that can move the period (pixel format, throughput limit,
+  trigger) it reads the exposure back, and undoes a write the camera would cut it
+  for, raising `CommandRejected`. A lower `throughput_limit` still lowers the fastest
+  rate; re-read `exposure_time` and `frame_rate` after changing it.
 - The **minimum exposure depends on the pixel format**: 13.35 µs in the format the
   camera was in before the run, and from about 25 µs to 0.126 ms reported in Mono16
   (minimum-exposure runs set 0.126 ms, 0.119 ms, and 0.0595 ms). `el-devices spinnaker
@@ -596,6 +630,7 @@ once it is closed.
 | `throughput_limit` | `DeviceLinkThroughputLimit` | MB/s → bytes/s (× 10^6) | Reads `None` while `DeviceLinkThroughputLimitMode` is Off; writing sets the mode On first ([Settings](#settings)) |
 | `current_throughput` | `DeviceLinkCurrentThroughput` | MB/s ← bytes/s (÷ 10^6) | Read-only |
 | `resulting_frame_rate` | `AcquisitionResultingFrameRate` | Hz → Hz | Read-only; not on the CM3-U3-50S5M |
+| `frame_rate` | `AcquisitionFrameRateAuto`, `AcquisitionFrameRateEnabled`, `AcquisitionFrameRate` | Hz → Hz, or `AUTO` | CM3s only. Opens as `AUTO`, whatever rate the camera was left at |
 | `link_speed` | `DeviceLinkSpeed`, else `U3VCurrentSpeed` | MB/s ← bytes/s (÷ 10^6), or the speed's nominal rate (SuperSpeed 625, HighSpeed 60, FullSpeed 1.5, LowSpeed 0.1875) | Read-only. The CM3-U3-50S5M has only `U3VCurrentSpeed` (through GenTL, 2026-11-09; untried through PySpin) |
 | `trigger` | `TriggerMode`, `TriggerSource`, `TriggerSelector` | `Off` → `TriggerMode=Off`; `Software` → `TriggerSelector=FrameStart`, `TriggerSource=Software`, `TriggerMode=On` | Reads `None` for any other trigger setup (e.g. a hardware line); changing it pauses acquisition ([Software trigger](#software-trigger-opt-in)) |
 
@@ -657,8 +692,8 @@ them.
 
 ### Not exposed
 
-- Frame rate: `AcquisitionFrameRateEnable`, `AcquisitionFrameRate`. The frame rate caps
-  the longest exposure ([Settings](#settings)).
+- Frame rate on FLIR models other than the CM3s: their rate is left to the camera,
+  and only the exposure is read back.
 - Turning `DeviceLinkThroughputLimitMode` off (set the maximum limit instead).
 - `ExposureAuto`/`GainAuto`/`BalanceWhiteAuto` `Once`, auto-exposure and auto-gain
   limits, and auto white balance regions.
@@ -742,6 +777,34 @@ them.
 
 ## Hazards
 
+- **A throughput-limit round trip on a triggered camera brightens its next frame**
+  (firmware 1.12.3.00, verified 2026-11-23 through Aravis and Spinnaker on a
+  CM3-U3-50S5M, and on the CM3-U3-31S4C in Mono16). On a camera on its software trigger,
+  after a frame at one limit, writing a lower limit and then the first one back with no
+  frame between makes the next frame integrate the exposure × (the limit it returned
+  to ÷ the last one written): 2.38–2.39× for 190.9 then 80 then 190.9 MB/s. The
+  nodes and frame metadata read the exposure set. One more frame, a restart, or writing
+  the limits with acquisition paused clears it; rewriting the exposure doesn't.
+  pgs-scan met it as a 2.3× brighter capture after raising an idle camera's limit for a
+  shot. Details: `conductor/tracks/cm3-exposure_20261120/plan.md`, The bright state.
+- **A lowered throughput limit silences the camera for many frame periods**
+  (firmware 1.12.3.00, verified 2026-12-03 through Aravis on five CM3-U3-50S5Ms).
+  After any `DeviceLinkThroughputLimit` write, the camera restarts its frame count and
+  sends nothing for a number of frame periods that grows as the limit falls: about 37
+  at the 5.0 MB/s minimum (18.6 s at a 0.5 s exposure, 71–73 s at 2 s), about 7 at
+  50 MB/s, and about one when raised to the maximum. At a 5 ms exposure it was about 3
+  at both 50 and 5 MB/s (325 ms and 3 s; verified 2026-12-04 on `0135D4E2`). Writing
+  it with acquisition paused doesn't shorten it. Frames then come normally. So set
+  limits up front or at short exposures, and don't lower one on a camera about to
+  capture.
+- **The frame already begun still arrives first.** Free-running, the frame the camera
+  had begun when the limit was lowered arrives at once (it ended 2–4 ms before the write
+  returned, every time), and the silence follows it (verified 2026-12-04). Captures
+  deliver it like any other frame; whether to keep it is the caller's choice
+  (`not_before`). It doesn't end the silence, though: until a frame that began after
+  the write arrives, a capture that times out raises `DeviceTimeout` naming the write,
+  not `StreamStalled`. Zoomed preview only raises the limit back, so it costs about one
+  period.
 - **Clearing a camera list while iterating it** (`pgs-scan` #90): `_remove_cameras` called
   `Clear()` inside the loop over the list, so only the first camera was de-initialized and
   the rest were left initialized, which makes `ReleaseInstance()` fail and is a likely

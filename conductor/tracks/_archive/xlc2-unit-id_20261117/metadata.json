@@ -1,0 +1,28 @@
+{
+  "id": "xlc2-unit-id_20261117",
+  "title": "XLC2 Unit ID and Probing",
+  "type": "feature",
+  "status": "complete",
+  "created": "2026-11-17T00:00:00Z",
+  "updated": "2026-11-18T14:04:02Z",
+  "phases": {
+    "total": 6,
+    "completed": 6
+  },
+  "tasks": {
+    "total": 21,
+    "completed": 19
+  },
+  "current_phase": 6,
+  "current_task": null,
+  "issue": 37,
+  "deferred": {
+    "issue": 39,
+    "tasks": [
+      "6.2",
+      "6.3"
+    ]
+  },
+  "pr": 38,
+  "archived": true
+}

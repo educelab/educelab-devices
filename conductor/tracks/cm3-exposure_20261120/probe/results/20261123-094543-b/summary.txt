@@ -1,0 +1,16 @@
+cameras 0135BAD4, 0135BAEF, 0135D4D9, 0135D4DA, 0135D4E2; target 0135BAD4, monitor 0135BAEF; format Mono16
+0135BAEF: exposure 25.0 ms (p99.9 5096 DN at 6 ms, black ~3932, full scale 65504)
+
+(b) 0135BAD4 goes idle as 0135D4D9 comes on screen
+variant       fires  trigger  fires after 2 s idle  (x free on screen)
+0135BAD4: exposure 25.0 ms (p99.9 5184 DN at 6 ms, black ~3912, full scale 65504)
+full          1.005    1.003                 1.002
+sequential    1.001    1.001                 0.999
+no-caps       1.002    1.002                 1.000
+caps-first    1.001    0.999                 0.999
+restart       1.001    1.000                 1.000
+alone         1.000    0.998                 1.000
+format        1.001    1.000                 1.002
+no variant left the target bright
+[b: 71 s]
+results in /Users/seth/source/educelab-devices/conductor/tracks/cm3-exposure_20261120/probe/results/20261123-094543-b

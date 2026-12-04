@@ -15,7 +15,7 @@ none of these holds.
 
 ## Context
 
-Reported from pgs-scan (`cm3-exposure-issue.md`, 2026-11-20): five CM3-U3-50S5M on one
+Reported from pgs-scan (2026-11-20; the report itself isn't kept): five CM3-U3-50S5M on one
 USB 3 link, Aravis 0.8 on macOS, Mono16, gain 0 dB, a 99 % Spectralon under an XLC2 at
 100 %.
 
@@ -111,7 +111,7 @@ just written.
 - **Offered only on cameras whose rate behavior was verified on hardware:** the CM3s and
   the IDS. Other GenICam cameras get the exposure read-back but no `frame_rate`.
 - **The IDS's self-slowing quirk becomes what `None` means there.**
-- **Opens as found:** a fixed rate opens as that number, an automatic rate as `None`.
+- **Opens as `AUTO`** (amended 2026-11-24; was "opens as found"): `AUTO` is the library's choice, so nothing is handed back on close, and a camera's leftover rate means nothing.
   The driver takes over rate control to deliver `None`, and doesn't restore anything on
   close.
 - **In preview under `None`**, whether a small region runs faster or holds the whole
@@ -124,56 +124,58 @@ verified. No other keys are added (see Response to the report).
 ## Acceptance Criteria
 
 **Guarantees, in every capture mode and after any history of mode switches**
-- [ ] One exposure and gain give the same signal, within 3 %, whether free-running,
+- [x] One exposure and gain give the same signal, within 3 %, whether free-running,
       triggered by the capture, triggered by `trigger()`, or after switches between
       them, on the five CM3-U3-50S5Ms, the CM3-U3-31S4C and the IDS U3-36PxXCP.
-- [ ] Setting `exposure_time` to `maximum` and capturing integrates that exposure, in
+      *The 31S4C ran the probe but not the timing contract: #53.*
+- [x] Setting `exposure_time` to `maximum` and capturing integrates that exposure, in
       each mode and at each `frame_rate`.
-- [ ] A write the camera would trim raises `CommandRejected`. A request above `maximum`
+- [x] A write the camera would trim raises `CommandRejected`. A request above `maximum`
       raises `ValueError` before anything is written.
-- [ ] Preview never shortens the exposure as it crops or reduces, verified by signal on
+- [x] Preview never shortens the exposure as it crops or reduces, verified by signal on
       the CM3s and the IDS.
+      *On hardware this is checked by the node, not by signal: #54.*
 
 **`frame_rate`**
-- [ ] `frame_rate` is listed on the CM3s and the IDS, opens as found, and behaves as in
+- [x] `frame_rate` is listed on the CM3s and the IDS, opens as `AUTO`, and behaves as in
       Design.
-- [ ] The IDS's rate behavior is unchanged in effect: a long exposure lowers the rate,
+- [x] The IDS's rate behavior is unchanged in effect: a long exposure lowers the rate,
       and a shorter one raises it again.
 
 **Tests**
-- [ ] The shared fake gains an opt-in scene and timing profile built from probe data,
+- [x] The shared fake gains an opt-in scene and timing profile built from probe data,
       with sources cited. The existing `frame_id % 200` pixels stay the default.
-- [ ] `FrameCameraContract` checks that the signal is proportional to exposure × gain,
+- [x] `FrameCameraContract` checks that the signal is proportional to exposure × gain,
       on `SimulatedCamera` and on fakes using the scene.
-- [ ] A new GenICam timing contract runs on the three backends' fakes and on hardware
+- [x] A new GenICam timing contract runs on the three backends' fakes and on hardware
       through `genicam_hardware.py`. It checks that limits are true now, that a request
       the camera would trim raises, and that the signal doesn't depend on mode history.
       It replaces `test_exposure_time_round_trips`.
-- [ ] `el-devices preview` gains exposure and frame-rate keys and an overlay showing the
+- [x] `el-devices preview` gains exposure and frame-rate keys and an overlay showing the
       requested and verified exposure and `resulting_frame_rate`. A hands-on check on
       the CM3 and the IDS finds no lost exposure, a rate that recovers after a short
       exposure, and no stutter.
 
 **Docs**
-- [ ] `docs/exposure.md` (new): the guarantees, `frame_rate`, which writes move which
+- [x] `docs/exposure.md` (new): the guarantees, `frame_rate`, which writes move which
       limits and when to re-read them, and what `CommandRejected` from a trimmed
       exposure means.
-- [ ] `docs/multi-camera.md` (new): link budgets, idling cameras on their trigger,
+- [x] `docs/multi-camera.md` (new): link budgets, idling cameras on their trigger,
       synchronized shots with `trigger()`, and what a mode switch costs.
-- [ ] `docs/preview.md`'s exposure section links to `exposure.md` and keeps only what's
+- [x] `docs/preview.md`'s exposure section links to `exposure.md` and keeps only what's
       specific to preview. `docs/guide.md` gets short sections linking to both new pages.
-- [ ] `docs/hardware/spinnaker.md`, `usb3-vision.md` and `ids-u3-36p0xcp.md` record the
+- [x] `docs/hardware/spinnaker.md`, `usb3-vision.md` and `ids-u3-36p0xcp.md` record the
       probe's findings and the new behavior.
-- [ ] `docs/hardware/onboarding/genicam-cameras.md` (new) lists what to check for a new
+- [x] `docs/hardware/onboarding/genicam-cameras.md` (new) lists what to check for a new
       GenICam model and what to record: pixel formats and packing, saturation, gain
       units and steps, throughput ranges for each format, trigger response and
       timestamps, and frame-rate behavior.
-- [ ] CLAUDE.md requires running a category's onboarding checklist for a new model, and
+- [x] CLAUDE.md requires running a category's onboarding checklist for a new model, and
       writing a checklist when a new category of device is added.
-- [ ] ADR 0007 gains a dated amendment: preview frames carry the same exposure
+- [x] ADR 0007 gains a dated amendment: preview frames carry the same exposure
       guarantees as captures, and preview no longer manages the frame rate. Its wording
       is approved by the maintainer.
-- [ ] A new ADR, only if the decision stop leaves a decision worth recording.
+- [x] A new ADR, only if the decision stop leaves a decision worth recording. (ADR 0008)
 
 ## Response to the report
 

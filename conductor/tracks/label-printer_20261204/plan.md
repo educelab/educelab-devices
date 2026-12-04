@@ -3,7 +3,7 @@
 **Track ID:** label-printer_20261204
 **Spec:** [spec.md](./spec.md)
 **Created:** 2026-12-04
-**Status:** [ ] Not Started
+**Status:** [~] In Progress
 
 ## Overview
 
@@ -15,7 +15,14 @@ A short hardware session with the prototype comes first, because what the printe
 
 ### Tasks
 
-- [ ] Task 1.1: Add chained jobs to the prototype: several labels in one job with `ESC i K` not `08`, ending each label but the last in `0C`, and an option for a cut between labels. Check the encoding against Brother's raster documentation for other PT models, and mark what's assumed.
+- [x] Task 1.1: Add chained jobs to the prototype: several labels in one job with `ESC i K` not `08`, ending each label but the last in `0C`, and an option for a cut between labels. Check the encoding against Brother's raster documentation for other PT models, and mark what's assumed.
+  - `pt.py batch N` prints N numbered labels as one job, with `--mode`, `--advanced`, `--cut-each`, `--once`, `--separate` and `--out`. `decode_prn.py` now reads raw jobs and shows `0C` page ends.
+  - Checked against Brother's *Raster Command Reference* for the PT-E550W/P750W/P710BT (v1.02), all **assumed** for the PT-1950/1960:
+    - A multi-page job repeats the control codes (`ESC i M`, `ESC i A`, `ESC i K`, `M`) before each page and ends each page but the last with `0C`, the last with `1A`. `--once` sends them before the first page only.
+    - `ESC i M` bit 6 (`0x40`) is **auto cut**, not cut marks. `ESC i A n` cuts every n labels when auto cut is on (default 1).
+    - `ESC i K` bit 3 (`0x08`) is "no chain printing". Chain printing (bit clear) means the **last** label isn't fed and cut; it doesn't control cuts between pages. So "a cut between labels" is auto cut, and chaining is about the leader on the next job.
+    - The printer sends "printing completed" once per page, so `print_job` waits for one per label.
+    - The reference's status table puts model code at byte 4 (bytes 2–5 are Brother code, series, model, country), so `B050` is probably not firmware.
 - [ ] Task 1.2: Print on hardware: two labels chained with cuts, two chained without, and two as separate jobs. Record for each whether it cut where expected, how much leader was fed, and the status messages received.
 - [ ] Task 1.3: Media detection: dump full status with 12 mm tape and with no cassette, and compare every byte with Brother's raster documentation (tape colour, text colour, media type, error bits). If P-touch Editor reads anything beyond `ESC i S`, find it in the USB capture.
 - [ ] Task 1.4: Record the results in `docs/hardware/pt-1950.md`, marked verified, assumed or unknown.

@@ -12,6 +12,8 @@ See ../pt-1950.md for the protocol and what was verified.
   uv run pt.py label QR L1 L2 [--module N] [--png out.png]
   uv run pt.py image IMAGE [--top N]      print a black-and-white image
   uv run pt.py job IMAGE --out job.bin    encode only, for checking
+  uv run pt.py batch N [--mode 0x42] [--advanced 0x00] [--cut-each N] [--separate]
+                                          numbered labels as one job (--out to check)
 """
 
 import argparse
@@ -77,19 +79,42 @@ def raster_lines(im: Image.Image, top: int | None = None) -> list[bytes]:
     return lines
 
 
-def encode_job(lines: list[bytes], cut_marks: bool = False) -> bytes:
-    """The command sequence Brother's driver produces for one label."""
-    # 0x40 prints cut marks (P-touch's option); 0x02 is always set by the driver
-    out = bytearray(b"\x1biM" + bytes([0x42 if cut_marks else 0x02]))
-    out += b"\x1biK\x08"  # no chain: cut after this label
-    out += b"M\x02"  # PackBits
-    for line in lines:
-        if any(line):
-            enc = packbits(line)
-            out += b"G" + len(enc).to_bytes(2, "little") + enc
-        else:
-            out += b"Z"
-    out += b"\x1a"  # print, feed, cut, end job (0x0c would leave the job open)
+MODE = (
+    0x02  # ESC i M as Brother's PT-1950 driver sends it; 0x40 is P-touch's "cut marks"
+)
+ADVANCED = 0x08  # ESC i K: no chain printing, so the last label is fed and cut
+
+
+def encode_job(
+    pages: list[list[bytes]],
+    mode: int = MODE,
+    advanced: int = ADVANCED,
+    cut_each: int | None = None,
+    repeat_controls: bool = True,
+) -> bytes:
+    """One job of one or more labels (pages), each a list of raster lines.
+
+    Follows Brother's raster reference for the PT-E550W/P750W/P710BT, 2.1: control
+    codes before each page, 0C after every page but the last, 1A after the last. In
+    that reference ESC i M 0x40 is auto cut, ESC i A n cuts every n labels when auto
+    cut is on, and ESC i K 0x08 clear is chain printing (no feed and cut after the
+    last label). None of that is verified on the PT-1950/1960 yet (pt-1950.md).
+    """
+    out = bytearray()
+    for i, lines in enumerate(pages):
+        if i == 0 or repeat_controls:
+            out += b"\x1biM" + bytes([mode])
+            if cut_each is not None:
+                out += b"\x1biA" + bytes([cut_each])
+            out += b"\x1biK" + bytes([advanced])
+            out += b"M\x02"  # PackBits
+        for line in lines:
+            if any(line):
+                enc = packbits(line)
+                out += b"G" + len(enc).to_bytes(2, "little") + enc
+            else:
+                out += b"Z"
+        out += b"\x1a" if i == len(pages) - 1 else b"\x0c"
     return bytes(out)
 
 
@@ -145,13 +170,15 @@ class Printer:
         rate: float | None = None,
         burst: int = 2048,
         timeout: float = 120.0,
+        pages: int = 1,
     ):
         """Send a job the way Brother's software does, then wait until it has printed.
 
         Call ready() first. Brother waits about 0.55 s after the status read, sends the
         whole job at once and reads the printer's status messages until it reports the
         print complete (pt-1950.md, Sending a job). With rate set, the job is instead
-        paced: burst bytes at once, then rate bytes/s.
+        paced: burst bytes at once, then rate bytes/s. Brother's reference says a
+        multi-page job reports "printing completed" once per page, so wait for pages.
         """
         time.sleep(settle)
         t0 = time.monotonic()
@@ -163,18 +190,24 @@ class Printer:
                 time.sleep(64 / rate)
                 self.send(job[i : i + 64])
         print(f"job sent: {len(job)} bytes in {time.monotonic() - t0:.2f} s")
+        done = 0
         while time.monotonic() - t0 < timeout:
             st = self.read_status()
             if st is None:
                 continue
             kind = STATUS_TYPE.get(st[18], hex(st[18]))
             print(
-                f"  {time.monotonic() - t0:5.1f} s  {kind}, phase {st[19]:#04x}, "
+                f"  {time.monotonic() - t0:5.1f} s  {kind}, phase {st[19]:#04x} "
+                f"{st[20]:02x}{st[21]:02x}, notification {st[22]:#04x}, "
                 f"errors {st[8]:#04x} {st[9]:#04x}"
             )
-            if st[18] in (0x01, 0x02):  # printing completed, or error
+            if st[18] == 0x02:
                 return st
-        sys.exit("no completion message from the printer")
+            if st[18] == 0x01:
+                done += 1
+                if done == pages:
+                    return st
+        sys.exit(f"{done} of {pages} completion messages from the printer")
 
 
 def describe(st: bytes):
@@ -197,6 +230,18 @@ def calib(height: int, length_mm: float = 50) -> Image.Image:
         d.line([(x, y0), (x, height - 1)], fill=0)
     font = ImageFont.truetype(FONT, max(10, height // 4))
     d.text((8, 3), f"{height}px", font=font, fill=0)
+    return im
+
+
+def numbered(n: int, height: int, length_mm: float) -> Image.Image:
+    """A framed label with a large number, so chained labels can be told apart."""
+    w = round(length_mm / 25.4 * DPI)
+    im = Image.new("L", (w, height), 255)
+    d = ImageDraw.Draw(im)
+    d.rectangle([0, 0, w - 1, height - 1], outline=0)
+    d.rectangle([0, 0, 3, height - 1], fill=0)
+    font = ImageFont.truetype(FONT, round(height * 0.7))
+    d.text((w / 2, height / 2), str(n), font=font, fill=0, anchor="mm")
     return im
 
 
@@ -271,6 +316,26 @@ def main():
     jb = sub.add_parser("job")
     jb.add_argument("image")
     jb.add_argument("--out", required=True)
+    bp = sub.add_parser("batch", help="print numbered labels as one job")
+    bp.add_argument("count", type=int)
+    bp.add_argument("--length", type=float, default=20, help="label length, mm")
+    bp.add_argument(
+        "--mode", type=hexint, default=MODE, help="ESC i M byte (0x40: auto cut)"
+    )
+    bp.add_argument(
+        "--advanced",
+        type=hexint,
+        default=ADVANCED,
+        help="ESC i K byte (0x08: no chain printing)",
+    )
+    bp.add_argument("--cut-each", type=int, help="send ESC i A N: cut every N labels")
+    bp.add_argument(
+        "--once", action="store_true", help="control codes before the first label only"
+    )
+    bp.add_argument(
+        "--separate", action="store_true", help="send each label as its own job"
+    )
+    bp.add_argument("--out", help="write the job to a file instead of printing")
     for p in (c, lb):
         p.add_argument("--png", help="save the image instead of printing")
         p.add_argument("--height", type=int, help="px; default from the loaded tape")
@@ -283,16 +348,19 @@ def main():
         describe(Printer().status())
         return
     if a.cmd == "job":
-        job = encode_job(raster_lines(Image.open(a.image)))
+        job = encode_job([raster_lines(Image.open(a.image))])
         Path(a.out).write_bytes(job)
         print(f"wrote {a.out} ({len(job)} bytes)")
+        return
+    if a.cmd == "batch":
+        batch(a)
         return
     if a.cmd == "image":
         im = Image.open(a.image)
         pr = Printer()
         pr.ready()
         t0 = time.monotonic()
-        job = encode_job(raster_lines(im, a.top), cut_marks=a.marks)
+        job = encode_job([raster_lines(im, a.top)], mode=0x42 if a.marks else MODE)
         pr.print_job(job, settle=a.settle, rate=a.rate, burst=a.burst)
         print(
             f"sent {a.image} ({im.width}x{im.height} px) in {time.monotonic() - t0:.1f} s"
@@ -319,8 +387,35 @@ def main():
             f"wrote {a.png} ({im.width}x{im.height} px, {im.width / DPI * 25.4:.1f} mm long)"
         )
         return
-    pr.print_job(encode_job(raster_lines(im, a.top)))
+    pr.print_job(encode_job([raster_lines(im, a.top)]))
     print(f"sent {im.width}x{im.height} px ({im.width / DPI * 25.4:.1f} mm long)")
+
+
+def hexint(s: str) -> int:
+    return int(s, 0)
+
+
+def batch(a):
+    """Numbered labels as one job, or as separate jobs with --separate."""
+    pr = None if a.out else Printer()
+    height = TAPE_PX[12] if pr is None else TAPE_PX.get(pr.ready()[10], 0)
+    pages = [raster_lines(numbered(n, height, a.length)) for n in range(1, a.count + 1)]
+    opts = {"mode": a.mode, "advanced": a.advanced, "cut_each": a.cut_each}
+    if a.out:
+        job = encode_job(pages, repeat_controls=not a.once, **opts)
+        Path(a.out).write_bytes(job)
+        print(f"wrote {a.out} ({len(job)} bytes, {len(pages)} labels)")
+        return
+    t0 = time.monotonic()
+    if a.separate:
+        for i, lines in enumerate(pages):
+            if i:
+                pr.ready()
+            pr.print_job(encode_job([lines], **opts))
+    else:
+        job = encode_job(pages, repeat_controls=not a.once, **opts)
+        pr.print_job(job, pages=len(pages))
+    print(f"{len(pages)} labels in {time.monotonic() - t0:.1f} s")
 
 
 if __name__ == "__main__":

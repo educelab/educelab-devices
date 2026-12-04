@@ -1,4 +1,5 @@
-"""Decode a Brother PT .prn capture: list commands, unpack raster lines, render a PNG."""
+"""Decode a Brother PT .prn capture or a raw job (pt.py --out): list commands, unpack
+raster lines, render a PNG."""
 
 import sys
 from pathlib import Path
@@ -23,7 +24,7 @@ def packbits(data: bytes) -> bytes:
 
 def main(path: str, png: str):
     buf = Path(path).read_bytes()
-    hdr = int.from_bytes(buf[0:4], "little")
+    hdr = 0 if buf[0] == 0x1B else int.from_bytes(buf[0:4], "little")
     print(
         f"header {hdr} bytes, total field {int.from_bytes(buf[4:8], 'little')}, file {len(buf)}"
     )
@@ -46,6 +47,9 @@ def main(path: str, png: str):
             i += 3 + n
         elif b == 0x5A:
             lines.append(b"")
+            i += 1
+        elif b == 0x0C:
+            cmds.append(f"page end after line {len(lines)}")
             i += 1
         else:
             cmds.append(f"end {b:02x}" if i == len(buf) - 1 else f"?? {b:02x} at {i}")

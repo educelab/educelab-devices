@@ -82,8 +82,10 @@ class CM3Timing:
     Under ``ExposureAuto`` the camera wants ``auto_exposure``, a dim room's,
     and gets as much of it as the ceiling allows. With the rate off, that
     ceiling is ``auto_reach`` times the line width over the limit, and a write
-    to the image size or decimation takes the limit to its maximum (50S5M,
-    2026-12-04; within 2.5 %, and 5 % high at 512 rows).
+    to the image size or decimation sets the limit itself: to ``resize_limit``,
+    or to its maximum (50S5M, 2026-12-04; within 2.5 %, and 5 % high at 512
+    rows; the camera took a decimation write to 176.96 MB/s one day and to
+    37.92 the next).
 
     Within 3 % of every ceiling the probe measured, except the 31S4C's RGB8 at
     80 MB/s (5 % short).
@@ -96,6 +98,7 @@ class CM3Timing:
     longest: float = 32_000_000.0  # µs
     auto_exposure: float = 1_000_000.0  # µs
     auto_reach: float = 3.921e13  # µs × bytes/s, whole width
+    resize_limit: float | None = None  # bytes/s
     round_trip_fault: bool = True
 
     def nodes(self, camera: "FakeCamera") -> list[Node]:
@@ -153,8 +156,10 @@ class CM3Timing:
         off = not camera.nodes[ENABLED].value
         # With the rate off, the 50S5M takes a size write to the maximum.
         resized = off and (written or "").startswith(("Decimation", "Width", "Height"))
-        if written in (None, "PixelFormat") or resized:
+        if written in (None, "PixelFormat") or (resized and not self.resize_limit):
             limit.value = limit.maximum
+        elif resized and self.resize_limit:
+            limit.value = low + (int(self.resize_limit) - low) // inc * inc
         limit.value = min(limit.value, limit.maximum)
         if written == ENABLED:
             camera.timing_state["lifted"] = off and camera.nodes[AUTO].value != "Off"

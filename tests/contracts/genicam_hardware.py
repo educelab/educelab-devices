@@ -45,6 +45,21 @@ def correlation(a, b) -> float:
     return float((a * b).sum() / max(np.sqrt((a * a).sum() * (b * b).sum()), 1e-9))
 
 
+# How alike two captures of a region must be for its detail to tell where it
+# is: a dim Mono16 frame spanning 3850-4270 counts was mostly noise (2026-12-04).
+STEADY_DETAIL = 0.95
+
+
+def too_flat(camera: GenICamCamera, expected: np.ndarray, at: tuple[int, int]) -> bool:
+    """Whether ``expected``, a region of a capture at ``at`` (row, column),
+    is mostly noise: a second capture of it matches it less than
+    `STEADY_DETAIL`."""
+    y, x = at
+    again = camera.capture_frame().pixels.astype(np.float64)
+    again = again[y : y + expected.shape[0], x : x + expected.shape[1]]
+    return correlation(expected, again) < STEADY_DETAIL
+
+
 # Loose on purpose: these catch a broken offset or a wedged stream, not jitter.
 OFFSET_SPREAD_S = 0.005
 MAX_FRAME_AGE_S = 1.0
@@ -418,7 +433,8 @@ class GenICamHardwareTests(GenICamTimingContract):
         rows, cols = whole.shape[:2]
         y, x = round(region.y * rows), round(region.x * cols)
         expected = whole[y : y + geometry.height, x : x + geometry.width]
-        if expected.std() < 2:
+        preview.stop_preview()
+        if too_flat(preview, expected, (y, x)):
             pytest.skip("the scene is too flat to tell where a region is")
         match = correlation(frame.pixels, expected)
         shifted = correlation(frame.pixels, np.roll(expected, 32, axis=1))
@@ -441,7 +457,7 @@ class GenICamHardwareTests(GenICamTimingContract):
         rows, cols = whole_after.shape[:2]
         y, x = round(moved.region.y * rows), round(moved.region.x * cols)
         expected = whole_after[y : y + moved.height, x : x + moved.width]
-        if expected.std() < 2:
+        if too_flat(preview, expected, (y, x)):
             pytest.skip("the scene is too flat to tell where a region is")
         # The first frame after the move already shows the new place.
         assert correlation(frame.pixels, expected) > 0.8

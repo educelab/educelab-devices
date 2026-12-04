@@ -17,7 +17,10 @@ and the `cm3-exposure_20261120` track. ADR 0008 records the design.
   `metadata["exposure_time"]`. Under auto exposure it's the camera's own choice
   ([Auto exposure](#auto-exposure)).
 - **The `throughput_limit` you set is a ceiling.** The driver may run the link below
-  it, never above, in captures and in preview.
+  it, never above, in captures and in preview. A CM3 moves its limit by itself when
+  the image is resized with the rate off, and the driver puts it back. `open()` can only
+  hold the limit it finds, so set `throughput_limit` after opening a camera another
+  process may have left raised.
 - **A frame's signal depends only on its exposure and gain**, not on the modes the
   camera went through to get there (checked within 3 % on the CM3-U3-50S5M and the IDS).
 

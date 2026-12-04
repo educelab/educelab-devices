@@ -2,6 +2,7 @@
 undoing a write the camera would cut the exposure for (cm3-exposure_20261120),
 on fakes with the probe's measured timing."""
 
+import dataclasses
 from datetime import UTC, datetime
 
 import pytest
@@ -22,9 +23,8 @@ SERIAL = "20298452"
 
 
 def cm3_fake(**options):
-    return cm3_50s5m(
-        SERIAL, timing=CM3_50S5M_TIMING, auto=False, formats=("Mono16",), **options
-    )
+    options.setdefault("timing", CM3_50S5M_TIMING)
+    return cm3_50s5m(SERIAL, auto=False, formats=("Mono16",), **options)
 
 
 def ids_fake(**options):
@@ -196,6 +196,22 @@ def test_preview_fits_its_limit_to_each_limit_set():
             assert limit_mbps(fake) == pytest.approx(limit / 2, rel=0.03)
             assert fake.get("ExposureTime") == pytest.approx(free, rel=0.03)
             camera.stop_preview()
+
+
+def test_preview_raises_a_limit_the_camera_set_too_low():
+    # The rig, 2026-12-04: decimation took the limit to 37.92 MB/s by itself,
+    # so a preview fitted from 180.86 by lowering stayed there.
+    timing = dataclasses.replace(CM3_50S5M_TIMING, resize_limit=37.92e6)
+    fake = cm3_fake(
+        roi=True, decimation=2, decimation_horizontal_follows=True, timing=timing
+    )
+    with opened(fake) as camera:
+        camera.set_setting(THROUGHPUT_LIMIT, 180.0)
+        camera.set_setting("ExposureAuto", "Continuous")
+        free = fake.get("ExposureTime")
+        camera.start_preview(min_size=4)
+        assert limit_mbps(fake) == pytest.approx(90.0, rel=0.03)
+        assert fake.get("ExposureTime") == pytest.approx(free, rel=0.03)
 
 
 def test_a_region_under_auto_exposure_fits_the_limit_to_its_width():

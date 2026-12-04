@@ -1331,40 +1331,46 @@ class GenICamCamera(FrameCamera):
         self._check_timing()
 
     def _fit_preview_limit(self, preview: "_Geometry") -> None:
-        """Hold preview's throughput limit at or below the one set, and under
-        auto exposure low enough that auto exposure reaches as far as in a
-        capture: on a CM3 its ceiling goes as line width over the limit
-        (spinnaker.md, Settings)."""
+        """Hold preview's throughput limit at or below the one set. Under auto
+        exposure, set it to the one set × the preview's width ÷ the capture's,
+        so auto exposure reaches as far as in a capture: on a CM3 its ceiling
+        goes as line width over the limit (spinnaker.md, Settings)."""
         saved, capture = self._limit_before_preview, self._capture_geometry
         if saved is None:
             return
-        ceiling = float(saved)
         if capture is not None and self._timing_now.auto_free():
-            ceiling *= preview.width / capture.width
-        self._hold_limit(ceiling)
+            # Set, not only lowered: the CM3 picks its own limit on a resize.
+            self._hold_limit(saved * preview.width / capture.width, exact=True)
+        else:
+            self._hold_limit(saved)
 
-    def _hold_limit(self, ceiling: float) -> None:
-        """Lower the throughput limit to ``ceiling`` (B/s) or the step below it,
-        if it's above. Writes to Width, Height or decimation with a CM3's rate
-        off take the limit up by themselves (spinnaker.md, Settings)."""
+    def _hold_limit(self, ceiling: float, *, exact: bool = False) -> None:
+        """Lower the throughput limit to ``ceiling`` (B/s), on the step at or
+        below it, if it's above; with ``exact``, raise it there too. Writes to
+        Width, Height or decimation with a CM3's rate off move the limit by
+        themselves (spinnaker.md, Settings)."""
         conn, node = self._connection, "DeviceLinkThroughputLimit"
         try:
             found = self._read_limit()
-            if found is None or found <= ceiling:
+            if found is None or (found <= ceiling and not exact):
                 return
             low, high, inc = self._int_range(node)
             inc = max(inc, 1)
+            # On the step: the CM3 keeps its exposure ceiling for one off it.
             native = max(low, low + int((min(ceiling, high) - low) // inc) * inc)
+            if native == found:
+                return
             if conn.is_writable(node):
                 self._set_int(node, native)
             else:
                 with self._acquisition_paused():
                     self._set_int(node, native)
         except DeviceError as exc:
-            logger.warning("%r: throughput limit not lowered: %s", self, exc)
+            logger.warning("%r: throughput limit not fitted: %s", self, exc)
             return
-        answered_after = host_time() + (self._exposure() or 0.0)
-        self._limit_unanswered = (native / _BYTES_PER_MB, answered_after)
+        if native < found:
+            answered_after = host_time() + (self._exposure() or 0.0)
+            self._limit_unanswered = (native / _BYTES_PER_MB, answered_after)
         if native > ceiling:
             logger.info(
                 "%r: the throughput limit can't go below %g MB/s; under auto "

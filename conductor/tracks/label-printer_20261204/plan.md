@@ -103,11 +103,12 @@ For the role and driver:
 - [x] Task 4.1: Tests, then `discover()`: printers by VID:PID with USB serial numbers, nothing sent; `PTouchPrinter(serial_number=...)` picks one.
 - [x] Task 4.2: Tests, then `open()`: claim the interface, read status, read once more to clear a latched communication error, raise on a real error. On Linux, detach `usblp` if it holds the interface, and turn a permission failure into a `DeviceError` naming the udev rule. On Windows, raise a `DeviceError` explaining that the Brother driver holds the printer.
   - Opening with no cassette succeeds (the role's `media()` reports `None`); other printer errors at open raise `PrintError` and release the printer. On macOS the driver finds Homebrew's libusb itself when pyusb can't, so `DYLD_FALLBACK_LIBRARY_PATH` isn't needed (owed: check on the lab's Mac in Phase 6).
-- [ ] Task 4.3: The `[usb]` extra (pyusb) in `pyproject.toml` and `[all]`; pyusb imported through `errors.import_optional("usb.core", extra="usb")`. A missing libusb (pyusb's `NoBackendError`) gets a message saying how to install it.
+- [x] Task 4.3: The `[usb]` extra (pyusb) in `pyproject.toml` and `[all]`; pyusb imported through `errors.import_optional("usb.core", extra="usb")`. A missing libusb (pyusb's `NoBackendError`) gets a message saying how to install it.
+  - `el-devices discover` lists the printer too (`test_discover_asks_every_driver_with_discovery` requires it). Checked against pyusb 1.3.1 that every pyusb call the driver makes exists; `discover()` ran on the lab's Mac with real pyusb and no printer attached.
 
 ### Verification
 
-- [ ] Full suite: `pytest`, `ruff check .`, `ruff format --check .`.
+- [x] Full suite: `pytest`, `ruff check .`, `ruff format --check .` (3728 passed, 2026-12-04; `tests/fakes/timing.py` SIM114 as in Phase 3).
 
 ## Phase 5: CLI and Docs
 

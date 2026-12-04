@@ -79,12 +79,21 @@ For the role and driver:
 - [x] Task 3.1: Fake USB transport in `tests/fakes/`: it replies to `ESC @` `ESC i S` with status, parses jobs, sends phase-change and "printing completed" messages, and refuses a job over 4 KB when the status endpoint isn't read while sending. Its errors and media are configurable.
 - [x] Task 3.2: Tests, then the job encoder: raster lines (bit order, centring on the head for the tape width), PackBits, `Z` for blank lines, `1A` at the end, and the chained form from Phase 1.
 - [x] Task 3.3: Tests, then status parsing: media width and type, the tape-width table (links to the hardware doc's Geometry section), and error bits mapped to `DeviceError`s with readable messages.
-- [ ] Task 3.4: Tests, then sending: write the job, read the status endpoint until "printing completed" or an error, with timeouts that scale with job length and link to the hardware doc.
-- [ ] Task 3.5: `PTouchPrinter` passes the printer contract on the fake.
+- [x] Task 3.4: Tests, then sending: write the job, read the status endpoint until "printing completed" or an error, with timeouts that scale with job length and link to the hardware doc.
+- [x] Task 3.5: `PTouchPrinter` passes the printer contract on the fake.
+  - Sending drains queued messages, requests status (skipping stale phase changes), then writes each job while a reader thread empties the status endpoint, and waits for one "printing completed" per label. Whether that thread fixes the missing completions seen with 4.9 KB jobs in Phase 1 is owed to the hardware run.
+  - 12 mm geometry uses dots 14–93 (80), one dot inside each end of the measured 13–94 (±2). 6, 9 and 18 mm follow Brother's PT-P750W print heights, marked assumed.
+  - Opening with no cassette succeeds, so `media()` can report `None` as the role requires; Task 4.2 decides what other printer errors do at open.
+
+### Hardware runs owed
+
+- `pytest -m hardware` printer contract on the PT-1950/1960, 12 mm tape (Task 6.1).
+- A 2-label `CutMode.END` batch over 4 KB (e.g. two 25 mm labels): both labels print and both "printing completed" messages arrive with the reader thread.
+- `el-devices ptouch test` on 12 mm tape: row 0 and the last row land on the tape (dots 14 and 93).
 
 ### Verification
 
-- [ ] Full suite: `pytest`, `ruff check .`, `ruff format --check .`.
+- [x] Full suite: `pytest`, `ruff check .`, `ruff format --check .` (3700 passed, 2026-12-04). Ruff 0.17.5 also flags `tests/fakes/timing.py:154` (SIM114), unchanged from `main`.
 
 ## Phase 4: Discovery, Opening and Packaging
 

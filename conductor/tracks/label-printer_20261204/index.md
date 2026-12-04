@@ -10,8 +10,8 @@
 
 ## Progress
 
-- Phases: 2/6 complete
-- Tasks: 9/27 complete
+- Phases: 3/6 complete
+- Tasks: 14/27 complete
 
 ## Quick Links
 

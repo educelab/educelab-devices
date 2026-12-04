@@ -4,17 +4,38 @@ The protocol was worked out from Brother's own jobs and test prints; see
 docs/hardware/pt-1950.md, which every constant here links to.
 """
 
+import errno
+import logging
+import queue
+import threading
+import time
 from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import IntEnum
+from typing import Any
 
 import numpy as np
 
-from educelab.devices.errors import PrintError
-from educelab.devices.printers.base import CutMode, Media
+from educelab.devices.device import DeviceInfo
+from educelab.devices.errors import (
+    DeviceError,
+    DeviceNotFound,
+    DeviceTimeout,
+    NotConnected,
+    PrintError,
+    import_optional,
+)
+from educelab.devices.printers.base import (
+    CutMode,
+    ImageKind,
+    Media,
+    Printer,
+    PrinterCapabilities,
+)
 
 __all__ = [
     "TAPE_GEOMETRY",
+    "PTouchPrinter",
     "Status",
     "StatusType",
     "TapeGeometry",
@@ -24,7 +45,11 @@ __all__ = [
     "raster_lines",
 ]
 
+logger = logging.getLogger(__name__)
+
+MODEL = "PT-1950/1960"
 VENDOR_ID, PRODUCT_ID = 0x04F9, 0x2019
+OUT_ENDPOINT, IN_ENDPOINT = 0x02, 0x81  # pt-1950.md, Transport
 HEAD_DOTS = 112  # pt-1950.md, Job format: 14-byte raster lines
 LINE_BYTES = HEAD_DOTS // 8
 DPI = 180.0  # along the tape, pt-1950.md, Job format; across, the head pitch
@@ -255,3 +280,277 @@ def media_from_status(status: Status) -> Media | None:
     return Media(
         kind=kind, width_mm=float(status.tape_mm), printable_height=geometry.dots
     )
+
+
+STATUS_REQUEST = b"\x1b@\x1biS"  # initialize, then request status, as Brother does
+
+# Seconds. pt-1950.md, Transport and Sending a job: writes block under flow control
+# while the printer prints, and a 310 mm label took about 36 s (8.6 mm/s). Jobs
+# get JOB_TIMEOUT per label for leader, cut and messages, plus their length at
+# half the measured speed.
+JOB_TIMEOUT = 15.0
+PRINT_SPEED = 4.0  # mm/s
+STATUS_TIMEOUT = 2.0
+WRITE_TIMEOUT = 5.0
+READ_POLL = 0.1
+DRAIN_LIMIT = 64  # messages; a printer that never stops talking is broken
+
+
+def load_usb() -> Any:
+    """Import pyusb, or explain how to install it."""
+    usb = import_optional("usb", extra="usb")
+    import_optional("usb.core", extra="usb")
+    import_optional("usb.util", extra="usb")
+    return usb
+
+
+class _Link:
+    """Status requests and jobs over one opened printer's endpoints."""
+
+    def __init__(self, usb: Any, device: Any) -> None:
+        self._usb = usb
+        self._device = device
+
+    def write(self, data: bytes, timeout: float) -> None:
+        logger.debug("> %d bytes: %s", len(data), data[:32].hex(" "))
+        try:
+            self._device.write(OUT_ENDPOINT, data, timeout=round(timeout * 1000))
+        except self._usb.core.USBTimeoutError as exc:
+            raise DeviceTimeout(f"{MODEL} didn't take data for {timeout:g} s") from exc
+        except self._usb.core.USBError as exc:
+            raise _usb_error(exc, "write to") from exc
+
+    def read_raw(self, timeout: float) -> bytes | None:
+        """One packet from the status endpoint, or ``None`` if none came."""
+        try:
+            data = self._device.read(
+                IN_ENDPOINT, STATUS_SIZE, timeout=max(1, round(timeout * 1000))
+            )
+        except self._usb.core.USBTimeoutError:
+            return None
+        except self._usb.core.USBError as exc:
+            raise _usb_error(exc, "read from") from exc
+        data = bytes(data)
+        if data:
+            logger.debug("< %s", data.hex(" "))
+        return data
+
+    def read(self, timeout: float) -> Status | None:
+        data = self.read_raw(timeout)
+        if not data:
+            return None
+        try:
+            return Status.parse(data)
+        except ValueError:
+            logger.debug("ignoring a packet that isn't a status message")
+            return None
+
+    def drain(self) -> None:
+        """Discard messages left from earlier jobs (pt-1950.md, Status)."""
+        for _ in range(DRAIN_LIMIT):
+            if self.read_raw(READ_POLL / 5) is None:
+                return
+        raise DeviceError(f"{MODEL} keeps sending status messages")
+
+    def request_status(self) -> Status:
+        self.drain()
+        self.write(STATUS_REQUEST, WRITE_TIMEOUT)
+        deadline = time.monotonic() + STATUS_TIMEOUT
+        while time.monotonic() < deadline:
+            status = self.read(READ_POLL)
+            if status is None:
+                continue
+            if status.kind in (StatusType.REPLY, StatusType.ERROR):
+                return status
+            logger.debug("skipping a %r message while waiting for status", status.kind)
+        raise DeviceTimeout(f"{MODEL} didn't answer a status request")
+
+    def print_job(self, job: bytes, labels: int, timeout: float) -> int:
+        """Send ``job`` and wait for ``labels`` "printing completed" messages.
+
+        A thread reads the status endpoint while the job is written, as
+        Brother's software does: a job over about 4 KB doesn't print otherwise
+        (pt-1950.md, Sending a job).
+
+        Returns:
+            The number of labels the printer confirmed, always ``labels``.
+
+        Raises:
+            PrintError: The printer reported an error; ``printed`` counts the
+                labels it confirmed first.
+            DeviceTimeout: The job didn't finish within ``timeout`` seconds.
+        """
+        messages: queue.Queue[Status | Exception] = queue.Queue()
+        stop = threading.Event()
+
+        def read_messages() -> None:
+            try:
+                while not stop.is_set():
+                    status = self.read(READ_POLL)
+                    if status is not None:
+                        messages.put(status)
+            except Exception as exc:  # noqa: BLE001 - raised in the waiting thread
+                messages.put(exc)
+
+        reader = threading.Thread(
+            target=read_messages, name="ptouch-status", daemon=True
+        )
+        deadline = time.monotonic() + timeout
+        reader.start()
+        try:
+            self.write(job, timeout)
+            return self._await_labels(messages, labels, deadline)
+        finally:
+            stop.set()
+            reader.join()
+
+    def _await_labels(
+        self,
+        messages: "queue.Queue[Status | Exception]",
+        labels: int,
+        deadline: float,
+    ) -> int:
+        done = 0
+        while done < labels:
+            try:
+                message = messages.get(timeout=max(0.0, deadline - time.monotonic()))
+            except queue.Empty:
+                raise DeviceTimeout(
+                    f"{MODEL} confirmed {done} of {labels} labels in time"
+                ) from None
+            if isinstance(message, Exception):
+                raise message
+            if message.kind is StatusType.ERROR:
+                raise PrintError(f"{MODEL} reported {_describe(message)}", printed=done)
+            if message.kind is StatusType.COMPLETED:
+                done += 1
+        return done
+
+
+class PTouchPrinter(Printer):
+    """A Brother PT-1950/1960 tape label printer, over raw USB.
+
+    Prints bilevel images at 180 dpi on TZe tape. The printer cuts only at the
+    end of a job, so `CutMode.EACH` prints each image as its own job, each
+    with about 25 mm of blank leader; `CutMode.END` prints the batch on one
+    strip. Only 12 mm tape is measured; see docs/hardware/pt-1950.md.
+
+    Args:
+        serial_number: The printer's USB serial number. ``None`` opens the only
+            one attached and refuses to guess when there are several.
+        usb: The ``usb`` package (pyusb), or a stand-in with the same calls
+            for testing. ``None`` imports pyusb on `open()`.
+    """
+
+    def __init__(self, serial_number: str | None = None, *, usb: Any = None) -> None:
+        super().__init__()
+        self._serial_number = serial_number
+        self._usb = usb
+        self._device: Any = None
+        self._link: _Link | None = None
+
+    @property
+    def info(self) -> DeviceInfo:
+        return DeviceInfo(
+            backend="ptouch",
+            model=MODEL,
+            serial_number=self._serial_number,
+            vendor="Brother",
+        )
+
+    @property
+    def capabilities(self) -> PrinterCapabilities:
+        return PrinterCapabilities(
+            resolution_dpi=(DPI, DPI),
+            cut_modes=frozenset(CutMode),
+            image_kinds=frozenset({ImageKind.BILEVEL}),
+        )
+
+    def __repr__(self) -> str:
+        serial = f" {self._serial_number}" if self._serial_number else ""
+        return f"<PTouchPrinter{serial}>"
+
+    def _open(self) -> None:
+        usb = self._usb if self._usb is not None else load_usb()
+        found = list(
+            usb.core.find(find_all=True, idVendor=VENDOR_ID, idProduct=PRODUCT_ID)
+        )
+        if self._serial_number is not None:
+            found = [d for d in found if d.serial_number == self._serial_number]
+        if not found:
+            wanted = (
+                f" with serial {self._serial_number}" if self._serial_number else ""
+            )
+            raise DeviceNotFound(
+                f"no {MODEL} ({VENDOR_ID:04x}:{PRODUCT_ID:04x}){wanted}"
+            )
+        if len(found) > 1:
+            serials = ", ".join(str(d.serial_number) for d in found)
+            raise DeviceNotFound(
+                f"{len(found)} {MODEL} printers are attached ({serials}); "
+                f"pass serial_number to choose one"
+            )
+        device = found[0]
+        device.set_configuration()
+        self._usb, self._device = usb, device
+        self._serial_number = device.serial_number
+        self._link = _Link(usb, device)
+        self._status()
+
+    def _close(self) -> None:
+        device, self._device, self._link = self._device, None, None
+        if device is not None and self._usb is not None:
+            self._usb.util.dispose_resources(device)
+
+    def _status(self) -> Status:
+        """Read status, reading again once to clear a latched communication error."""
+        assert self._link is not None
+        status = self._link.request_status()
+        if status.error2 == COMMUNICATION_ERROR and not status.error1:
+            logger.debug("clearing a latched communication error")
+            status = self._link.request_status()
+        return status
+
+    def _media(self) -> Media | None:
+        return media_from_status(self._status())
+
+    def _print(
+        self,
+        images: tuple[np.ndarray, ...],
+        kind: ImageKind,
+        cut: CutMode,
+        media: Media,
+    ) -> None:
+        assert self._link is not None
+        geometry = TAPE_GEOMETRY[round(media.width_mm)]
+        jobs = encode_jobs(images, cut, geometry.first_dot)
+        columns = [image.shape[1] for image in images]
+        lengths = columns if cut is CutMode.EACH else [sum(columns)]
+        printed = 0
+        for (job, labels), length in zip(jobs, lengths, strict=True):
+            self._check_ready(media)
+            timeout = JOB_TIMEOUT * labels + length / DPI * 25.4 / PRINT_SPEED
+            try:
+                printed += self._link.print_job(job, labels, timeout)
+            except PrintError as exc:
+                raise PrintError(str(exc), printed=printed + exc.printed) from exc
+
+    def _check_ready(self, media: Media) -> None:
+        status = self._status()
+        if status.kind is StatusType.ERROR or status.errors():
+            raise PrintError(f"{self!r} reports {_describe(status)}")
+        if status.tape_mm != round(media.width_mm):
+            raise PrintError(
+                f"{self!r} now has {status.tape_mm} mm tape, not the "
+                f"{media.width_mm:g} mm the batch was checked against"
+            )
+
+
+def _describe(status: Status) -> str:
+    return ", ".join(status.errors()) or "an error"
+
+
+def _usb_error(exc: Exception, action: str) -> DeviceError:
+    if getattr(exc, "errno", None) == errno.ENODEV:
+        return NotConnected(f"{MODEL} was disconnected ({exc})")
+    return DeviceError(f"couldn't {action} the {MODEL}: {exc}")

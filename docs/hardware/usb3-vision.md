@@ -307,7 +307,7 @@ same setup as 2026-12-03 but a dimmer scene (gain 0, Mono8). [V for each point]
   (5 of 5). Captures still deliver the frame already begun; only the error changed.
 - **A timeout shorter than the frame period still reads as a stall.** At 5 MB/s a frame
   takes about 1 s to send, and a capture with a 0.5 s timeout raised `StreamStalled`
-  between healthy frames. Only the exposure is compared with the timeout.
+  between healthy frames. Only the exposure is compared with the timeout (#57).
 
 ### 2026-12-03, macOS, timing (cm3-exposure_20261120)
 

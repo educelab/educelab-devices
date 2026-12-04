@@ -9,6 +9,7 @@ See ../pt-1950.md for the protocol and what was verified.
   uv run pt.py status
   uv run pt.py replay FILE.prn            send a captured job as-is
   uv run pt.py calib [--png out.png]
+  uv run pt.py edges [--png out.png]      which head dots land on the tape
   uv run pt.py label QR L1 L2 [--module N] [--png out.png]
   uv run pt.py image IMAGE [--top N]      print a black-and-white image
   uv run pt.py job IMAGE --out job.bin    encode only, for checking
@@ -305,6 +306,25 @@ def describe(st: bytes):
     print(f"  30-31 reserved: {st[30]:#04x} {st[31]:#04x}")
 
 
+def edges(step: int = 16) -> Image.Image:
+    """Head-edge test: one-dot lines stepping across both ends of the head.
+
+    Printed from head dot 0, step k (0-9, left to right) is dot 8 + k at the top
+    and dot 90 + k at the bottom. Ticks mark each step, longer at 0, 5 and 10.
+    The first top step and last bottom step on the tape give the printable dots.
+    """
+    w = step * 10 + 8
+    im = Image.new("L", (w, HEAD_PX), 255)
+    d = ImageDraw.Draw(im)
+    for k in range(10):
+        x = k * step
+        d.line([(x, 8 + k), (x + step - 3, 8 + k)], fill=0)
+        d.line([(x, 90 + k), (x + step - 3, 90 + k)], fill=0)
+        d.line([(x, 40 if k % 5 == 0 else 52), (x, 71)], fill=0)
+    d.line([(10 * step, 40), (10 * step, 71)], fill=0)
+    return im
+
+
 def calib(height: int, length_mm: float = 50) -> Image.Image:
     """Edge lines, a 5 mm ruler, and a full-height start bar."""
     w = round(length_mm / 25.4 * DPI)
@@ -382,6 +402,8 @@ def main():
     rp = sub.add_parser("replay")
     rp.add_argument("prn")
     c = sub.add_parser("calib")
+    ed = sub.add_parser("edges", help="print the head-edge test from dot 0")
+    ed.add_argument("--png", help="save the image instead of printing")
     lb = sub.add_parser("label")
     lb.add_argument("qr")
     lb.add_argument("l1")
@@ -442,6 +464,16 @@ def main():
         job = encode_job([raster_lines(Image.open(a.image))])
         Path(a.out).write_bytes(job)
         print(f"wrote {a.out} ({len(job)} bytes)")
+        return
+    if a.cmd == "edges":
+        im = edges()
+        if a.png:
+            im.save(a.png)
+            print(f"wrote {a.png} ({im.width}x{im.height} px)")
+            return
+        pr = Printer()
+        pr.ready()
+        pr.print_job(encode_job([raster_lines(im, top=0)]))
         return
     if a.cmd == "batch":
         batch(a)

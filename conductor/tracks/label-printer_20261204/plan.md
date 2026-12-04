@@ -89,7 +89,8 @@ For the role and driver:
 
 - `pytest -m hardware` printer contract on the PT-1950/1960, 12 mm tape (Task 6.1).
 - A 2-label `CutMode.END` batch over 4 KB (e.g. two 25 mm labels): both labels print and both "printing completed" messages arrive with the reader thread.
-- `el-devices ptouch test` on 12 mm tape: row 0 and the last row land on the tape (dots 14 and 93).
+- **Before Phase 5 removes `pt.py`:** `uv run docs/hardware/pt-1950/pt.py edges` on 12 mm tape (white if possible), cover closed. Read with the leader on the left; step k (counted from 0, long ticks at 0, 5 and 10) is dot 8 + k on the top edge and dot 90 + k on the bottom. The first fully visible top step and the last fully visible bottom step give the printable dots. If they are 13 and 94, `TAPE_GEOMETRY[12]` becomes 13–94 (82 dots); record the result in `pt-1950.md`, Geometry. Asked for by the maintainer (2026-12-04); the printer is away for a few days.
+- `el-devices ptouch test` on 12 mm tape: row 0 and the last row land on the tape.
 
 ### Verification
 
@@ -113,7 +114,7 @@ For the role and driver:
 
 - [ ] Task 5.1: Tests, then `el-devices ptouch`: status and loaded media for the one printer attached, `--serial-number` to pick one, and `test` printing a numpy calibration pattern (edges, a 5 mm ruler, a start bar).
 - [ ] Task 5.2: `docs/hardware/onboarding/printers.md`: the checklist for a new printer model or media size.
-- [ ] Task 5.3: Update `docs/hardware/pt-1950.md` for the driver: constants it links to, the Manual check through `el-devices ptouch`, and a Linux access section (the udev rule for `04f9:2019`, where to install it, the reload commands, `usblp` and CUPS). Remove `pt.py`; keep `decode_prn.py`.
+- [ ] Task 5.3 (after the `pt.py edges` run under Phase 3, Hardware runs owed): Update `docs/hardware/pt-1950.md` for the driver: constants it links to, the Manual check through `el-devices ptouch`, and a Linux access section (the udev rule for `04f9:2019`, where to install it, the reload commands, `usblp` and CUPS). Remove `pt.py`; keep `decode_prn.py`.
 - [ ] Task 5.4: Amend the `docs-site_20261012` spec so its shipped rules file covers Brother `04f9`.
 - [ ] Task 5.5: `conductor/product.md` (roadmap row, roles), `conductor/tech-stack.md` (`[usb]`, libusb, interface surface), `CLAUDE.md` (extras and vendor SDKs), and the hardware index row.
 - [ ] Task 5.6: File issues for Windows support and for measuring 18 mm tape with the onboarding checklist.

@@ -38,7 +38,7 @@ As a developer of a consumer such as `pgs-scan`, I want to print an image I've l
 **Driver**
 - [ ] `PTouchPrinter` (`educelab.devices.printers.ptouch`) talks to the PT-1950/1960 (`04f9:2019`) through pyusb, imported lazily and declared as an extra.
 - [ ] `discover()` lists attached printers by VID:PID with their USB serial numbers, without sending anything.
-- [ ] Opening reads status; a latched communication error is read once and cleared, and a real error (no media, cover open) raises.
+- [ ] Opening reads status; a latched communication error is read once and cleared, and a real printer error (such as a cutter jam) raises. Opening without a cassette succeeds, and `media()` reports `None` (decided 2026-12-04).
 - [ ] Printing sends the job as Brother's software does and reads the status endpoint until "printing completed". A 5 KB or larger job prints on hardware.
 - [ ] Chained printing is tested on hardware early in the track: several labels in one job (`ESC i K` without `08`), with and without a cut between them, and whether the leader is fed once. The driver offers what's verified; without chaining, a batch prints as separate jobs, each cut.
 - [ ] Tape width maps to printable dots through a table that links to the hardware doc; widths not measured are marked assumed there.

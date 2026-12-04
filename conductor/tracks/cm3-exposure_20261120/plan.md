@@ -341,10 +341,11 @@ white at 0.03 for the CM3s and 0.15 for the IDS; contract gain at minimum):
   skipped. The guess at which exposure a free-running frame had after a cut is
   documented in exposure.md, with chunk data as the fix (#56).
 - [x] Review fixes checked on the CM3 (2026-12-04, usb3-vision.md, Hardware runs): a
-  refused limit write is undone, and only a lowered limit is waited for. The check
-  found the frame already begun at a lowered limit ending the wait before the silence,
-  so a timeout in it read as a stall; the wait now ends at a frame begun after the
-  write. 3597 passed, 30 skipped.
+  refused limit write is undone, and only a lowered limit changes how a timeout reads.
+  The check found that the frame already begun at a lowered limit cleared that mark
+  before the silence, so a timeout in it read as a stall. The mark now stays until a
+  frame begun after the write; captures still deliver every frame. 3597 passed, 30
+  skipped.
 - [x] Documentation updated
 - [x] Ready for review
 

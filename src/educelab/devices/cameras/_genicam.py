@@ -1511,8 +1511,9 @@ class GenICamCamera(FrameCamera):
         raise error
 
     def _answers_limit(self, buffer: Buffer) -> bool:
-        """Whether a frame began after the last lowered limit was written. A CM3
-        still sends the one it had begun, then goes quiet (spinnaker.md)."""
+        """Whether a frame began after the last lowered limit was written, so a
+        later timeout is a stall. A CM3 still sends the frame it had begun, then
+        goes quiet (spinnaker.md). Only the error depends on this, not delivery."""
         assert self._limit_unanswered is not None
         if self._timestamp_offset is None:
             return True

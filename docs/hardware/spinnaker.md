@@ -799,11 +799,12 @@ them.
   capture.
 - **The frame already begun still arrives first.** Free-running, the frame the camera
   had begun when the limit was lowered arrives at once (it ended 2–4 ms before the write
-  returned, every time), and the silence follows it (verified 2026-12-04). So a frame
-  arriving doesn't end the silence: the driver waits for one that began after the
-  write, and until then a capture that times out raises `DeviceTimeout` naming the
-  write, not `StreamStalled`. Zoomed preview only raises the limit back, so it costs
-  about one period.
+  returned, every time), and the silence follows it (verified 2026-12-04). Captures
+  deliver it like any other frame; whether to keep it is the caller's choice
+  (`not_before`). It doesn't end the silence, though: until a frame that began after
+  the write arrives, a capture that times out raises `DeviceTimeout` naming the write,
+  not `StreamStalled`. Zoomed preview only raises the limit back, so it costs about one
+  period.
 - **Clearing a camera list while iterating it** (`pgs-scan` #90): `_remove_cameras` called
   `Clear()` inside the loop over the list, so only the first camera was de-initialized and
   the rest were left initialized, which makes `ReleaseInstance()` fail and is a likely

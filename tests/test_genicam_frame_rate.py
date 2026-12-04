@@ -128,6 +128,49 @@ def test_a_format_change_keeps_a_long_exposure(cm3):
         assert fake.get("ExposureTime") == pytest.approx(40_000.0)
 
 
+# --- Auto exposure ----------------------------------------------------------------
+# The fake's auto exposure wants 0.5 s, a dim room's, and gets what the period allows.
+
+
+def test_auto_exposure_is_not_capped_by_the_automatic_rate(cm3):
+    camera, fake = cm3
+    camera.set_setting("ExposureAuto", "Continuous")
+    assert fake.get("AcquisitionFrameRateEnabled") is False
+    assert fake.get("ExposureTime") == pytest.approx(500_000.0)
+    assert camera.setting(EXPOSURE_TIME).value == pytest.approx(0.5)
+
+
+def test_preview_under_auto_exposure_reaches_what_free_running_does():
+    # pgs-scan, 2026-12-04: decimated preview held auto exposure to 14.11 ms.
+    fake = cm3_fake(roi=True, decimation=2, decimation_horizontal_follows=True)
+    with opened(fake) as camera:
+        camera.set_setting(EXPOSURE_TIME, 0.03)
+        camera.set_setting("ExposureAuto", "Continuous")
+        camera.start_preview(min_size=4)
+        assert fake.get("DecimationVertical") == 2
+        camera.preview_frame()
+        assert fake.get("ExposureTime") == pytest.approx(500_000.0)
+        camera.stop_preview()
+        assert fake.get("ExposureTime") == pytest.approx(500_000.0)
+
+
+def test_auto_exposure_switched_off_holds_what_it_chose(cm3):
+    camera, fake = cm3
+    camera.set_setting("ExposureAuto", "Continuous")
+    camera.set_setting("ExposureAuto", "Off")
+    assert camera.setting(EXPOSURE_TIME).value == pytest.approx(0.5)
+    assert fake.get("AcquisitionFrameRateEnabled") is True
+    assert 1 / fake.get("AcquisitionFrameRate") == pytest.approx(0.5002, rel=0.001)
+
+
+def test_a_held_rate_caps_auto_exposure_at_one_period(cm3):
+    camera, fake = cm3
+    camera.set_setting(FRAME_RATE, 5.0)
+    camera.set_setting("ExposureAuto", "Continuous")
+    assert fake.get("AcquisitionFrameRate") == pytest.approx(5.0)
+    assert fake.get("ExposureTime") == pytest.approx(199_800.0)
+
+
 # --- A held rate ------------------------------------------------------------------
 
 

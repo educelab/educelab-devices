@@ -268,8 +268,10 @@ class Timing:
 
     def _deliver_mode(self) -> bool:
         if isinstance(self.frame_rate, Auto) and self.exposure is None:
-            # Auto exposure: the camera picks both, as it was made to.
-            self._rate_automatic()
+            # Auto exposure: the rate off, so the period follows the camera's
+            # choice. Its automatic rate would cap it at a period, which a
+            # decimated preview shortens (14 ms on a CM3, pgs-scan 2026-12-04).
+            self._rate_off()
             return True
         if isinstance(self.frame_rate, Auto):
             assert self.exposure is not None

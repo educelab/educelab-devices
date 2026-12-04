@@ -79,6 +79,9 @@ class CM3Timing:
     off. The rate nodes go away under trigger and come back as they were. A
     pixel format write resets the limit to the format's maximum.
 
+    Under ``ExposureAuto`` the camera wants ``auto_exposure``, a dim room's,
+    and gets as much of it as the ceiling allows (pgs-scan, 2026-12-04).
+
     Within 3 % of every ceiling the probe measured, except the 31S4C's RGB8 at
     80 MB/s (5 % short).
     """
@@ -88,6 +91,7 @@ class CM3Timing:
     link_max: float  # bytes/s, the limit's top where the sensor isn't slower
     readout: float = 200.0  # µs
     longest: float = 32_000_000.0  # µs
+    auto_exposure: float = 500_000.0  # µs
     round_trip_fault: bool = True
 
     def nodes(self, camera: "FakeCamera") -> list[Node]:
@@ -157,7 +161,10 @@ class CM3Timing:
             rate.value = rate.maximum
         rate.value = min(rate.value, rate.maximum)
         period = self._period(camera)
-        _cut_exposure(camera, self.longest if period is None else period - self.readout)
+        ceiling = self.longest if period is None else period - self.readout
+        _cut_exposure(camera, ceiling)
+        if camera.has("ExposureAuto") and camera.get("ExposureAuto") != "Off":
+            camera.nodes[camera.exposure_node].value = min(self.auto_exposure, ceiling)
 
     def _fastest(self, camera: "FakeCamera") -> float:
         rows = camera.height / camera.full_size[1]

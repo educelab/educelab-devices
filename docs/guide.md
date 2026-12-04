@@ -308,7 +308,8 @@ camera.stop_preview()
 - **Preview leaves the exposure alone.** A camera whose frame rate caps the exposure
   (the CM3) would speed up for a smaller image and shorten a long exposure, so the
   driver fits its frame rate to the exposure instead; where it can't, it crops whole
-  frames on the host. With auto exposure on, the exposure is the camera's.
+  frames on the host. With auto exposure on, the exposure is the camera's, and a
+  smaller image doesn't cap it.
 - **To build a preview into an application,** see [Building a live
   preview](preview.md): threading, when to ask the camera for a new region, display,
   capturing, and what each camera is like.

@@ -350,6 +350,19 @@ exposure checked by signal, 2026-11-23; the CM3-U3-31S4C agrees except where not
   trigger) it reads the exposure back, and undoes a write the camera would cut it
   for, raising `CommandRejected`. A lower `throughput_limit` still lowers the fastest
   rate; re-read `exposure_time` and `frame_rate` after changing it.
+- **The camera's auto exposure stops at one frame period.** Reported from pgs-scan
+  (2026-12-04): five 50S5Ms on one USB 3 link through Aravis on Linux (arm64), Mono16
+  at 80 MB/s, gain 0 dB with `GainAuto` `Off`, `ExposureAuto` `Continuous`, a dim room,
+  30 frames a run. With the rate automatic, as the driver then left it under auto
+  exposure, it settled at 124.03 ms free-running, the ceiling at 80 MB/s, and at
+  14.11 ms in a decimated preview (`min_size=512`), from 2 ms and from 30 ms alike. The
+  signal followed the exposure (about 7× from 2 ms to 14.11 ms), so the camera
+  integrates what it reports; it just can't pass the period. Since then the driver
+  switches the rate off (from `Continuous`) while auto exposure is on and `frame_rate`
+  is `AUTO`, so the period follows the camera's choice. A held `frame_rate` still caps
+  it. Unit-tested only: how far the camera's auto exposure goes with the rate off, and
+  what upper limit stops it, is **unknown** until a hardware run of
+  `test_preview_leaves_auto_exposure_its_free_running_reach`.
 - The **minimum exposure depends on the pixel format**: 13.35 µs in the format the
   camera was in before the run, and from about 25 µs to 0.126 ms reported in Mono16
   (minimum-exposure runs set 0.126 ms, 0.119 ms, and 0.0595 ms). `el-devices spinnaker

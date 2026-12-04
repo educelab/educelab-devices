@@ -170,6 +170,8 @@ How `start_preview(region, max_size)` maps onto a camera, on every backend:
   back and has the host crop and stride whole frames. Unit-tested only: no camera
   here needs it.
 - **With auto exposure on,** the exposure is the camera's, and the driver leaves it.
+  With `frame_rate` at `AUTO` it switches a CM3's rate off, so a smaller image's
+  shorter period doesn't cap the camera's choice ([spinnaker.md](spinnaker.md#settings)).
 
 `el-devices genicam --preview [FRAMES] --region X,Y,W,H --max-size PIXELS` (and the
 same on `el-devices spinnaker`) previews each camera after its captures, and prints

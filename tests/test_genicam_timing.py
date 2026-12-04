@@ -25,6 +25,8 @@ MODELS = {
         auto=False,
         formats=("Mono8", "Mono12Packed", "Mono16"),
         roi=True,
+        decimation=2,
+        decimation_horizontal_follows=True,
         **GEOMETRY,
     ),
     "cm3_31s4c": functools.partial(cm3_31s4c, timing=CM3_31S4C_TIMING, **GEOMETRY),

@@ -22,9 +22,11 @@ from educelab.devices.cameras import (
     EXPOSURE_TIME,
     FRAME_RATE,
     GAIN,
+    HEIGHT,
     PIXEL_FORMAT,
     THROUGHPUT_LIMIT,
     TRIGGER,
+    WIDTH,
     Frame,
     GenICamCamera,
 )
@@ -38,6 +40,8 @@ SIGNAL_TOLERANCE = 0.03
 # Sensors aren't quite linear: the IDS reads 3.77-3.86 at every level and
 # exposure tried (2026-11-24). A cut shows as far more (0.66 s of 2 s reads 1.3).
 LINEARITY_TOLERANCE = 0.07
+# Frames auto exposure gets to settle; the pgs-scan report read 30.
+AUTO_SETTLE_FRAMES = 30
 
 
 def manual(camera: GenICamCamera) -> None:
@@ -105,6 +109,19 @@ def assert_integrates(camera: GenICamCamera, exposure: float) -> None:
         expected, rel=LINEARITY_TOLERANCE
     )
     camera.set_setting(EXPOSURE_TIME, exposure)
+
+
+def settled(camera: GenICamCamera, grab: Callable[[], Any]) -> float:
+    """The exposure auto exposure settles at, in seconds, grabbing frames
+    until three in a row agree within 1 %."""
+    seen: list[float] = []
+    for _ in range(AUTO_SETTLE_FRAMES):
+        grab()
+        seen.append(float(camera.setting(EXPOSURE_TIME).value))  # type: ignore[arg-type]
+        last = seen[-3:]
+        if len(last) == 3 and max(last) <= min(last) * 1.01:
+            break
+    return seen[-1]
 
 
 def _other_formats(camera: GenICamCamera) -> list[tuple[str, Any]]:
@@ -266,3 +283,22 @@ class GenICamTimingContract:
         assert readings == pytest.approx(
             dict.fromkeys(readings, 1.0), rel=SIGNAL_TOLERANCE
         )
+
+    def test_preview_leaves_auto_exposure_its_free_running_reach(self, timed):
+        """A smaller, faster preview image doesn't cap the exposure auto
+        exposure chooses below what it chooses free-running (pgs-scan,
+        2026-12-04: a decimated CM3 preview held it to 14.11 ms)."""
+        found = timed.settings().get("ExposureAuto")
+        if found is None or found.read_only:
+            pytest.skip("no ExposureAuto")
+        manual(timed)
+        timed.set_setting(TRIGGER, "Off")
+        timed.set_setting("ExposureAuto", "Continuous")
+        free = settled(timed, lambda: capture(timed))
+        size = max(int(timed.setting(WIDTH).value), int(timed.setting(HEIGHT).value))  # type: ignore[arg-type]
+        timed.start_preview(min_size=size // 4)
+        try:
+            previewed = settled(timed, timed.preview_frame)
+        finally:
+            timed.stop_preview()
+        assert previewed >= free * (1 - SIGNAL_TOLERANCE)

@@ -14,7 +14,8 @@ and the `cm3-exposure_20261120` track. ADR 0008 records the design.
   camera allows in its current state: the pixel format, image size, throughput limit,
   trigger and `frame_rate` all move it.
 - **Frames carry the exposure the camera kept**, read back after every change, in
-  `metadata["exposure_time"]`. Under auto exposure it's the camera's own choice.
+  `metadata["exposure_time"]`. Under auto exposure it's the camera's own choice, and
+  preview doesn't limit it below what the camera reaches free-running.
 - **A frame's signal depends only on its exposure and gain**, not on the modes the
   camera went through to get there (checked within 3 % on the CM3-U3-50S5M and the IDS).
 
@@ -33,9 +34,13 @@ the camera's, and the read-back above still applies.
 - **`AUTO`, as it opens:** the fastest rate the exposure allows, chosen by the driver
   (not the camera's own `AcquisitionFrameRateAuto`). A shorter exposure speeds frames
   back up. On a CM3, an exposure longer than its slowest rate (1 Hz) switches the rate
-  off, which allows up to 32 s.
+  off, which allows up to 32 s. Under auto exposure a CM3's rate is switched off, so the
+  period follows the exposure the camera picks. Its own automatic rate would cap that
+  at one period, which a smaller preview image shortens: a decimated preview held it
+  to 14.11 ms in a dim room, where free-running reached 124.03 ms (pgs-scan,
+  2026-12-04).
 - **A number, in Hz:** held, and the exposure is capped at one period (less the IDS's
-  1 ms between frames). A rate too fast for the exposure set raises `CommandRejected`
+  1 ms between frames), auto exposure's choice included. A rate too fast for the exposure set raises `CommandRejected`
   and leaves the rate as it was.
 - **Under the software trigger** the rate limits nothing. A held rate comes back when the
   trigger goes back to `"Off"`, and the switch raises if the exposure no longer fits it.
@@ -51,7 +56,7 @@ new limit. Each write keeps the exposure or raises.
 | `throughput_limit` | Sets the automatic rate: 52 ms at 190.9 MB/s, 124 ms at 80 MB/s. Lowering it silences the camera for many frames ([Hazards](hardware/spinnaker.md#hazards)) | Free-running ceiling: 2.0 s at 162 MB/s or below, 1.40 s at 240 MB/s |
 | `trigger` | `"Software"` lifts the ceiling to 32 s | `"Software"` lowers it to 0.60–0.70 s, depending on the limit. Over that, the IDS must free-run |
 | `frame_rate` | A held rate caps the exposure at one period | The same, less 1 ms |
-| Preview regions | Fitted, so the exposure is kept in every region | Kept |
+| Preview regions | Fitted, so the exposure is kept in every region. Under auto exposure the rate is off, so no region caps the camera's choice | Kept |
 
 The CM3-U3-31S4C behaves as the 50S5M, with its own numbers (32.01 ms in Mono16 at its
 maximum limit).

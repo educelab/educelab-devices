@@ -383,8 +383,10 @@ exposure checked by signal, 2026-11-23; the CM3-U3-31S4C agrees except where not
   rate off, `DecimationVertical=2` took `DeviceLinkThroughputLimit` from 80.38 to its
   maximum, 176.96 MB/s, one day, and to 37.92 from both 80.38 and 180.86 the next (in
   one raw process it left 80.38 alone); with the rate on, to 40.45. Raw `Width`/`Height`
-  writes took it to between 116.29 and 199.71 MB/s. At 2×2 the limit runs 2.528 to
-  176.96 MB/s in steps of 2.528. Going back to the whole image brought back 80.38.
+  writes took it to between 116.29 and 199.71 MB/s. Going back to the whole image
+  brought back 80.38. The limit's range and step follow the image: 10.048–190.912 MB/s
+  in steps of 10.048 for the whole image, 2.528–176.96 in 2.528 at 2×2, 5.056–121.344
+  in 5.056 at 1232 × 2048 and 2.56–117.76 in 2.56 at 1232 × 1026.
 - **A limit written off its step leaves the exposure ceiling where it was.** A raw
   write of 180,860,000 B/s was stored as 180,856,000, and `ExposureTime`'s maximum, and
   auto exposure with it, stayed at 487.76 ms for 10 frames, paused or streaming, with
@@ -436,6 +438,16 @@ exposure checked by signal, 2026-11-23; the CM3-U3-31S4C agrees except where not
   - **`pytest -m hardware` through Aravis:** 42 passed, 1 failed, 3 skipped. The
     region-move test failed at correlation 0.77 on a nearly flat dim frame; the region
     tests now skip a region a second capture doesn't match.
+- **Checked on 53341f4** (same camera and scene; preview sets its limit under auto
+  exposure):
+  - **The contract case passed** at 180.86 MB/s: the limit 88.48 in preview (35 steps of
+    2.528), preview 217.23 ms against 216.89 free-running. At 80.38: 37.92 in preview,
+    506.75 ms against 487.76, since the step below 40.19 is 37.92.
+  - **A region (0.25, 0.25, 0.5, 0.5):** the limit 38.40, the step at or below
+    40.45 for 1232 × 1026; 503.42 ms against 487.76.
+  - **`pytest -m hardware` through Aravis:** 41 passed, 0 failed, 5 skipped, both
+    region tests among the skips on the dim scene.
+  - Not yet through Spinnaker or GenTL, nor on a CM3-U3-31S4C.
 - The **minimum exposure depends on the pixel format**: 13.35 µs in the format the
   camera was in before the run, and from about 25 µs to 0.126 ms reported in Mono16
   (minimum-exposure runs set 0.126 ms, 0.119 ms, and 0.0595 ms). `el-devices spinnaker

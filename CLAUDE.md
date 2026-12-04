@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Overview
 
-`educelab-devices` is the basis for all hardware-interfacing projects at EduceLab. It consolidates the Python APIs for the lab's imaging hardware (cameras, lights, turntables, gantries, USB hubs) that were previously duplicated across projects such as `pgs-scan`. It installs as `educelab.devices` in the `educelab` namespace package. Licensed under AGPLv3.
+`educelab-devices` is the basis for all hardware-interfacing projects at EduceLab. It consolidates the Python APIs for the lab's imaging hardware (cameras, lights, turntables, gantries, USB hubs, label printers) that were previously duplicated across projects such as `pgs-scan`. It installs as `educelab.devices` in the `educelab` namespace package. Licensed under AGPLv3.
 
 Device APIs must stay simple and low-dependency so any consumer can wrap them (e.g. `pgs-scan` wraps devices in `QObject`s for signals/slots). Don't add Qt or other framework dependencies here; see `docs/adr/0001-framework-free-blocking-device-apis.md`.
 
@@ -35,7 +35,7 @@ uv build                       # or: python -m build
 - **Packaging:** All metadata lives in `pyproject.toml` (PEP 621, setuptools backend). There is no `setup.cfg` or `requirements.txt`.
 - **Dependencies:** Runtime dependencies go in `[project] dependencies`. Dev tools go in `[dependency-groups] dev` (PEP 735), which both pip and uv read.
 - **Versioning:** The version is set statically in `pyproject.toml`. `__version__` reads it back through `importlib.metadata`.
-- **Vendor dependencies:** Import vendor SDKs (PySpin, Aravis through PyGObject, genicam, gphoto2, bleak, pyserial, brainstem) lazily inside their backend module, so importing any subpackage works without them. Declare each PyPI-hosted SDK as an optional extra named for its backend (`[gphoto2]`, `[foldio360]`, `[serial]`, `[acroname]`, `[gentl]`, `[all]`). PySpin and Aravis/PyGObject are installed manually (PySpin isn't on PyPI; PyGObject builds against system libraries).
+- **Vendor dependencies:** Import vendor SDKs (PySpin, Aravis through PyGObject, genicam, gphoto2, bleak, pyserial, brainstem, pyusb) lazily inside their backend module, so importing any subpackage works without them. Declare each PyPI-hosted SDK as an optional extra named for its backend (`[gphoto2]`, `[foldio360]`, `[serial]`, `[acroname]`, `[gentl]`, `[usb]`, `[all]`). PySpin and Aravis/PyGObject are installed manually (PySpin isn't on PyPI; PyGObject builds against system libraries), and pyusb needs the system's libusb.
 - **CLI:** There is a single console script, `el-devices`, with one subcommand per manual hardware check (e.g. `el-devices foldio`). Its code lives in `src/educelab/devices/app/`. Don't register additional scripts; add subcommands instead. `el-devices preview` is a development viewer that needs OpenCV (the `[viewer]` extra, not part of `[all]`) and is only registered when `cv2` can be found.
 - **Hardware docs:** Everything known about a piece of hardware goes in `docs/hardware/<model>.md`. A driver change isn't done until its hardware doc reflects what was learned.
 - **Onboarding:** A new model in an existing category runs that category's checklist in `docs/hardware/onboarding/` (GenICam cameras: `genicam-cameras.md`; printers: `printers.md`) before a rig relies on it. A new category of device gets its own checklist there, written with its first driver.

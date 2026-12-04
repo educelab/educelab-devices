@@ -15,6 +15,7 @@
 | bleak | `[foldio360]` | BLE |
 | pyserial | `[serial]` | MISHA, XLC2, X-Carve |
 | brainstem | `[acroname]` | Raises `ImportError` at import on unrecognized Linux distros |
+| pyusb | `[usb]` | Brother PT-1950/1960. Needs libusb 1.0 from the system (Homebrew, apt or dnf); the driver also looks in Homebrew's folders on macOS |
 | genicam | `[gentl]` | EMVA's GenICam binding, for GenTL producers. Wheels only (cp310–cp314), none for Intel macOS. GenICam licence, not OSI |
 | — | `[all]` | All of the above |
 | PySpin | manual | Not on PyPI. Install the Spinnaker SDK (4.4.0 or newer), then its bundled wheel; versions must match exactly |
@@ -37,5 +38,5 @@ All vendor SDKs are imported lazily inside their backend module.
 
 ## Interface surface
 
-- Library: `educelab.devices.{cameras, lights, stages, hubs}`, one module per backend.
+- Library: `educelab.devices.{cameras, lights, stages, hubs, printers}`, one module per backend.
 - CLI: one console script, `el-devices`, with a subcommand per manual hardware check.

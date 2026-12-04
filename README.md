@@ -26,9 +26,10 @@ backend is used:
 | `gphoto2` | DSLRs over gphoto2 (not on Windows) | gphoto2 camera track |
 | `acroname` | Acroname USB hubs (brainstem) | Acroname hub track |
 | `gentl` | USB3 Vision cameras through a vendor GenTL producer (genicam) | USB3 Vision camera track |
+| `usb` | Brother PT-1950/1960 label printers (pyusb; needs libusb) | label printer track |
 | `all` | All of the above | first driver track |
 
-Extras are declared as their driver lands. Two backends need libraries that
+Extras are declared as their driver lands. Three backends need libraries that
 aren't on PyPI as wheels:
 
 - Spinnaker cameras need PySpin: install the Spinnaker SDK, then the wheel
@@ -37,6 +38,9 @@ aren't on PyPI as wheels:
   `brew install aravis pkgconf cairo`, then `pip install pycairo` followed by
   `pip install PyGObject`. See
   [docs/hardware/usb3-vision.md](docs/hardware/usb3-vision.md) for Linux.
+- Brother label printers need libusb under pyusb: `brew install libusb` on
+  macOS, or your distribution's libusb 1.0 package. See
+  [docs/hardware/pt-1950.md](docs/hardware/pt-1950.md) for Linux access.
 
 The GenTL backend also needs the camera vendor's GenTL producer, found through
 `GENICAM_GENTL64_PATH`.

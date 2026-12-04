@@ -62,14 +62,15 @@ For the role and driver:
     - `PrintError(DeviceError)` for what the printer reports (no media, refused job, cutter jam), with `printed: int`, the images the printer confirmed before the error (at least this many printed). Timeouts stay `DeviceTimeout`.
     - PT-1950/1960: `{BILEVEL}`, both cut modes (`EACH` as separate jobs), 180 × 180 dpi; no chaining or margin options in the role.
     - `SimulatedPrinter(media=..., capabilities=...)` keeps `printed: list[PrintedBatch]` (images and cut); `media=None` makes `print()` raise `PrintError`.
-- [ ] Task 2.2: Contract suite `tests/contracts/printers.py`: image validation (dtype, shape, height, empty) before anything is sent, batches, cut options refused when unsupported, media reported after open, errors raised.
-- [ ] Task 2.3: The `Printer` ABC in `educelab.devices.printers.base`, with validation in the base so every driver gets it.
-- [ ] Task 2.4: `SimulatedPrinter`, which keeps each printed batch and its options; it passes the contract. Add a printer to `el-devices simulate`, which exercises one simulated device per role.
-- [ ] Task 2.5: Add the approved terms to `CONTEXT.md`, and the role to `docs/guide.md` ("Roles at a glance", image layout, and image conversion under "What the library deliberately doesn't do").
+- [x] Task 2.2: Contract suite `tests/contracts/printers.py`: image validation (dtype, shape, height, empty) before anything is sent, batches, cut options refused when unsupported, media reported after open, errors raised.
+- [x] Task 2.3: The `Printer` ABC in `educelab.devices.printers.base`, with validation in the base so every driver gets it.
+- [x] Task 2.4: `SimulatedPrinter`, which keeps each printed batch and its options; it passes the contract. Add a printer to `el-devices simulate`, which exercises one simulated device per role.
+- [x] Task 2.5: Add the approved terms to `CONTEXT.md`, and the role to `docs/guide.md` ("Roles at a glance", image layout, and image conversion under "What the library deliberately doesn't do").
+  - Deviation: the contract passes an explicit, listed `cut` wherever it prints, because the default `cut=CutMode.EACH` is refused by a printer that can only cut at the end. Kept as designed (refuse rather than approximate); the guide tells code meant for any printer to pass `cut`.
 
 ### Verification
 
-- [ ] Full suite: `pytest`, `ruff check .`, `ruff format --check .`.
+- [x] Full suite: `pytest`, `ruff check .`, `ruff format --check .` (3617 passed, 2026-12-04).
 
 ## Phase 3: PT-1950/1960 Protocol
 

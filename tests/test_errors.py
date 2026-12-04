@@ -12,6 +12,7 @@ from educelab.devices.errors import (
     FocusLimitReached,
     NotConnected,
     PositionError,
+    PrintError,
     import_optional,
 )
 
@@ -25,6 +26,7 @@ from educelab.devices.errors import (
         CommandRejected,
         DeviceBusy,
         PositionError,
+        PrintError,
         FocusLimitReached,
     ],
 )

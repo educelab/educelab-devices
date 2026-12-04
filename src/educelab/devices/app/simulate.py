@@ -72,6 +72,28 @@ def _focus() -> None:
         print(f"  {drive.focus_steps} steps from the {drive.last_limit} limit")
 
 
+def _printer() -> None:
+    import numpy as np
+
+    from educelab.devices.printers import CutMode, SimulatedPrinter
+
+    with SimulatedPrinter() as printer:
+        media = printer.media()
+        assert media is not None
+        print(
+            f"  media: {media.width_mm:g} mm {media.kind}, "
+            f"{media.printable_height} dots printable"
+        )
+        image = np.zeros((media.printable_height, 90), dtype=bool)
+        image[:, :4] = True
+        printer.print([image, ~image], cut=CutMode.END)
+        batch = printer.printed[-1]
+        rows, columns = batch.images[0].shape
+        print(
+            f"  printed {len(batch.images)} images ({rows}x{columns}), cut {batch.cut}"
+        )
+
+
 ROLES: dict[str, Callable[[], None]] = {
     "light": _light,
     "stage": _stage,
@@ -79,6 +101,7 @@ ROLES: dict[str, Callable[[], None]] = {
     "file-camera": _file_camera,
     "hub": _hub,
     "focus": _focus,
+    "printer": _printer,
 }
 
 

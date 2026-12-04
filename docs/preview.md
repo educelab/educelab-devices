@@ -238,10 +238,14 @@ feed.resume()
   rate to the exposure in every region, so with `frame_rate` at `AUTO` a short exposure
   speeds up as you zoom, and a long one is kept. A region the camera can't fit falls
   back to cropping the whole frame on the host.
-- **Auto exposure isn't held to the preview's rate.** With `frame_rate` at `AUTO`, a
-  smaller or decimated image doesn't cap the exposure the camera chooses: on a CM3 the
-  driver switches the rate off, so a dim scene gets the exposure it would get
-  free-running, and preview slows to match. A held `frame_rate` caps it at one period.
+- **Auto exposure reaches what a capture does.** With `frame_rate` at `AUTO`, a
+  decimated CM3 preview lowers its throughput limit until auto exposure can go as long
+  as in a capture, at about half the frame rate the limit would allow
+  ([exposure.md](exposure.md#auto-exposure)). At the limit's minimum it can't, and
+  reaches about half; a preview with no `max_size` or `min_size` always matches. A
+  held `frame_rate` keeps the limit and caps auto exposure at one period.
+- **The throughput limit reads what preview uses.** During preview,
+  `throughput_limit` can read lower than the one set; stopping puts it back.
 - **Try it in `el-devices preview`:** `e` and `E` double and halve the exposure, `t`
   cycles `frame_rate` through `AUTO` and a few fixed rates, and the overlay shows the
   exposure asked for beside the one the camera kept.

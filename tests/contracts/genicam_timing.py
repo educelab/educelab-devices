@@ -120,8 +120,10 @@ def settled(camera: GenICamCamera, grab: Callable[[], Any]) -> float:
         seen.append(float(camera.setting(EXPOSURE_TIME).value))  # type: ignore[arg-type]
         last = seen[-3:]
         if len(last) == 3 and max(last) <= min(last) * 1.01:
-            break
-    return seen[-1]
+            return seen[-1]
+    raise AssertionError(
+        f"auto exposure didn't settle in {AUTO_SETTLE_FRAMES} frames: {seen[-3:]}"
+    )
 
 
 def _other_formats(camera: GenICamCamera) -> list[tuple[str, Any]]:
@@ -284,21 +286,31 @@ class GenICamTimingContract:
             dict.fromkeys(readings, 1.0), rel=SIGNAL_TOLERANCE
         )
 
-    def test_preview_leaves_auto_exposure_its_free_running_reach(self, timed):
+    def test_preview_leaves_auto_exposure_its_free_running_reach(
+        self, timed, offers_frame_rate
+    ):
         """A smaller, faster preview image doesn't cap the exposure auto
-        exposure chooses below what it chooses free-running (pgs-scan,
-        2026-12-04: a decimated CM3 preview held it to 14.11 ms)."""
+        exposure chooses below what it chooses free-running, and preview never
+        runs the link above the limit set (pgs-scan, 2026-12-04: a decimated
+        CM3 preview held it to 14.11 ms, then 109.28 ms at 177 MB/s)."""
         found = timed.settings().get("ExposureAuto")
         if found is None or found.read_only:
             pytest.skip("no ExposureAuto")
+        if not offers_frame_rate:
+            pytest.skip("the frame rate is the camera's")
         manual(timed)
         timed.set_setting(TRIGGER, "Off")
+        timed.set_setting(FRAME_RATE, AUTO)
         timed.set_setting("ExposureAuto", "Continuous")
         free = settled(timed, lambda: capture(timed))
+        limit = timed.settings().get(THROUGHPUT_LIMIT)
         size = max(int(timed.setting(WIDTH).value), int(timed.setting(HEIGHT).value))  # type: ignore[arg-type]
         timed.start_preview(min_size=size // 4)
         try:
             previewed = settled(timed, timed.preview_frame)
+            if limit is not None and limit.value is not None:
+                in_preview = timed.setting(THROUGHPUT_LIMIT).value
+                assert in_preview <= limit.value  # type: ignore[operator]
         finally:
             timed.stop_preview()
         assert previewed >= free * (1 - SIGNAL_TOLERANCE)

@@ -350,19 +350,43 @@ exposure checked by signal, 2026-11-23; the CM3-U3-31S4C agrees except where not
   trigger) it reads the exposure back, and undoes a write the camera would cut it
   for, raising `CommandRejected`. A lower `throughput_limit` still lowers the fastest
   rate; re-read `exposure_time` and `frame_rate` after changing it.
-- **The camera's auto exposure stops at one frame period.** Reported from pgs-scan
-  (2026-12-04): five 50S5Ms on one USB 3 link through Aravis on Linux (arm64), Mono16
-  at 80 MB/s, gain 0 dB with `GainAuto` `Off`, `ExposureAuto` `Continuous`, a dim room,
-  30 frames a run. With the rate automatic, as the driver then left it under auto
-  exposure, it settled at 124.03 ms free-running, the ceiling at 80 MB/s, and at
+- **The camera's auto exposure stops at its `ExposureTime` maximum.** Reported from
+  pgs-scan (2026-12-04): five 50S5Ms on one USB 3 link through Aravis on Linux (arm64),
+  Mono16, gain 0 dB with `GainAuto` `Off`, `ExposureAuto` `Continuous`, a dim room, 30
+  frames a run. With the rate automatic, as the driver then left it under auto
+  exposure, it settled at 124.03 ms free-running at 80 MB/s, one period, and at
   14.11 ms in a decimated preview (`min_size=512`), from 2 ms and from 30 ms alike. The
   signal followed the exposure (about 7× from 2 ms to 14.11 ms), so the camera
-  integrates what it reports; it just can't pass the period. Since then the driver
-  switches the rate off (from `Continuous`) while auto exposure is on and `frame_rate`
-  is `AUTO`, so the period follows the camera's choice. A held `frame_rate` still caps
-  it. Unit-tested only: how far the camera's auto exposure goes with the rate off, and
-  what upper limit stops it, is **unknown** until a hardware run of
-  `test_preview_leaves_auto_exposure_its_free_running_reach`.
+  integrates what it reports.
+- **With the rate off, auto exposure's ceiling goes as 1/limit** (0135BAD4, same rig and
+  scene). `AutoExposureTimeUpperLimit` always equals `ExposureTime`'s maximum and moves
+  with it. Free-running at 80 MB/s, auto exposure went straight to 487.76 ms and held
+  there for 40 frames, about 2.05 frames/s:
+
+  | Decimation | Limit | Maximum, rate off | Maximum, rate on |
+  |---|---|---|---|
+  | 1×1 | 40.19 MB/s | 975.86 ms | 248.14 ms |
+  | 1×1 | 80.38 MB/s | 487.76 ms | 124.03 ms |
+  | 1×1 | 180.86 MB/s | 216.89 ms | 55.15 ms |
+  | 2×2 | 40.45 MB/s | 475.10 ms | |
+  | 2×2 | 80.90 MB/s | 237.55 ms | 30.67 ms |
+  | 2×2 | 176.96 MB/s | 109.28 ms | |
+
+  Maximum × limit holds within 0.6 % at each decimation, and 2×2 halves it. It fits a
+  ceiling of about 8,000 line times, where the limit sets the time per line
+  (unverified). The 32 s with the rate off in the table above was a manual exposure;
+  whether the limit caps a manual exposure with the rate off is **unknown**.
+- **A decimation write moves the limit by itself.** With the rate off,
+  `DecimationVertical=2` took `DeviceLinkThroughputLimit` from 80.38 to its maximum,
+  176.96 MB/s; with the rate on, to 40.45. Going back to 1 brought back 80.38.
+- **What the driver does under auto exposure** (`frame_rate = AUTO`): the rate is off,
+  switched off from `Continuous`, so the period follows the camera's choice. Preview
+  never leaves the limit above the one set, and lowers it until the preview's
+  maximum × limit matches the one learned at the capture geometry: about half the
+  limit at 2×2. Turning auto exposure off leaves the rate off for an exposure longer
+  than the fastest rate's period, since switching it on would run that rate for a
+  moment and cut the exposure. Unit-tested only; the hardware checks owed are listed
+  on #59.
 - The **minimum exposure depends on the pixel format**: 13.35 µs in the format the
   camera was in before the run, and from about 25 µs to 0.126 ms reported in Mono16
   (minimum-exposure runs set 0.126 ms, 0.119 ms, and 0.0595 ms). `el-devices spinnaker

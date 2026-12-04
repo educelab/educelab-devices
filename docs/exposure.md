@@ -76,3 +76,23 @@ A free-running camera is usually already exposing a frame when the exposure chan
 that frame integrates the old exposure. Pass `not_before` to `capture_frame` to skip it:
 frames that may have started before the change are dated by the old exposure, so they
 count as stale.
+
+The driver can't see which exposure a frame used, so it infers it from when the frame
+ended:
+
+- **After the window.** A frame that ends more than the old exposure (plus 10 ms) after
+  the write began after it, and is dated by the new exposure.
+- **Within the window.** The first frame to end inside the window is taken to be the
+  one in flight and is dated by the old exposure. It may instead be a short frame that
+  began after the write. Going from 2 s to 1 ms, its start can come out nearly 2 s
+  early. With `not_before` that only costs a frame; without it, `Frame.timestamp` is
+  wrong.
+- **A late camera.** The window assumes the camera applies a new exposure from the
+  first frame that starts after the write lands. A camera that applies it a frame later
+  can deliver a frame that integrated the old exposure but ends after the window. That
+  frame is dated by the new exposure, so `not_before` lets it through. Neither
+  assumption has been checked on hardware.
+
+To be safe after a large cut, wait one old exposure plus a frame period before taking
+`not_before`. Reading each frame's exposure from the camera's chunk data would remove
+the guess: #56.

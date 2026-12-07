@@ -21,8 +21,8 @@ The firmware comes first, then the driver, CLI and discovery, then the docs. All
 
 ## Phase 2: Driver, CLI and Discovery
 
-- [ ] Task 2.1: Tests, then a shared MISHA base in `lights/misha.py`. `MishaLight` keeps its API, and each class declares its channels, accepted `ID` name, serial match, backend and model.
-- [ ] Task 2.2: Tests, then `MishaVisNirLight`: channels `420nm`…`940nm`, `1040nm`, `white`. `_set_level` and `STATE` parsing use band keys. Export it from `educelab.devices.lights` if `MishaLight` is exported there.
+- [x] Task 2.1: Tests, then a shared MISHA base in `lights/misha.py`. `MishaLight` keeps its API, and each class declares its channels, accepted `ID` name, serial match, backend and model.
+- [~] Task 2.2: Tests, then `MishaVisNirLight`: channels `420nm`…`940nm`, `1040nm`, `white`. `_set_level` and `STATE` parsing use band keys. Export it from `educelab.devices.lights` if `MishaLight` is exported there.
 - [ ] Task 2.3: Tests, then the wrong-class refusal: a `DeviceError` naming the right class, the port closed, and nothing lit.
 - [ ] Task 2.4: Tests, then discovery: the `MISHA_VISNIR` match and `MishaLight`'s `VISNIR` exclusion. Add the `misha-visnir` backend to `app/discover.py`.
 - [ ] Task 2.5: Both classes subclass the light contract against the matching fake LED set.

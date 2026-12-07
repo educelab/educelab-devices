@@ -179,3 +179,34 @@ def test_status_reader_thread_stops_after_each_job():
         printer.print([ink()], cut=CutMode.END)
     names = [thread.name for thread in threading.enumerate()]
     assert not any(name.startswith("ptouch") for name in names)
+
+
+def test_print_across_head_puts_row_0_on_head_dot_0():
+    printer, fake = make()
+    image = ink(rows=ptouch.HEAD_DOTS, columns=30)
+    with printer:
+        printer.print_across_head(image)
+    [job] = fake.jobs
+    assert np.array_equal(job.pages[0].dots(), image)
+
+
+@pytest.mark.parametrize(
+    ("image", "error"),
+    [
+        (np.ones((80, 10), dtype=bool), ValueError),  # not the head's height
+        (np.ones((ptouch.HEAD_DOTS, 0), dtype=bool), ValueError),
+        (np.ones((ptouch.HEAD_DOTS, 10), dtype=np.uint8), TypeError),
+    ],
+)
+def test_print_across_head_refuses_other_images(image, error):
+    printer, fake = make()
+    with printer, pytest.raises(error):
+        printer.print_across_head(image)
+    assert fake.jobs == []
+
+
+def test_print_across_head_needs_tape():
+    printer, fake = make(FakePTouch(tape_mm=None))
+    with printer, pytest.raises(PrintError):
+        printer.print_across_head(np.ones((ptouch.HEAD_DOTS, 10), dtype=bool))
+    assert fake.jobs == []

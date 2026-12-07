@@ -8,6 +8,7 @@ from educelab.devices.printers.ptouch import (
     TAPE_GEOMETRY,
     Status,
     StatusType,
+    TapeGeometry,
     encode_jobs,
     media_from_status,
     packbits,
@@ -63,11 +64,10 @@ def test_raster_lines_refuse_images_off_the_head():
         raster_lines(np.ones((10, 1), dtype=bool), first_dot=HEAD_DOTS - 5)
 
 
-def test_twelve_mm_geometry_stays_inside_the_measured_dots():
-    # pt-1950.md, Geometry: dots 13-94 land on 12 mm tape.
-    tape = TAPE_GEOMETRY[12]
-    assert 13 <= tape.first_dot and tape.first_dot + tape.dots - 1 <= 94
-    assert tape.verified
+def test_twelve_mm_geometry_is_the_measured_dots():
+    # pt-1950.md, Geometry: dots 13-96 printed fully on 12 mm tape; 96 is kept
+    # back because it lies within about a dot of the edge.
+    assert TAPE_GEOMETRY[12] == TapeGeometry(first_dot=13, dots=83, verified=True)
 
 
 def test_every_tape_fits_the_head():

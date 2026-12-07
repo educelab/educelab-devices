@@ -24,8 +24,8 @@ code against a decoder before printing it (for Brother PT printers,
 2. **Media detection.** Load each media you have. Done when the doc says which status
    bytes describe the media (width, type, colour, length) and which read nothing, and
    the driver's `media()` reports each one as loaded.
-3. **Geometry per media width.** Print an edge test from the first head dot (for the
-   PT-1950/1960, `pt.py edges`): one-dot lines stepping across both ends of the head.
+3. **Geometry per media width.** Print an edge test on the head's own dots (for the
+   PT-1950/1960, `el-devices ptouch edges`): one-dot lines stepping across both edges.
    Done when the first and last dots that land on the media are recorded for this width,
    and the driver's table (`TAPE_GEOMETRY` for PT printers) uses them, marked verified.
    Then print `el-devices <printer> test` and check both edge lines are on the media.

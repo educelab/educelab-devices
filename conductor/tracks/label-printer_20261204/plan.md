@@ -82,14 +82,14 @@ For the role and driver:
 - [x] Task 3.4: Tests, then sending: write the job, read the status endpoint until "printing completed" or an error, with timeouts that scale with job length and link to the hardware doc.
 - [x] Task 3.5: `PTouchPrinter` passes the printer contract on the fake.
   - Sending drains queued messages, requests status (skipping stale phase changes), then writes each job while a reader thread empties the status endpoint, and waits for one "printing completed" per label. Whether that thread fixes the missing completions seen with 4.9 KB jobs in Phase 1 is owed to the hardware run.
-  - 12 mm geometry uses dots 14–93 (80), one dot inside each end of the measured 13–94 (±2). 6, 9 and 18 mm follow Brother's PT-P750W print heights, marked assumed.
+  - 12 mm geometry uses dots 14–93 (80), one dot inside each end of the measured 13–94 (±2). *Superseded 2026-12-07 by the edges run: 13–95 (83).* 6, 9 and 18 mm follow Brother's PT-P750W print heights, marked assumed.
   - Opening with no cassette succeeds, so `media()` can report `None` as the role requires; Task 4.2 decides what other printer errors do at open.
 
 ### Hardware runs owed
 
 - `pytest -m hardware` printer contract on the PT-1950/1960, 12 mm tape (Task 6.1).
 - A 2-label `CutMode.END` batch over 4 KB (e.g. two 25 mm labels): both labels print and both "printing completed" messages arrive with the reader thread.
-- **Before Phase 5 removes `pt.py`:** `uv run docs/hardware/pt-1950/pt.py edges` on 12 mm tape (white if possible), cover closed. Read with the leader on the left; step k (counted from 0, long ticks at 0, 5 and 10) is dot 8 + k on the top edge and dot 90 + k on the bottom. The first fully visible top step and the last fully visible bottom step give the printable dots. If they are 13 and 94, `TAPE_GEOMETRY[12]` becomes 13–94 (82 dots); record the result in `pt-1950.md`, Geometry. Asked for by the maintainer (2026-12-04); the printer is away for a few days.
+- [x] **Before Phase 5 removes `pt.py`:** `uv run docs/hardware/pt-1950/pt.py edges` on 12 mm tape (white if possible), cover closed. Read with the leader on the left; step k (counted from 0, long ticks at 0, 5 and 10) is dot 8 + k on the top edge and dot 90 + k on the bottom. The first fully visible top step and the last fully visible bottom step give the printable dots. If they are 13 and 94, `TAPE_GEOMETRY[12]` becomes 13–94 (82 dots); record the result in `pt-1950.md`, Geometry. Asked for by the maintainer (2026-12-04); the printer is away for a few days. *Run 2026-12-07: dots 13–96 print fully, 97 partly. The maintainer didn't need the cause of the partial dot looked into; the driver uses 13–95 (83 dots), the safer of the two options offered.*
 - `el-devices ptouch test` on 12 mm tape: row 0 and the last row land on the tape.
 
 ### Verification
@@ -116,7 +116,7 @@ For the role and driver:
 
 - [x] Task 5.1: Tests, then `el-devices ptouch`: status and loaded media for the one printer attached, `--serial-number` to pick one, and `test` printing a numpy calibration pattern (edges, a 5 mm ruler, a start bar).
 - [x] Task 5.2: `docs/hardware/onboarding/printers.md`: the checklist for a new printer model or media size.
-- [~] Task 5.3 (after the `pt.py edges` run under Phase 3, Hardware runs owed): Update `docs/hardware/pt-1950.md` for the driver: constants it links to, the Manual check through `el-devices ptouch`, and a Linux access section (the udev rule for `04f9:2019`, where to install it, the reload commands, `usblp` and CUPS). Remove `pt.py`; keep `decode_prn.py`. *Doc written 2026-12-04; `pt.py` stays, and the Geometry and Manual check sections still name it, until the edges run.*
+- [x] Task 5.3 (after the `pt.py edges` run under Phase 3, Hardware runs owed): Update `docs/hardware/pt-1950.md` for the driver: constants it links to, the Manual check through `el-devices ptouch`, and a Linux access section (the udev rule for `04f9:2019`, where to install it, the reload commands, `usblp` and CUPS). Remove `pt.py`; keep `decode_prn.py`. *Doc written 2026-12-04; `pt.py` removed 2026-12-07 after the edges run. Deviation: its edge test, which onboarding step 3 and #61 need, moved into `el-devices ptouch edges`, through a driver-only `PTouchPrinter.print_across_head()`.*
 - [x] Task 5.4: Amend the `docs-site_20261012` spec so its shipped rules file covers Brother `04f9`.
 - [x] Task 5.5: `conductor/product.md` (roadmap row, roles), `conductor/tech-stack.md` (`[usb]`, libusb, interface surface), `CLAUDE.md` (extras and vendor SDKs), and the hardware index row.
 - [x] Task 5.6: File issues for Windows support and for measuring 18 mm tape with the onboarding checklist. *#60 (Windows), #61 (18 mm).*

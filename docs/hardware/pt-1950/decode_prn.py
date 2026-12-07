@@ -1,4 +1,4 @@
-"""Decode a Brother PT .prn capture or a raw job (pt.py --out): list commands, unpack
+"""Decode a Brother PT .prn capture or a raw job (the bytes sent to the printer): list commands, unpack
 raster lines, render a PNG."""
 
 import sys

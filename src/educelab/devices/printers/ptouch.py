@@ -18,7 +18,7 @@ from typing import Any
 
 import numpy as np
 
-from educelab.devices.device import DeviceInfo
+from educelab.devices.device import DeviceInfo, synchronized
 from educelab.devices.errors import (
     DeviceBusy,
     DeviceError,
@@ -81,13 +81,13 @@ class TapeGeometry:
     verified: bool
 
 
-# pt-1950.md, Geometry. 12 mm tape covers dots 13-94 to about +/-2 dots; one dot
-# is kept back at each end. The other widths use the print heights in Brother's
-# PT-P750W reference (another model), centred where 12 mm is.
+# pt-1950.md, Geometry. Dots 13-96 printed fully on 12 mm tape; 96 lies within
+# about a dot of the edge, so it is kept back. The other widths use the print
+# heights in Brother's PT-P750W reference (another model), centred where 12 mm is.
 TAPE_GEOMETRY = {
-    6: TapeGeometry(first_dot=38, dots=32, verified=False),
-    9: TapeGeometry(first_dot=29, dots=50, verified=False),
-    12: TapeGeometry(first_dot=14, dots=80, verified=True),
+    6: TapeGeometry(first_dot=39, dots=32, verified=False),
+    9: TapeGeometry(first_dot=30, dots=50, verified=False),
+    12: TapeGeometry(first_dot=13, dots=83, verified=True),
     18: TapeGeometry(first_dot=0, dots=112, verified=False),
 }
 
@@ -680,11 +680,43 @@ class PTouchPrinter(Printer):
         cut: CutMode,
         media: Media,
     ) -> None:
-        assert self._link is not None
         geometry = TAPE_GEOMETRY[round(media.width_mm)]
         jobs = encode_jobs(images, cut, geometry.first_dot)
         columns = [image.shape[1] for image in images]
         lengths = columns if cut is CutMode.EACH else [sum(columns)]
+        self._send(jobs, lengths, media)
+
+    @synchronized
+    def print_across_head(self, image: np.ndarray) -> None:
+        """Print a bilevel image with one row per head dot, whatever tape is loaded.
+
+        For measuring where a tape width's edges fall on the head
+        (docs/hardware/onboarding/printers.md). Dots off the tape print on
+        nothing. Use `print()` for labels.
+
+        Raises:
+            TypeError: ``image`` isn't a bool array.
+            ValueError: ``image`` doesn't have `HEAD_DOTS` rows, or is empty.
+            PrintError: No tape is loaded, or the printer reported an error.
+        """
+        if not isinstance(image, np.ndarray) or image.dtype != np.bool_:
+            raise TypeError("print_across_head() takes a bool array")
+        if image.ndim != 2 or image.shape[0] != HEAD_DOTS or image.shape[1] == 0:
+            raise ValueError(
+                f"the image needs {HEAD_DOTS} rows and at least one column, "
+                f"not shape {image.shape}"
+            )
+        media = self._media()
+        if media is None:
+            raise PrintError(f"{self!r} has no media loaded")
+        jobs = encode_jobs([image], CutMode.EACH, first_dot=0)
+        self._send(jobs, [image.shape[1]], media)
+
+    def _send(
+        self, jobs: list[tuple[bytes, int]], lengths: list[int], media: Media
+    ) -> None:
+        """Send each job and wait for it, with a timeout from its length in lines."""
+        assert self._link is not None
         printed = 0
         for (job, labels), length in zip(jobs, lengths, strict=True):
             self._check_ready(media)

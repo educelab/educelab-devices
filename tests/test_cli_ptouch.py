@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from educelab.devices.app.cli import main
-from educelab.devices.app.ptouch import calibration_pattern
+from educelab.devices.app.ptouch import calibration_pattern, edge_pattern, edge_steps
 from educelab.devices.printers import ptouch
 from fakes.ptouch import FakePTouch, FakeUsb
 
@@ -94,3 +94,36 @@ def test_calibration_pattern_marks_edges_start_and_millimetres():
         assert pattern[80 // 3, column]
     for column in short_ticks:
         assert not pattern[80 // 3, column]
+
+
+def test_edges_prints_the_edge_pattern_across_the_head(usb, capsys):
+    assert main(["ptouch", "edges"]) == 0
+    [job] = usb.printers[0].jobs
+    assert np.array_equal(job.pages[0].dots(), edge_pattern(8, 90))
+    out = capsys.readouterr().out
+    assert "dot 8 + k" in out and "dot 90 + k" in out
+
+
+def test_edges_without_a_cassette_fails(usb, capsys):
+    usb.printers[0].tape_mm = None
+    assert main(["ptouch", "edges"]) == 1
+    assert "no media" in capsys.readouterr().err
+    assert usb.printers[0].jobs == []
+
+
+def test_edge_steps_put_the_expected_edges_on_step_5():
+    assert edge_steps(ptouch.TapeGeometry(13, 83, True)) == (8, 90)
+    # Clamped to the head, so a tape as wide as the head still gets ten steps.
+    assert edge_steps(ptouch.TapeGeometry(0, 112, False)) == (0, 102)
+
+
+def test_edge_pattern_steps_one_dot_per_tick():
+    pattern = edge_pattern(8, 90, step=16)
+    assert pattern.shape == (ptouch.HEAD_DOTS, 161)
+    for k in range(10):
+        dash = slice(k * 16, k * 16 + 14)
+        assert pattern[8 + k, dash].all() and pattern[90 + k, dash].all()
+        assert not pattern[8 + k, k * 16 + 14 : (k + 1) * 16].any()
+    for k in range(11):
+        top = 40 if k % 5 == 0 else 52
+        assert pattern[top:72, k * 16].all() and not pattern[top - 1, k * 16]

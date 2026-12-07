@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     import numpy as np
 
-    from educelab.devices.printers.ptouch import PTouchPrinter
+    from educelab.devices.printers.ptouch import PTouchPrinter, TapeGeometry
 
 TEST_LENGTH_MM = 50.0
 
@@ -41,6 +41,17 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     )
     _add_serial_number(test)
     test.set_defaults(func=_test)
+
+    edges = actions.add_parser(
+        "edges",
+        help="print one-dot lines across both edges of the tape, to measure them",
+        description="Print ten one-dot steps at each edge of the loaded tape, "
+        "on the head's own dots rather than the printable area, to find which "
+        "dots land on the tape (docs/hardware/onboarding/printers.md, step 3). "
+        "It uses about 50 mm of tape, with the leader.",
+    )
+    _add_serial_number(edges)
+    edges.set_defaults(func=_edges)
 
 
 def _add_serial_number(parser: argparse.ArgumentParser) -> None:
@@ -108,6 +119,63 @@ def _test(args: argparse.Namespace) -> int:
         "the start is solid."
     )
     return 0
+
+
+@_needs_pyusb
+def _edges(args: argparse.Namespace) -> int:
+    from educelab.devices.printers.ptouch import TAPE_GEOMETRY, PTouchPrinter
+
+    with PTouchPrinter(args.serial_number) as printer:
+        _print_status(printer)
+        media = printer.media()
+        if media is None:
+            print("el-devices: no media loaded; load a tape cassette", file=sys.stderr)
+            return 1
+        top, bottom = edge_steps(TAPE_GEOMETRY[round(media.width_mm)])
+        printer.print_across_head(edge_pattern(top, bottom))
+    print(
+        "Printed the edge steps. Read the strip with the leader on the left. Ticks "
+        "mark steps 0 to 10, long at 0, 5 and 10. Step k is dot "
+        f"{top} + k along the top edge and dot {bottom} + k along the bottom. The "
+        "first step fully on the tape at the top and the last at the bottom are "
+        "the first and last dots that land on it; the current table expects "
+        "step 5 for both."
+    )
+    return 0
+
+
+def edge_steps(geometry: "TapeGeometry") -> tuple[int, int]:
+    """The first dots of the top and bottom steps, putting the table's edges on step 5.
+
+    Clamped so all ten steps fit on the head.
+    """
+    from educelab.devices.printers.ptouch import HEAD_DOTS
+
+    last = geometry.first_dot + geometry.dots - 1
+    top, bottom = (
+        min(max(dot - 5, 0), HEAD_DOTS - 10) for dot in (geometry.first_dot, last)
+    )
+    return top, bottom
+
+
+def edge_pattern(top: int, bottom: int, step: int = 16) -> "np.ndarray":
+    """One-dot dashes stepping across both edges of the head, and ticks between.
+
+    Step k (0-9) is a dash on dot ``top + k`` and on dot ``bottom + k``,
+    ``step - 2`` columns long. Ticks mark each step from dot 52 (dot 40 at
+    steps 0, 5 and 10) to dot 71, mid-head.
+    """
+    import numpy as np
+
+    from educelab.devices.printers.ptouch import HEAD_DOTS
+
+    pattern = np.zeros((HEAD_DOTS, 10 * step + 1), dtype=bool)
+    for k in range(10):
+        dash = slice(k * step, k * step + step - 2)
+        pattern[top + k, dash] = pattern[bottom + k, dash] = True
+    for k in range(11):
+        pattern[40 if k % 5 == 0 else 52 : 72, k * step] = True
+    return pattern
 
 
 def calibration_pattern(

@@ -56,6 +56,16 @@ class TestMishaContract(LightContract):
         return lambda: make_light(emulated()[0])
 
 
+class TestMishaVisNirContract(LightContract):
+    @pytest.fixture(autouse=True)
+    def no_ports(self, monkeypatch):
+        monkeypatch.setattr(_serial, "list_ports", list)
+
+    @pytest.fixture
+    def make_device(self):
+        return lambda: make_visnir(emulated(MishaFirmware("visnir"))[0])
+
+
 def test_firmware_emulation_matches_the_documented_protocol():
     firmware = MishaFirmware()
     assert firmware("600,50") == ["ERR unknown wavelength"]

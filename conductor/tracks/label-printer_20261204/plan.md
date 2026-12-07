@@ -132,7 +132,7 @@ For the role and driver:
 - [x] Task 6.1: `pytest -m hardware` for the printer contract on the PT-1950/1960, 12 mm tape. *New `tests/test_ptouch_hardware.py`; 2026-12-07: 26 passed, 2 skipped. A second run of the print tests by mistake used another ~25 cm of tape.*
 - [x] Task 6.2: `el-devices ptouch` and `el-devices ptouch test`, and a 5 KB+ image and a batch through the API. Record results in the hardware doc's Manual check (unit, tape, date). *2026-12-07: all printed; plus `el-devices ptouch edges` (dot 97 fully on this time, so the edge moves about a dot between jobs).*
 - [ ] Task 6.3: On a Linux machine (the lab's Fedora box), install the documented udev rule and run `el-devices ptouch` and `el-devices ptouch test` as an ordinary user, with and without `usblp` loaded. Record the results in the Linux access section.
-- [ ] Task 6.4: Run the onboarding checklist's steps that 12 mm tape allows, and record what's left for 18 mm.
+- [~] Task 6.4: Run the onboarding checklist's steps that 12 mm tape allows, and record what's left for 18 mm.
 
 ### Verification
 

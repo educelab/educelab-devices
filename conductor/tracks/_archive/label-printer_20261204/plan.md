@@ -3,7 +3,7 @@
 **Track ID:** label-printer_20261204
 **Spec:** [spec.md](./spec.md)
 **Created:** 2026-12-04
-**Status:** [x] Complete (PR #62)
+**Status:** [x] Complete (merged as #62, 2026-12-07)
 
 ## Overview
 
@@ -141,9 +141,9 @@ For the role and driver:
 ## Final Verification
 
 - [x] All acceptance criteria met *(2026-12-07)*
-- [ ] Tests passing on the CI matrix *(CI runs on pull requests; locally 3752 passed, 84 skipped, Ruff and mypy clean, 2026-12-07)*
+- [x] Tests passing on the CI matrix *(passed on every push to #62; CI runs on pull requests; locally 3752 passed, 84 skipped, Ruff and mypy clean, 2026-12-07)*
 - [x] Documentation updated
-- [ ] Ready for review
+- [x] Ready for review
 
 ---
 

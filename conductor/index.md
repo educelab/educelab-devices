@@ -26,7 +26,6 @@ Project-level context outside this directory:
 - [Lab Board Connection and GRBL Link](./tracks/serial-drivers_20261104/index.md) — pending
 - [Second Roles and Stage Helpers](./tracks/stages-second-roles_20261104/index.md) — pending
 - [Camera Lens Information](./tracks/camera-lens-info_20261118/index.md) — pending
-- [Printers and the Brother PT-1950/1960](./tracks/label-printer_20261204/index.md) — pending
 
 ## Completed Tracks
 
@@ -46,6 +45,7 @@ Project-level context outside this directory:
 - [Light Channel Concurrency](./tracks/_archive/light-concurrency_20261119/index.md) — complete (archived)
 - [Color GenICam Cameras](./tracks/_archive/color-cameras_20261119/index.md) — complete (archived)
 - [Exposure Integrity Across Capture Modes](./tracks/_archive/cm3-exposure_20261120/index.md) — complete (archived)
+- [Printers and the Brother PT-1950/1960](./tracks/_archive/label-printer_20261204/index.md) — complete (archived)
 
 ## Getting Started
 

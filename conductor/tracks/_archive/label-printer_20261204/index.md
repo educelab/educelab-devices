@@ -1,7 +1,7 @@
 # Track: Printers and the Brother PT-1950/1960
 
 **ID:** label-printer_20261204
-**Status:** Complete (PR #62)
+**Status:** Complete (archived)
 
 ## Documents
 

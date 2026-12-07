@@ -23,7 +23,7 @@ remembers only what it learned since `open()`. Most of what follows comes from t
    forgets everything it learned (homing, focus position) when it closes. If you want
    something remembered, your application owns that, along with the hazard of it going
    stale.
-4. **Roles, not vendors.** Code against `Camera`, `Light`, `Stage`, `Hub`, or `FocusDrive`.
+4. **Roles, not vendors.** Code against `Camera`, `Light`, `Stage`, `Hub`, `FocusDrive`, or `Printer`.
    One device can offer several roles. A driver either implements them in one class or
    hands out a second object for a role that shares the device's connection and lock:
    the Foldio360 is a `Stage`, and its built-in light is the `Light` at
@@ -126,7 +126,7 @@ problem.
 |---|---|
 | `KeyError` | An unknown channel ID, axis name, port, or setting name |
 | `ValueError` | A value out of range: a light level outside 0.0–1.0, a setting outside its limits, a `set_color()` on a mono channel |
-| `TypeError` | A value of the wrong type: a string level, a float step count |
+| `TypeError` | A value of the wrong type: a string level, a float step count, an image of a kind the printer doesn't take |
 
 **The device or its connection** raises a `DeviceError` (in `educelab.devices.errors`):
 
@@ -140,6 +140,7 @@ problem.
 | `DeviceBusy` | Another process holds the device, or it's busy with another operation |
 | `PositionError` | A stage target is outside its axis's limits, the stage needs homing, or `stop()` interrupted a move |
 | `FocusLimitReached` | A focus drive hit its near or far limit; `.limit` says which |
+| `PrintError` | A printer had no media, or reported an error; `.printed` counts the images it confirmed first |
 
 Catch `DeviceError` for "the hardware didn't cooperate". Error messages name the device
 and, when there's a known remedy, say what to try.
@@ -205,6 +206,7 @@ code.
 | Retry commands | Whether a retry is safe depends on the device and on what the consumer is doing |
 | Sequence a capture or manage a rig | Rigs and workflows belong to consumers |
 | Offer framework wrappers | Qt or asyncio wrappers live in consumers until two of them need the same one (ADR 0001) |
+| Lay out or convert images for printing | Printers take finished images of the kinds they list (ADR 0009). Draw text and QR codes, and threshold or dither, in your code, where you can see the result |
 
 ---
 
@@ -219,6 +221,7 @@ code.
 | `Light` | `channels`, `concurrency`, `set_level(id, 0.0–1.0)`, `set_color(id, (r, g, b))`, `level(id)`, `color(id)`, `all_off()` |
 | `Stage` | `axes`, `move_to({axis: pos})`, `move_by({axis: offset})`, `jog(axis, ±1)`, `stop()`, `position()`, `speed()`, `set_speed(value)`, `home()`, `is_homed`, `can_home`, `requires_homing` |
 | `Hub` | `ports`, `power_on(port)`, `power_off(port)`, `is_powered(port)`, `power_cycle(port)` |
+| `Printer` | `capabilities`, `media() -> Media \| None`, `print(images, cut=CutMode.EACH)`; see [Printers](#printers) |
 
 Units: seconds for time, millimetres for linear axes, degrees for rotary axes, and
 fractions from 0.0 to 1.0 for light levels. Canonical camera settings (`exposure_time` in
@@ -474,6 +477,38 @@ unknown, so both become `None` until the next `drive_to_limit()`.
 
 `power_cycle()` turns the port back on even if the wait is interrupted (e.g. by Ctrl-C).
 
+### Printers
+
+A printer prints a batch of numpy images and returns once the printer says it's done.
+Each image is one of the `ImageKind`s the printer lists in `capabilities.image_kinds`,
+and every image in a batch is the same kind:
+
+| Kind | Layout |
+|---|---|
+| `BILEVEL` | 2-D `bool`; `True` is ink |
+| `GRAYSCALE` | 2-D `uint8`; 0 is black, 255 is no ink |
+| `COLOR` | `uint8` of shape `(rows, columns, 3)`, RGB |
+
+Rows run across the media and columns along it. Hold a label so the print reads left to
+right: row 0 is at the top, and column 0 printed first. Row 0 is the top of the
+printable area, not of the media, so an image shorter than `media().printable_height`
+sits at the top. Read `media()` before laying out a label; it's read from the printer
+each call, so it follows a swapped cassette, and it's `None` with nothing loaded.
+`capabilities.resolution_dpi` converts millimetres to dots, across and along the media.
+
+`cut` is `CutMode.EACH` (cut after every image) or `CutMode.END` (cut once, after the
+last). A printer refuses a mode it doesn't list in `capabilities.cut_modes` rather than
+approximate it, so the default `EACH` fails on a printer that can only cut at the end;
+pass `cut` explicitly in code meant for any printer. How a printer achieves a mode, and
+what it costs in media, is in its hardware doc.
+
+Everything is checked before anything is sent: a bad image or cut raises `TypeError` or
+`ValueError` and prints nothing. If the printer fails partway, `PrintError.printed`
+says how many images it confirmed. At least that many came out, so a batch can be
+resumed from `images[error.printed:]`, at the risk of a duplicate where the printer
+confirms only whole batches. A `DeviceTimeout` or `NotConnected` partway carries no
+count: how much printed is unknown, so check the output before resuming.
+
 ### Settings
 
 Camera settings and a stage's `speed()` are `Setting`s. A `Setting` says what it accepts:
@@ -548,10 +583,14 @@ counting past 360, at the cost of losing the count on a reconnect or power cycle
 
 Every role has a simulated device in its subpackage: `SimulatedCamera`,
 `SimulatedFileCamera`, and `SimulatedFocusDrive` in `cameras`, `SimulatedLight` in
-`lights`, `SimulatedStage` in `stages`, and `SimulatedHub` in `hubs`. They behave like real
-devices: moves take time and can be stopped, captures take the exposure time, and focus
-drives hit limits. They pass the same contract tests (`tests/contracts/`) as the real
+`lights`, `SimulatedStage` in `stages`, `SimulatedHub` in `hubs`, and `SimulatedPrinter`
+in `printers`. They behave like real devices: moves take time and can be stopped,
+captures take the exposure time, and focus drives hit limits. They pass the same contract tests (`tests/contracts/`) as the real
 drivers, so code that works against a simulation should work against the hardware.
+`SimulatedPrinter` keeps each batch it prints in `printer.printed`, with its cut mode;
+`load(media)` swaps the media, and `load(None)` empties it, so `print()` raises
+`PrintError`. Its default takes bilevel images only, like the lab's label printer; pass
+`capabilities=` to simulate a grayscale or colour printer.
 `SimulatedFileCamera(bulb=True, auto_iso=True)` starts with `exposure_time` and `iso`
 reading as `None`, like a DSLR at Bulb and Auto ISO. `SimulatedCamera(color=True)` acts
 like a colour camera with a `BayerRG` mosaic: it also offers `RGB8`, `BayerRG8` and

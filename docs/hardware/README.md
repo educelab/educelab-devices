@@ -20,12 +20,13 @@ hardware doc reflects what the change taught us (workflow.md).
 | Acroname USBHub3p | Hub | `hubs.acroname.AcronameHub` | [acroname-usbhub3p.md](acroname-usbhub3p.md) |
 | USB3 Vision cameras through Aravis or GenTL | Frame camera | `cameras.aravis.AravisCamera`, `cameras.gentl.GenTLCamera` | [usb3-vision.md](usb3-vision.md) |
 | IDS U3-36P0XCP-M-GL | Frame camera | `AravisCamera` (`GenTLCamera` untested) | [ids-u3-36p0xcp.md](ids-u3-36p0xcp.md) |
-| Brother PT-1950/1960 | Label printer (no role yet) | none; prototype in `pt-1950/pt.py` | [pt-1950.md](pt-1950.md) |
+| Brother PT-1950/1960 | Printer | `printers.ptouch.PTouchPrinter` | [pt-1950.md](pt-1950.md) |
 
 Add a row when a doc is created, and link it from the Doc column.
 
 Before a rig relies on a new model, run its category's checklist in
-[onboarding/](onboarding/) (GenICam cameras: [genicam-cameras.md](onboarding/genicam-cameras.md)).
+[onboarding/](onboarding/) (GenICam cameras: [genicam-cameras.md](onboarding/genicam-cameras.md);
+printers: [printers.md](onboarding/printers.md)).
 
 ## How sure we are
 

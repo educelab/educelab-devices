@@ -2,15 +2,17 @@
   "id": "label-printer_20261204",
   "title": "Printers and the Brother PT-1950/1960",
   "type": "feature",
-  "status": "pending",
+  "status": "complete",
   "created": "2026-12-04T00:00:00Z",
-  "updated": "2026-12-04T00:00:00Z",
+  "updated": "2026-12-07T00:00:00Z",
   "phases": {
     "total": 6,
-    "completed": 0
+    "completed": 6
   },
   "tasks": {
     "total": 27,
-    "completed": 0
-  }
+    "completed": 27
+  },
+  "current_phase": 6,
+  "current_task": null
 }

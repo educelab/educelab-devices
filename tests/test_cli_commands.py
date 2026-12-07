@@ -175,8 +175,15 @@ def test_discover_leaves_out_columns_no_device_has(backends, capsys):
 def test_simulate_exercises_every_role(capsys):
     assert main(["simulate"]) == 0
     out = capsys.readouterr().out
-    for role in ("light", "stage", "camera", "file-camera", "hub", "focus"):
+    for role in ("light", "stage", "camera", "file-camera", "hub", "focus", "printer"):
         assert f"[{role}]" in out
+
+
+def test_simulate_printer_reports_media_and_batch(capsys):
+    assert main(["simulate", "printer"]) == 0
+    out = capsys.readouterr().out
+    assert "media: 12 mm tape, 64 dots printable" in out
+    assert "printed 2 images (64x90), cut end" in out
 
 
 def test_simulate_selected_roles(capsys):

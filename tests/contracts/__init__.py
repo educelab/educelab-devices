@@ -15,6 +15,7 @@ from contracts.device import DeviceContract
 from contracts.focus import FocusDriveContract
 from contracts.hubs import HubContract
 from contracts.lights import LightContract
+from contracts.printers import PrinterContract
 from contracts.stages import StageContract
 
 __all__ = [
@@ -25,5 +26,6 @@ __all__ = [
     "FrameCameraContract",
     "HubContract",
     "LightContract",
+    "PrinterContract",
     "StageContract",
 ]

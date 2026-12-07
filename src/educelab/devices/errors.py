@@ -21,6 +21,7 @@ __all__ = [
     "NotConnected",
     "PositionError",
     "PreviewError",
+    "PrintError",
     "StreamStalled",
     "import_optional",
 ]
@@ -81,6 +82,22 @@ class PreviewError(DeviceError):
     Raised for `preview_frame()` when the camera isn't previewing, and for
     captures while it is. Stop the preview, capture, and start it again.
     """
+
+
+class PrintError(DeviceError):
+    """A printer reported an error, or had no media to print on.
+
+    ``printed`` is how many of the batch's images the printer confirmed before
+    the error. At least that many came out; a printer that confirms a batch
+    only as a whole may have printed more.
+    """
+
+    def __init__(self, message: str, printed: int = 0):
+        super().__init__(message)
+        self.printed = printed
+
+    def __reduce__(self) -> tuple[type, tuple[str, int]]:
+        return type(self), (str(self), self.printed)
 
 
 class FocusLimitReached(DeviceError):

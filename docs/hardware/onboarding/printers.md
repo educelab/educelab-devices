@@ -1,0 +1,46 @@
+# Onboarding a printer model or media size
+
+Run this for every new printer model, and for each new media size on a known model (a
+new tape width), before a consumer relies on it. Each step ends in something recorded
+in the model's doc, `docs/hardware/<model>.md` (a row in [README.md](../README.md)'s
+index), marked **verified**, **assumed** or **unknown** as the README describes, with
+the unit, media and date. A step that can't be run is recorded as **unknown**, with
+what would settle it.
+
+Command references a vendor publishes for *other* models are a starting point, not
+evidence. Say which model a cited meaning comes from, and mark it **assumed** until a
+step here verifies it on this one. The PT-1950/1960 differed from Brother's PT-P750W
+reference in `ESC i M 0x40`, `ESC i A` and the status bytes ([pt-1950.md](../pt-1950.md)).
+
+Every print uses media, and a tape printer feeds a leader before each job. Check new job
+code against a decoder before printing it (for Brother PT printers,
+[`pt-1950/decode_prn.py`](../pt-1950/decode_prn.py)), and keep the strips in order.
+
+1. **Identity and status.** Read the USB IDs, strings and serial number, and the
+   printer's status with the media loaded, with none, and with the cover open. Done
+   when the doc has the identity table, every status byte that changes is named with
+   what changed it, and the conditions the printer doesn't report are listed. Read
+   status twice for each, so a latched flag isn't taken for a condition.
+2. **Media detection.** Load each media you have. Done when the doc says which status
+   bytes describe the media (width, type, colour, length) and which read nothing, and
+   the driver's `media()` reports each one as loaded.
+3. **Geometry per media width.** Print an edge test on the head's own dots (for the
+   PT-1950/1960, `el-devices ptouch edges`): one-dot lines stepping across both edges.
+   Done when the first and last dots that land on the media are recorded for this width,
+   and the driver's table (`TAPE_GEOMETRY` for PT printers) uses them, marked verified.
+   Then print `el-devices <printer> test` and check both edge lines are on the media.
+4. **Resolution along the media.** Print a ruler of known spacing (the calibration
+   strip's 5 mm ticks) and measure it over at least 40 mm. Done when the measured pitch
+   matches `capabilities.resolution_dpi` to within 1 %.
+5. **Cutting and leader.** Print one image, two images in one job, and two jobs, with
+   each cut option the printer offers. Done when the doc records where each cut falls,
+   the leader before a job and the margin after it, whether anything cuts between
+   images inside a job, and how chaining jobs behaves. The driver's `cut_modes` list
+   only what is verified.
+6. **Large jobs.** Print a batch over the size at which the transport stalls or refuses
+   (for the PT-1950/1960, two 25 mm labels in one job, over 4 KB). Done when every
+   image prints and the printer's completion messages all arrive, so `print()` returns
+   without a timeout.
+7. **The hardware tests.** Run `pytest -m hardware` for the printer's contract with the
+   media loaded. Done when every test passes, or each failure is explained in the doc
+   and filed as an issue.

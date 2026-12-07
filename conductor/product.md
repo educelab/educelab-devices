@@ -2,7 +2,7 @@
 
 ## educelab-devices
 
-Python APIs for EduceLab's imaging hardware (cameras, lights, stages, USB hubs), installed as `educelab.devices`. This package is the basis for every hardware-interfacing project in the lab.
+Python APIs for EduceLab's imaging hardware (cameras, lights, stages, USB hubs, label printers), installed as `educelab.devices`. This package is the basis for every hardware-interfacing project in the lab.
 
 ## Problem
 

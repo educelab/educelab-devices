@@ -2,7 +2,7 @@
 
 **Track ID:** docs-site_20261012
 **Type:** Feature
-**Created:** 2026-10-12 (setup scope merged in 2026-10-23)
+**Created:** 2026-10-12 (setup scope merged in 2026-10-23; Brother printers added 2026-12-04)
 **Status:** Draft
 
 ## Summary
@@ -28,13 +28,13 @@ As a lab developer or operator setting up a rig machine, I want one guide for my
 
 ### Setup guides
 - [ ] `docs/setup/` has one walkthrough per platform: macOS arm64, Fedora (x86_64 and Asahi arm64), Ubuntu LTS and Windows 10/11.
-- [ ] Each walkthrough is organized by backend: Spinnaker, Aravis, GenTL (IDS peak and Spinnaker's producer), BrainStem, gphoto2, serial (MISHA, XLC, X-Carve) and BLE (Foldio360). Each section says what to install, which `el-devices` command proves it works, and what the failure looks like when a step is missing.
+- [ ] Each walkthrough is organized by backend: Spinnaker, Aravis, GenTL (IDS peak and Spinnaker's producer), BrainStem, gphoto2, serial (MISHA, XLC, X-Carve), BLE (Foldio360) and pyusb (Brother PT-1950/1960). Each section says what to install, which `el-devices` command proves it works, and what the failure looks like when a step is missing.
 - [ ] `docs/setup/index.md` has a backend × OS matrix: supported or not, which Python versions, and when it was last checked on a machine.
 - [ ] Install steps live only in the setup guides. The hardware docs keep the facts and the reasons, and link to the guides. `README.md` and `docs/guide.md` point to the guides instead of carrying their own install steps.
 - [ ] Each walkthrough has been followed end to end on a real machine of that platform, and the date is recorded.
 
 ### Shipped setup files
-- [ ] The package ships a udev rules file covering the lab's USB vendors: FLIR `1e10`, IDS `1409`, Acroname `24ff`, the other USB3 Vision vendors Aravis lists, and the lab's gphoto2 cameras. The rules are written by us, not copied from LGPL or vendor files.
+- [ ] The package ships a udev rules file covering the lab's USB vendors: FLIR `1e10`, IDS `1409`, Acroname `24ff`, Brother `04f9` label printers (the PT-1950/1960 is `04f9:2019`), the other USB3 Vision vendors Aravis lists, and the lab's gphoto2 cameras. The rules are written by us, not copied from LGPL or vendor files.
 - [ ] The package ships a `modprobe.d` file that raises `usbfs_memory_mb` to 1000.
 - [ ] The files are package data, so they're available from a pip install without a checkout.
 
@@ -85,6 +85,7 @@ As a lab developer or operator setting up a rig machine, I want one guide for my
 - **Detecting devices the user can't open.**
   - **Linux:** walk `/sys/bus/usb/devices/*/idVendor` and test access to the matching `/dev/bus/usb/BBB/DDD` node. That needs neither libusb nor root.
   - **macOS and Windows:** skip the check.
+- **Brother printers.** Match `04f9` by product ID, not the whole vendor: Brother also makes scanners and other printers. The rule replaces the one in `docs/hardware/pt-1950.md`, Linux access, which also covers `usblp` and CUPS for the Linux walkthroughs.
 - **gphoto2 rules.** libgphoto2 can generate per-camera rules (`print-camera-list udev-rules`). A rule per vendor for the lab's bodies (Nikon `04b0`, later Canon `04a9`) may be simpler. Decide in Phase 1.
 - **Risks.**
   - A strict build fails on broken links, so the hardware docs may need link fixes.

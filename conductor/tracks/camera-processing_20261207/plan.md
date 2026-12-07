@@ -3,7 +3,7 @@
 **Track ID:** camera-processing_20261207
 **Spec:** [spec.md](./spec.md)
 **Created:** 2026-12-07
-**Status:** [ ] Not Started
+**Status:** [~] In Progress
 
 **Phase checkpoints:** stop for maintainer verification after each phase (workflow
 default). The probe runs first because the design depends on it. Every other hardware
@@ -23,7 +23,7 @@ CM3-U3-50S5M, the CM3-U3-31S4C and the IDS, on a known USB 3 cable.
 
 ### Tasks
 
-- [ ] Task 1.1: Write the probe, with these checks:
+- [x] Task 1.1: Write the probe, with these checks:
   - **(a) Black level sources.** For each format, a dark frame (cap on) at several
     BlackLevel values, compared with:
     - every `BlackLevel*` node, including raw or integer ones;
@@ -40,6 +40,9 @@ CM3-U3-50S5M, the CM3-U3-31S4C and the IDS, on a known USB 3 cable.
     - Which chunks each camera offers through PySpin, Aravis and GenTL.
     - Whether `ChunkModeActive` can be written while acquiring.
     - What chunk mode costs in bandwidth and frame rate.
+  - Done as `probe/probe.py`, with checks `nodes`, `black`, `processing` and `chunks`.
+    Smoke-tested against the fake GenICam cameras only. Chunk reads through each
+    backend's API are untried until Task 1.2.
 - [ ] Task 1.2: Run it on the three cameras through each backend available on the lab
   machines.
 - [ ] Task 1.3: Write up the results here under Probe results, and in the hardware docs.

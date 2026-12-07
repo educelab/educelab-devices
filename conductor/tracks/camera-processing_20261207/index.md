@@ -1,7 +1,7 @@
 # Track: On-Camera Processing, Black Level and Chunk Data
 
 **ID:** camera-processing_20261207
-**Status:** Pending
+**Status:** In Progress
 
 ## Documents
 
@@ -11,7 +11,7 @@
 ## Progress
 
 - Phases: 0/5 complete
-- Tasks: 0/15 complete
+- Tasks: 1/15 complete
 
 ## Quick Links
 

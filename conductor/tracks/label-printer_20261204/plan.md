@@ -87,8 +87,8 @@ For the role and driver:
 
 ### Hardware runs owed
 
-- `pytest -m hardware` printer contract on the PT-1950/1960, 12 mm tape (Task 6.1).
-- A 2-label `CutMode.END` batch over 4 KB (e.g. two 25 mm labels): both labels print and both "printing completed" messages arrive with the reader thread.
+- [x] `pytest -m hardware` printer contract on the PT-1950/1960, 12 mm tape (Task 6.1).
+- [x] A 2-label `CutMode.END` batch over 4 KB (e.g. two 25 mm labels): both labels print and both "printing completed" messages arrive with the reader thread. *6.4 KB, 2026-12-07, in `tests/test_ptouch_hardware.py`.*
 - [x] **Before Phase 5 removes `pt.py`:** `uv run docs/hardware/pt-1950/pt.py edges` on 12 mm tape (white if possible), cover closed. Read with the leader on the left; step k (counted from 0, long ticks at 0, 5 and 10) is dot 8 + k on the top edge and dot 90 + k on the bottom. The first fully visible top step and the last fully visible bottom step give the printable dots. If they are 13 and 94, `TAPE_GEOMETRY[12]` becomes 13–94 (82 dots); record the result in `pt-1950.md`, Geometry. Asked for by the maintainer (2026-12-04); the printer is away for a few days. *Run 2026-12-07: dots 13–96 print fully, 97 partly. The maintainer didn't need the cause of the partial dot looked into. The driver first used 13–95 (83); after the calibration strip showed a clear gap at the bottom edge, the maintainer chose 13–96 (84 dots) to print edge to edge and leave cropping risk to each use.*
 - [x] `el-devices ptouch test` on 12 mm tape: row 0 and the last row land on the tape. *2026-12-07, at 83 dots: both lines on the tape, ticks 5 mm apart, bar solid.*
 
@@ -129,7 +129,7 @@ For the role and driver:
 
 ### Tasks
 
-- [ ] Task 6.1: `pytest -m hardware` for the printer contract on the PT-1950/1960, 12 mm tape.
+- [x] Task 6.1: `pytest -m hardware` for the printer contract on the PT-1950/1960, 12 mm tape. *New `tests/test_ptouch_hardware.py`; 2026-12-07: 26 passed, 2 skipped. A second run of the print tests by mistake used another ~25 cm of tape.*
 - [ ] Task 6.2: `el-devices ptouch` and `el-devices ptouch test`, and a 5 KB+ image and a batch through the API. Record results in the hardware doc's Manual check (unit, tape, date).
 - [ ] Task 6.3: On a Linux machine (the lab's Fedora box), install the documented udev rule and run `el-devices ptouch` and `el-devices ptouch test` as an ordinary user, with and without `usblp` loaded. Record the results in the Linux access section.
 - [ ] Task 6.4: Run the onboarding checklist's steps that 12 mm tape allows, and record what's left for 18 mm.

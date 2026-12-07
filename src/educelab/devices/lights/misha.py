@@ -1,6 +1,6 @@
-"""MISHA 16-band LED panels, driven over USB serial.
+"""MISHA 16-position LED panels, in either LED set, driven over USB serial.
 
-Protocol, timing, and firmware history: docs/hardware/misha.md.
+Protocol, timing, LED sets, and firmware history: docs/hardware/misha.md.
 """
 
 import logging
@@ -21,7 +21,7 @@ from educelab.devices.device import DeviceInfo
 from educelab.devices.errors import DeviceError, DeviceNotFound
 from educelab.devices.lights.base import RGB, Channel, ChannelConcurrency, Light
 
-__all__ = ["MishaLight"]
+__all__ = ["MishaLight", "MishaVisNirLight"]
 
 logger = logging.getLogger(__name__)
 
@@ -36,6 +36,7 @@ REPLY_TIMEOUT_S = 1.0
 # ask resets whatever board is behind it. A named panel is a CP2102N bridge
 # whose serial number contains "MISHA" (docs/hardware/misha.md#naming-a-panel).
 NAMED_PANELS = PortMatch(vid=0x10C4, pid=0xEA60, serial_number="MISHA")
+VISNIR_PANELS = PortMatch(vid=0x10C4, pid=0xEA60, serial_number="MISHA_VISNIR")
 
 # 2.0.0 is the first firmware that acknowledges every command (ADR 0004).
 MIN_FIRMWARE = (2, 0, 0)
@@ -45,6 +46,17 @@ WAVELENGTHS_NM = (
     560, 590, 615, 630, 660, 730, 850, 940,
 )  # fmt: skip
 CHANNELS = tuple(Channel(f"{nm}nm", wavelength_nm=float(nm)) for nm in WAVELENGTHS_NM)
+
+# The VIS-NIR LED set swaps the three UV positions for 1040 nm (two positions,
+# lit together) and a white working light (docs/hardware/misha.md#led-sets).
+VISNIR_WAVELENGTHS_NM = (
+    420, 450, 470, 500, 530, 560, 590,
+    615, 630, 660, 730, 850, 940, 1040,
+)  # fmt: skip
+VISNIR_CHANNELS = (
+    *(Channel(f"{nm}nm", wavelength_nm=float(nm)) for nm in VISNIR_WAVELENGTHS_NM),
+    Channel("white"),
+)
 
 REFLASH_HINT = (
     "Reflash the board with the firmware in firmware/misha/ of the "
@@ -265,6 +277,36 @@ class MishaLight(_MishaPanels):
     _PORTS = NAMED_PANELS
     _BACKEND = "misha"
     _MODEL = "MISHA"
+
+
+class MishaVisNirLight(_MishaPanels):
+    """The MISHA VIS-NIR panels: 420 nm to 1040 nm, and a white working light.
+
+    The same panels as `MishaLight`, with 1040 nm LEDs and a white light
+    fitted in place of the three ultraviolet bands. Channels are ``420nm`` to
+    ``940nm``, ``1040nm``, and ``white``, which has no wavelength. They behave
+    as `MishaLight`'s do, and the arguments are the same. Needs firmware 2.1.0
+    or newer built for the VIS-NIR LED set (``firmware/misha/README.md``).
+
+    Args:
+        port: Serial port, e.g. ``"COM3"`` or ``"/dev/ttyUSB0"``.
+        serial_number: USB serial number of the panel's port, e.g.
+            ``"MISHA_VISNIR_3f9a2c7e"``.
+        transport: Connection to use instead of opening ``port`` with
+            pyserial. For tests.
+
+    Raises:
+        ValueError: Both ``port`` and ``serial_number`` were given.
+    """
+
+    _BANDS = (
+        *((c, f"{c.wavelength_nm:.0f}") for c in VISNIR_CHANNELS[:-1]),
+        (VISNIR_CHANNELS[-1], "WHITE"),
+    )
+    _ID_NAME = "MISHA LED Panels (VIS-NIR)"
+    _PORTS = VISNIR_PANELS
+    _BACKEND = "misha-visnir"
+    _MODEL = "MISHA VIS-NIR"
 
 
 def _default_transport(port: str) -> SerialTransport:

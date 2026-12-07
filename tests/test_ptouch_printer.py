@@ -153,6 +153,30 @@ def test_error_in_a_later_job_counts_earlier_jobs():
     assert raised.value.printed == 1
 
 
+def test_error_found_before_a_later_job_counts_earlier_jobs():
+    printer, fake = make()
+    with printer:
+        original = fake._print
+
+        def open_cover_after(job):
+            original(job)
+            fake.error2 = 0x10
+
+        fake._print = open_cover_after
+        with pytest.raises(PrintError, match="cover open") as raised:
+            printer.print([ink(), ink()], cut=CutMode.EACH)
+    assert raised.value.printed == 1
+    assert len(fake.jobs) == 1
+
+
+def test_status_recovers_from_a_half_received_job(monkeypatch):
+    monkeypatch.setattr(ptouch, "STATUS_TIMEOUT", 0.2)
+    printer, fake = make()
+    with printer:
+        fake.write(0x02, b"\x1biM\x02M\x02G\x50\x00\x00")  # cut off mid-line
+        assert printer.media() is not None
+
+
 def test_tape_swapped_before_a_job_raises():
     printer, fake = make()
     with printer:

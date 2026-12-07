@@ -286,11 +286,11 @@ def media_from_status(status: Status) -> Media | None:
 
 
 STATUS_REQUEST = b"\x1b@\x1biS"  # initialize, then request status, as Brother does
+INVALIDATE = b"\x00" * 100  # pt-1950.md, Status: finishes a half-received job
 
-# Seconds. pt-1950.md, Transport and Sending a job: writes block under flow control
-# while the printer prints, and a 310 mm label took about 36 s (8.6 mm/s). Jobs
-# get JOB_TIMEOUT per label for leader, cut and messages, plus their length at
-# half the measured speed.
+# Seconds. pt-1950.md, Transport and Sending a job: writes block while the printer
+# prints; a 310 mm label took about 36 s (8.6 mm/s). Jobs get JOB_TIMEOUT per label
+# for leader, cut and messages, plus their length at half the measured speed.
 JOB_TIMEOUT = 15.0
 PRINT_SPEED = 4.0  # mm/s
 STATUS_TIMEOUT = 2.0
@@ -427,16 +427,19 @@ class _Link:
         raise DeviceError(f"{MODEL} keeps sending status messages")
 
     def request_status(self) -> Status:
+        """Request status, retrying once after NULs to finish a half-received job."""
         self.drain()
-        self.write(STATUS_REQUEST, WRITE_TIMEOUT)
-        deadline = time.monotonic() + STATUS_TIMEOUT
-        while time.monotonic() < deadline:
-            status = self.read(READ_POLL)
-            if status is None:
-                continue
-            if status.kind in (StatusType.REPLY, StatusType.ERROR):
-                return status
-            logger.debug("skipping a %r message while waiting for status", status.kind)
+        for request in (STATUS_REQUEST, INVALIDATE + STATUS_REQUEST):
+            self.write(request, WRITE_TIMEOUT)
+            deadline = time.monotonic() + STATUS_TIMEOUT
+            while time.monotonic() < deadline:
+                status = self.read(READ_POLL)
+                if status is None:
+                    continue
+                if status.kind in (StatusType.REPLY, StatusType.ERROR):
+                    return status
+                logger.debug("skipping a %r message while waiting", status.kind)
+            logger.debug("no status reply; clearing any half-received job")
         raise DeviceTimeout(f"{MODEL} didn't answer a status request")
 
     def print_job(self, job: bytes, labels: int, timeout: float) -> int:
@@ -638,6 +641,11 @@ class PTouchPrinter(Printer):
                 f"isn't supported yet. See {HARDWARE_DOC}."
             )
         if code in (errno.EACCES, errno.EPERM):
+            if not sys.platform.startswith("linux"):
+                return DeviceError(
+                    f"no access to {self!r} ({exc}); another program may hold it. "
+                    f"See {HARDWARE_DOC}."
+                )
             return DeviceError(
                 f"no permission to open {self!r} ({exc}). On Linux, install the "
                 f"udev rule for {VENDOR_ID:04x}:{PRODUCT_ID:04x}; see {LINUX_ACCESS}."
@@ -665,7 +673,7 @@ class PTouchPrinter(Printer):
         """Read status, reading again once to clear a latched communication error."""
         assert self._link is not None
         status = self._link.request_status()
-        if status.error2 == COMMUNICATION_ERROR and not status.error1:
+        if status.error2 == COMMUNICATION_ERROR and not status.error1 & ~NO_MEDIA:
             logger.debug("clearing a latched communication error")
             status = self._link.request_status()
         return status
@@ -719,9 +727,9 @@ class PTouchPrinter(Printer):
         assert self._link is not None
         printed = 0
         for (job, labels), length in zip(jobs, lengths, strict=True):
-            self._check_ready(media)
             timeout = JOB_TIMEOUT * labels + length / DPI * 25.4 / PRINT_SPEED
             try:
+                self._check_ready(media)
                 printed += self._link.print_job(job, labels, timeout)
             except PrintError as exc:
                 raise PrintError(str(exc), printed=printed + exc.printed) from exc

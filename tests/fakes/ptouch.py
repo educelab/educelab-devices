@@ -346,11 +346,11 @@ class FakePTouch:
     def _status_request(self) -> None:
         self.status_requests += 1
         self._delay = self.reply_delay
-        if self.tape_mm is None:
-            self._send(ERROR, err1=self.error1 | NO_MEDIA, err2=self.error2)
-            return
         err2 = self.error2 | self.latched_error2
         self.latched_error2 = 0
+        if self.tape_mm is None:
+            self._send(ERROR, err1=self.error1 | NO_MEDIA, err2=err2)
+            return
         self._send(REPLY, err1=self.error1, err2=err2)
 
     def _interface_error(self) -> None:

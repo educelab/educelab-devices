@@ -135,6 +135,13 @@ def test_open_clears_a_latched_communication_error():
     assert fake.latched_error2 == 0
 
 
+def test_open_with_no_cassette_clears_a_latched_communication_error():
+    fake = FakePTouch(tape_mm=None)
+    fake.latched_error2 = 0x04
+    with PTouchPrinter(usb=FakeUsb(fake)) as printer:
+        assert printer.media() is None
+
+
 def test_empty_packets_are_polled_not_spun_on():
     fake = FakePTouch()
     with PTouchPrinter(usb=FakeUsb(fake)) as printer:
@@ -193,6 +200,15 @@ def test_permission_failure_names_the_udev_rule(on, call, code):
     with pytest.raises(DeviceError, match="udev rule for 04f9:2019") as raised:
         PTouchPrinter(usb=FakeUsb(fake)).open()
     assert "pt-1950.md" in str(raised.value)
+
+
+def test_access_failure_on_macos_doesnt_name_the_udev_rule(on):
+    on("darwin")
+    fake = FakePTouch()
+    fake.fail["claim_interface"] = errno.EACCES
+    with pytest.raises(DeviceError, match="another program") as raised:
+        PTouchPrinter(usb=FakeUsb(fake)).open()
+    assert "udev" not in str(raised.value)
 
 
 def test_permission_failure_detaching_usblp_names_the_udev_rule(on):

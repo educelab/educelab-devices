@@ -131,15 +131,19 @@ def _edges(args: argparse.Namespace) -> int:
         if media is None:
             print("el-devices: no media loaded; load a tape cassette", file=sys.stderr)
             return 1
-        top, bottom = edge_steps(TAPE_GEOMETRY[round(media.width_mm)])
+        geometry = TAPE_GEOMETRY[round(media.width_mm)]
+        top, bottom = edge_steps(geometry)
         printer.print_across_head(edge_pattern(top, bottom))
+    # Clamping moves the table's edges off step 5 for tape as wide as the head.
+    first = geometry.first_dot - top
+    last = geometry.first_dot + geometry.dots - 1 - bottom
     print(
         "Printed the edge steps. Read the strip with the leader on the left. Ticks "
         "mark steps 0 to 10, long at 0, 5 and 10. Step k is dot "
         f"{top} + k along the top edge and dot {bottom} + k along the bottom. The "
         "first step fully on the tape at the top and the last at the bottom are "
         "the first and last dots that land on it; the current table expects "
-        "step 5 for both."
+        f"step {first} at the top and step {last} at the bottom."
     )
     return 0
 

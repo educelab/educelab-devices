@@ -1,0 +1,18 @@
+{
+  "id": "misha-visnir_20261207",
+  "title": "MISHA VIS-NIR Panels",
+  "type": "feature",
+  "status": "pending",
+  "created": "2026-12-07T00:00:00Z",
+  "updated": "2026-12-07T00:00:00Z",
+  "phases": {
+    "total": 4,
+    "completed": 0
+  },
+  "tasks": {
+    "total": 19,
+    "completed": 0
+  },
+  "current_phase": 1,
+  "current_task": null
+}

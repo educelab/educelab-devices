@@ -46,6 +46,7 @@ Planned tracks, in order. All are registered in [tracks.md](./tracks.md).
 | 17 | Camera lens information | Focal length and lens info on the `Camera` base, `None` when the camera can't report it. Stub from issue #40; design questions settled at start |
 | 18 | Color GenICam cameras | Every format a color camera offers (Bayer, RGB8, 12-bit packed, YCbCr 4:4:4 and 4:2:2), `color_filter` in frame metadata, white balance settings; CM3-U3-31S4C first |
 | 19 | Printers and the Brother PT-1950/1960 | A `Printer` role that prints images (layout stays in consumers) and reports the loaded media; PT-1950/1960 driver over pyusb (`[usb]`), macOS and Linux; batches; printer onboarding checklist |
+| 20 | MISHA VIS-NIR panels | Second LED set on the MISHA board (1040 nm pair, 5000 K white working light); one firmware with LED sets chosen at build time, `MishaVisNirLight`, `MISHA_VISNIR_` USB names; ADR 0011 |
 
 ## Out of scope
 

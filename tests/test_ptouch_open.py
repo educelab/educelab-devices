@@ -4,6 +4,7 @@ import errno
 import subprocess
 import sys
 
+import numpy as np
 import pytest
 
 from educelab.devices import DeviceInfo
@@ -132,6 +133,23 @@ def test_open_clears_a_latched_communication_error():
     with PTouchPrinter(usb=FakeUsb(fake)) as printer:
         assert printer.media() is not None
     assert fake.latched_error2 == 0
+
+
+def test_empty_packets_are_polled_not_spun_on():
+    fake = FakePTouch()
+    with PTouchPrinter(usb=FakeUsb(fake)) as printer:
+        before = fake.reads
+        assert printer.media() is not None
+        assert fake.reads - before < 30
+
+
+def test_a_printer_whose_idle_reads_time_out_also_works():
+    fake = FakePTouch()
+    fake.empty_when_idle = False
+    with PTouchPrinter(usb=FakeUsb(fake)) as printer:
+        assert printer.media() is not None
+        printer.print([np.ones((8, 20), dtype=bool)])
+    assert len(fake.jobs) == 1
 
 
 def test_open_without_a_cassette_succeeds():

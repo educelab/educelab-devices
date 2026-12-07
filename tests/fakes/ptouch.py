@@ -147,7 +147,12 @@ class FakePTouch:
         self.reads = 0
         self.configured = False
         self.kernel_driver_active = False
-        self.block_limit = 0.02  # seconds an empty read waits, at most
+        # The unit answers a read at once with an empty packet when nothing is
+        # queued, and its status reply came after four (pt-1950.md, Status).
+        self.empty_when_idle = True
+        self.reply_delay = 4  # empty packets before a status reply
+        self.block_limit = 0.02  # seconds a read waits when not empty_when_idle
+        self._delay = 0
 
         self._cond = threading.Condition()
         self._out: deque[bytes] = deque()
@@ -212,12 +217,19 @@ class FakePTouch:
             if self._pending is not None:
                 job, self._pending = self._pending, None
                 self._print(job)
-            wait = self.block_limit
-            if timeout is not None:
-                wait = min(wait, timeout / 1000)
-            self._cond.wait_for(lambda: bool(self._out), timeout=wait)
-            if not self._out:
-                raise FakeUSBTimeoutError("Operation timed out", errno=110)
+            if self._delay:
+                self._delay -= 1
+                return array("B")
+            if self.empty_when_idle:
+                if not self._out:
+                    return array("B")
+            else:
+                wait = self.block_limit
+                if timeout is not None:
+                    wait = min(wait, timeout / 1000)
+                self._cond.wait_for(lambda: bool(self._out), timeout=wait)
+                if not self._out:
+                    raise FakeUSBTimeoutError("Operation timed out", errno=110)
             return array("B", self._out.popleft()[:size])
 
     # Test helpers
@@ -333,6 +345,7 @@ class FakePTouch:
 
     def _status_request(self) -> None:
         self.status_requests += 1
+        self._delay = self.reply_delay
         if self.tape_mm is None:
             self._send(ERROR, err1=self.error1 | NO_MEDIA, err2=self.error2)
             return

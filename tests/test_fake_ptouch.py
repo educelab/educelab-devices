@@ -24,12 +24,37 @@ def label(lines: int, end: bytes = b"\x1a", advanced: int = 0x08) -> bytes:
 
 
 def read_all(printer: FakePTouch) -> list[bytes]:
+    """Every queued message, skipping the empty packets an idle printer sends."""
     messages = []
-    while True:
-        try:
-            messages.append(bytes(printer.read(0x81, 32, timeout=10)))
-        except FakeUSBTimeoutError:
-            return messages
+    empty = 0
+    while empty < 10:
+        packet = bytes(printer.read(0x81, 32, timeout=10))
+        if packet:
+            messages.append(packet)
+            empty = 0
+        else:
+            empty += 1
+    return messages
+
+
+def test_an_idle_printer_answers_reads_with_empty_packets():
+    printer = FakePTouch()
+    assert [bytes(printer.read(0x81, 32, timeout=1000)) for _ in range(3)] == [b""] * 3
+
+
+def test_the_status_reply_follows_empty_packets():
+    printer = FakePTouch()
+    printer.write(0x02, STATUS_REQUEST)
+    packets = [bytes(printer.read(0x81, 32, timeout=10)) for _ in range(5)]
+    assert packets[:4] == [b""] * 4
+    assert packets[4][:2] == b"\x80\x20"
+
+
+def test_a_printer_that_times_out_idle_reads():
+    printer = FakePTouch()
+    printer.empty_when_idle = False
+    with pytest.raises(FakeUSBTimeoutError):
+        printer.read(0x81, 32, timeout=10)
 
 
 def kinds(messages: list[bytes]) -> list[tuple[int, int]]:

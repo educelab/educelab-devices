@@ -296,6 +296,7 @@ PRINT_SPEED = 4.0  # mm/s
 STATUS_TIMEOUT = 2.0
 WRITE_TIMEOUT = 5.0
 READ_POLL = 0.1
+EMPTY_POLL = 0.005  # between empty packets
 DRAIN_LIMIT = 64  # messages; a printer that never stops talking is broken
 
 INTERFACE = 0
@@ -381,19 +382,32 @@ class _Link:
             raise _usb_error(exc, "write to") from exc
 
     def read_raw(self, timeout: float) -> bytes | None:
-        """One packet from the status endpoint, or ``None`` if none came."""
-        try:
-            data = self._device.read(
-                IN_ENDPOINT, STATUS_SIZE, timeout=max(1, round(timeout * 1000))
-            )
-        except self._usb.core.USBTimeoutError:
-            return None
-        except self._usb.core.USBError as exc:
-            raise _usb_error(exc, "read from") from exc
-        data = bytes(data)
-        if data:
-            logger.debug("< %s", data.hex(" "))
-        return data
+        """One packet from the status endpoint, or ``None`` if none came.
+
+        With nothing queued, the printer answers a read at once with an empty
+        packet instead of letting it time out (pt-1950.md, Status), so poll.
+        """
+        deadline = time.monotonic() + timeout
+        while True:
+            remaining = deadline - time.monotonic()
+            try:
+                data = bytes(
+                    self._device.read(
+                        IN_ENDPOINT,
+                        STATUS_SIZE,
+                        timeout=max(1, round(remaining * 1000)),
+                    )
+                )
+            except self._usb.core.USBTimeoutError:
+                return None
+            except self._usb.core.USBError as exc:
+                raise _usb_error(exc, "read from") from exc
+            if data:
+                logger.debug("< %s", data.hex(" "))
+                return data
+            if remaining <= EMPTY_POLL:
+                return None
+            time.sleep(EMPTY_POLL)
 
     def read(self, timeout: float) -> Status | None:
         data = self.read_raw(timeout)

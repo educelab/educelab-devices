@@ -17,7 +17,7 @@ The firmware comes first, then the driver, CLI and discovery, then the docs. All
 - [x] Task 1.2: `MISHA.ino` 2.1.0: band table of key → position mask, plus device name. `MISHA_LED_SET_VISNIR` selects VIS-NIR (default original). Track the lit band by table entry, and match `WHITE` as a word before numbers.
 - [x] Task 1.3: Compile both LED sets with `arduino-cli` (the define, and `--build-property`).
   - Built with arduino-cli 1.6.0 (bundled with the Arduino IDE), arduino:avr 1.8.8: original, the in-sketch define, and `--build-property compiler.cpp.extra_flags=-DMISHA_LED_SET_VISNIR` all compile with no sketch warnings (11,170 bytes flash, 848 bytes RAM). `HashMap.h` is gone; the band table replaced it.
-- [~] Task 1.4: Firmware README: choosing the LED set in the IDE and with `arduino-cli`, the wrong-set warning, the VIS-NIR commands, and a 2.1.0 history entry.
+- [x] Task 1.4: Firmware README: choosing the LED set in the IDE and with `arduino-cli`, the wrong-set warning, the VIS-NIR commands, and a 2.1.0 history entry.
 
 ## Phase 2: Driver, CLI and Discovery
 

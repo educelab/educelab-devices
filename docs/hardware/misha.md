@@ -1,6 +1,8 @@
 # MISHA LED panels
 
-Sixteen-band LED panels used for spectral imaging, controlled over USB serial. The
+LED panels used for spectral imaging, controlled over USB serial, with 16 LED positions
+fitted in one of two [LED sets](#led-sets): the original (16 bands, 365–940 nm) or
+VIS-NIR (420–940 nm, 1040 nm and a white working light). The
 board design (Carlos Barrios, RIT, schematic rev 1.1, 2021) and the original firmware
 (Reed Terdal, 2021) come from outside the lab; the lab owns its units and maintains
 the firmware in [`firmware/misha/`](../../firmware/misha/README.md). Because the design
@@ -11,16 +13,22 @@ Board facts below come from the schematic and bill of materials in the lab's One
 (EduceLab - General › FLEX › Photo Lab Outfitting › MISHA Spectral System), not from
 inspecting a board.
 
-Driver: `educelab.devices.lights.misha.MishaLight`. Manual check: `el-devices misha`.
+Drivers: `educelab.devices.lights.misha.MishaLight` (original) and `MishaVisNirLight`
+(VIS-NIR), one per LED set ([ADR 0011](../adr/0011-misha-led-sets-share-a-firmware-and-differ-by-driver-class.md)).
+Manual check: `el-devices misha`.
 
 ## Identity
 
-- **Name**: the `ID` reply's first field is `MISHA LED Panels`.
+- **Name**: the `ID` reply's first field is `MISHA LED Panels`, or
+  `MISHA LED Panels (VIS-NIR)` for a [VIS-NIR panel](#led-sets). Each driver class
+  accepts only its own and refuses the other, naming the class to use.
 - **Hardware revision**: `1.1`, as reported in the `ID` reply. This is the
   `HW_VERSION` define compiled into the firmware, not something read from the board,
   so it's only as accurate as whoever last edited the firmware.
-- **Firmware versions**: `1.0.0` (from `usb-dslr-capture-demo`) and `2.0.0` (this
-  repository). The driver needs 2.0.0 or newer. See the
+- **Firmware versions**: `1.0.0` (from `usb-dslr-capture-demo`), and `2.0.0` and
+  `2.1.0` (this repository). 2.1.0 adds the VIS-NIR LED set, chosen when the firmware
+  is built; built for the original set it behaves as 2.0.0. `MishaLight` needs 2.0.0
+  or newer, and VIS-NIR panels need 2.1.0. See the
   [version history](../../firmware/misha/README.md#version-history). **Verified**:
   `MISHA-2108d7a8` and `MISHA-e6a00ad8` both report firmware 2.0.0, hardware 1.1,
   2026-10-20; so does `MISHA_5d5bbef1`, 2026-11-23.
@@ -38,17 +46,19 @@ Driver: `educelab.devices.lights.misha.MishaLight`. Manual check: `el-devices mi
 - **Band enables**: one MCP23017 I/O expander per board, at I²C `0x21` on the main
   board (Arduino pin 4 drives its `A0` high) and `0x20` on the second. Arduino pin 7
   resets the main board's; the cable doesn't carry it to the second. Each expander
-  output enables one band; the firmware maps wavelengths to pins. The enables are pulled down, so every band is off while the expanders are in
-  reset.
+  output enables one LED position (1 to 16, expander pins 0 to 15), and the
+  firmware's band table maps each band key to the positions it lights, the same on
+  both boards. The enables are pulled down, so every band is off while the expanders
+  are in reset.
 - **Brightness**: Arduino pin D3 is one PWM line to every band's LED driver on both
   boards. The drivers (ST STCS2A) ramp their current on and off over about 1.8 ms,
   which limits how the firmware can dim (see
   [Brightness and exposure](#brightness-and-exposure)).
 - **One band at a time**: all bands share the one brightness line, and each lit band
-  draws about 1 A from the panel's 9 V, 4 A supply. `MishaLight` declares this as
-  `concurrency = ChannelConcurrency.EXCLUSIVE`, which stays true for the planned IR1050
-  variant: it drives several LED groups from one channel. Because a band set to 0%
-  doesn't turn the lit one off, the driver sends any level above 0 as at least 1%.
+  draws about 1 A from the panel's 9 V, 4 A supply (about 2 A for VIS-NIR's 1040 nm,
+  which lights two positions; see [LED sets](#led-sets)). Both driver classes declare
+  `concurrency = ChannelConcurrency.EXCLUSIVE`. Because a band set to 0% doesn't turn
+  the lit one off, the driver sends any level above 0 as at least 1%.
 
 ### How a panel shows up on the host
 
@@ -80,6 +90,61 @@ The port's description is then the driver's name (`Silicon Labs CP210x USB to UA
 Bridge (COM<n>)`), not the product string; discovery doesn't use the description.
 **Verified** 2026-11-23.
 
+## LED sets
+
+The original and VIS-NIR LED sets use the same PCB (rev 1.1) and the same drive
+components, resistors included. Only the LEDs at positions 1–3 differ (**assumed**,
+from the VIS-NIR bill of materials and schematic, in the OneDrive folder above). The
+lab has one VIS-NIR system, a pair of panels.
+
+| Position | Original | VIS-NIR |
+|---|---|---|
+| 1, 2 | 365 nm, 385 nm (two bands) | 1040 nm, both lit together as one band |
+| 3 | 395 nm | white |
+| 4–16 | 420–940 nm | the same |
+
+| | Original | VIS-NIR |
+|---|---|---|
+| Driver | `MishaLight` | `MishaVisNirLight` |
+| Channels | `365nm` … `940nm` | `420nm` … `940nm`, `1040nm`, `white` (no wavelength) |
+| Band keys | the wavelength, e.g. `450` | the wavelength, or `WHITE` |
+| `ID` name | `MISHA LED Panels` | `MISHA LED Panels (VIS-NIR)` |
+| USB serial number | `MISHA_<8 hex>` | `MISHA_VISNIR_<8 hex>` |
+| USB product string | `MISHA LED Panels` | `MISHA LED Panels (VIS-NIR)` |
+| `discover` backend, model | `misha`, `MISHA` | `misha-visnir`, `MISHA VIS-NIR` |
+| Firmware | 2.0.0 or newer | 2.1.0 or newer, built with `MISHA_LED_SET_VISNIR` |
+
+### The VIS-NIR parts
+
+From the VIS-NIR bill of materials and the parts' datasheets (copies in the OneDrive
+folder), **assumed**:
+
+- **1040 nm**: EPIGAP OSA OCI-460 ID1040-XS
+  ([distributor page](https://www.endrich.com/en/product-categories/sensors/optical-sensors/biosensoren-und-multileds/oci-460-id1040-xs-swir-led-1040nm)).
+  Peak 1040 nm (1020–1060 nm), 40 nm FWHM, at most 1500 mA, per the preliminary
+  datasheet of 2026-02-09. One at position 1 and one at position 2 on each board.
+- **White**: Luxeon Star MR-5000-503-20S, a Lumileds LUXEON Rebel PLUS LX18-P150 on a
+  20 mm star. 5000 K nominal, CRI 80, unbinned, at most 1000 mA. It's a working light
+  for lighting the work area, expected to stay on for long periods.
+
+### Current and heat
+
+Every position has its own STCS2A driver with R1 = 0.2 Ω, which sets 500 mA, and one
+LED per position per board (**assumed**, from the schematic). Each driver dissipates
+about (9 V − the LED's forward voltage) × 0.5 A:
+
+| Band | Drivers lit (both boards) | Panel current | Each driver dissipates |
+|---|---|---|---|
+| VIS-NIR 1040 nm | 4 | about 2 A of the 4 A supply | about 3.7 W |
+| VIS-NIR white | 2 | about 1 A | about 3.1 W |
+| Any other band | 2 | about 1 A | up to about 3.1 W (850 nm, the hottest original band) |
+
+Both new LEDs run below their rated maximum. White is the first band meant to be held
+on for long periods, at about the heat of the original 850 nm band, and the blower fan
+in the bill of materials is unpopulated. Neither the firmware nor the driver limits
+brightness; a 60-minute soak at 100% (see [Unknowns](#unknowns)) decides whether one is
+needed. A change to R1 changes every figure in this table.
+
 ## Naming a panel
 
 `MishaLight.discover()` and `MishaLight()` without arguments only recognize a panel
@@ -87,10 +152,14 @@ whose USB serial number contains `MISHA`, because recognizing it any other way m
 opening its port (see [Hazards](#hazards)). Naming is optional: an unnamed panel still
 opens with `MishaLight(serial_number="<factory serial>")` or `MishaLight("<port>")`.
 
-Names are `MISHA_` and 8 random hex digits, so nobody has to keep a sequence:
+Names are `MISHA_` and 8 random hex digits, so nobody has to keep a sequence. A
+VIS-NIR panel is named `MISHA_VISNIR_` and 8 hex digits, which is how discovery tells
+the LED sets apart without opening a port: `MishaLight` skips any name containing
+`VISNIR`.
 
 ```shell
 python3 -c "import secrets; print('MISHA_' + secrets.token_hex(4))"
+python3 -c "import secrets; print('MISHA_VISNIR_' + secrets.token_hex(4))"
 ```
 
 **Use only letters, digits, and underscores.** On Windows, pyserial (3.5) reads the
@@ -109,7 +178,7 @@ including rewriting `MISHA-2108d7a8`'s product string after it was first program
    Configurator (Silicon Labs community answer, 2026-10-13).
 2. Plug in the panel and open **Xpress Configurator** from Compatible Tools.
 3. Set the **Serial String** to the name. Optionally set the Product String to
-   `MISHA LED Panels`.
+   `MISHA LED Panels`, or `MISHA LED Panels (VIS-NIR)` for a VIS-NIR panel.
 4. Leave the VID and PID as they are. The driver and the operating systems' CP210x
    drivers rely on `10C4:EA60`.
 5. **Don't lock the configuration.** The lock is permanent; unlocked, the name can be
@@ -137,7 +206,7 @@ firmware reflashes. Write the name on the panel's housing too.
 
 ## Protocol
 
-Firmware 2.0.0 follows [ADR 0004](../adr/0004-lab-firmware-acknowledges-every-command.md):
+Firmware 2.0.0 and 2.1.0 follow [ADR 0004](../adr/0004-lab-firmware-acknowledges-every-command.md):
 every command gets exactly one reply line, and a rejected command changes nothing.
 
 **Verified** on `MISHA-2108d7a8` and `MISHA-e6a00ad8`, firmware 2.0.0, 2026-10-20, by
@@ -149,17 +218,27 @@ hardware: `?`, `0,<percent>`, and blank lines.
 | Command | Effect | Reply |
 |---|---|---|
 | `ID` or `?` | Identifies the board. | `<name>,<hardware>,<firmware>`, e.g. `MISHA LED Panels,1.1,2.0.0` |
-| `STATE` | Reports the lit wavelength and its intensity. | `OK <nm>,<percent>`, or `OK 0,0` if all are off |
-| `<nm>,<percent>` | Lights `<nm>` at `<percent>` (0–100) and turns off the others. If `<nm>` is already lit, only its intensity changes. | `OK` |
-| `<nm>,0` | Turns off `<nm>` if it's lit; a different lit band stays on. | `OK` |
+| `STATE` | Reports the lit band's key and its intensity. | `OK <key>,<percent>`, e.g. `OK 450,50` or `OK WHITE,40`, or `OK 0,0` if all are off |
+| `<key>,<percent>` | Lights band `<key>` at `<percent>` (0–100) and turns off the others. If it's already lit, only its intensity changes. | `OK` |
+| `<key>,0` | Turns off band `<key>` if it's lit; a different lit band stays on. | `OK` |
 | `OFF`, or `0,<percent>` | Turns everything off. `0,0` is how 1.0.0 hosts do it. | `OK` |
 
-Errors: `ERR unknown wavelength`, `ERR intensity out of range` (above 100), and
-`ERR invalid command` (anything else, including trailing characters such as
-`365,50x`). Blank lines are ignored and get no reply.
+Errors: `ERR unknown wavelength` (a number that isn't one of the LED set's bands),
+`ERR intensity out of range` (above 100), and `ERR invalid command` (anything else,
+including trailing characters such as `365,50x`, and a word the LED set doesn't have).
+Blank lines are ignored and get no reply.
 
-Wavelengths (nm): 365, 385, 395, 420, 450, 470, 500, 530, 560, 590, 615, 630, 660, 730,
-850, 940. The driver's channel IDs are these with `nm` appended, e.g. `"450nm"`.
+A band key is its wavelength in nm, or a word, matched ignoring case, for a band without
+one:
+
+- **Original**: 365, 385, 395, 420, 450, 470, 500, 530, 560, 590, 615, 630, 660, 730,
+  850, 940. `1040` is an unknown wavelength and `WHITE` an invalid command, exactly as
+  in 2.0.0.
+- **VIS-NIR**: 420 to 940 as above, 1040, and `WHITE`. `365`, `385` and `395` are
+  unknown wavelengths. `STATE` reports white as `WHITE`.
+
+The driver's channel IDs are the wavelengths with `nm` appended, e.g. `"450nm"`, and
+`"white"`.
 
 Firmware 1.0.0 replied only to `ID` and to malformed commands (`Invalid command`), and
 an unknown wavelength silently turned everything off. The driver refuses it.
@@ -259,12 +338,34 @@ level and shutter speed, comparing the frame-to-frame spread of the mean against
   *other* boards, e.g. an X-Carve's GRBL controller, which then loses its homing. So
   the driver never opens a port it hasn't matched from USB descriptors or been given
   explicitly.
-- **UV bands.** 365, 385, and 395 nm are ultraviolet. `close()` turns everything off,
-  but a crashed program can leave a band lit; the board keeps its state until it's
-  told otherwise or reset.
+- **UV bands.** The original set's 365, 385, and 395 nm are ultraviolet. `close()`
+  turns everything off, but a crashed program can leave a band lit; the board keeps
+  its state until it's told otherwise or reset.
+- **Flashing the wrong LED set.** The firmware can't tell which LEDs are fitted.
+  VIS-NIR firmware on an original panel lights 365 and 385 nm ultraviolet for `1040`
+  and 395 nm for `WHITE`; original firmware on a VIS-NIR panel lights the 1040 nm LEDs
+  for `365` and `385`, and white for `395`. After flashing, check the `ID` name. The
+  driver refuses a panel whose name doesn't match its class, but it can't catch a
+  panel named and flashed for the wrong set.
+- **1040 nm is invisible.** A VIS-NIR panel lit at 1040 nm looks dark, so you can't
+  tell by looking whether it's on. Ask `STATE`, or check with a camera without an IR
+  cut filter.
+- **White is held on.** The white working light is meant to stay lit for long
+  periods, at about the heat of the original 850 nm band, with no fan fitted (see
+  [Current and heat](#current-and-heat)). Until the soak test is done, don't leave it
+  on at 100% unattended.
 - **Locking the bridge's configuration** in Xpress Configurator is permanent.
 
 ## Unknowns
+
+- **Whether the white light needs a brightness limit.** Settle it with a soak: white at
+  100% for 60 minutes, recording the star's and the white position's STCS2A
+  temperatures and `STATE` every 10 minutes, plus one exposure-length run of `1040nm`
+  at 100%.
+- The 1040 nm LED's spectral width. The preliminary datasheet gives 40 nm FWHM, but a
+  distributor lists 80 nm for the `-XS-T` variant. A spectrometer would settle it.
+- Nothing about the VIS-NIR panels has been checked on hardware yet: their bridge,
+  naming, firmware, and the driver.
 
 - Whether units beyond the three checked use the CP2102N, and what else they might use.
   Check each new unit's USB IDs.
@@ -281,8 +382,13 @@ level and shutter speed, comparing the frame-to-frame spread of the mean against
 ## Manual check
 
 `el-devices misha` identifies the panel, steps through every band, and turns everything
-off. The hardware tests (`pytest -m hardware tests/test_misha_hardware.py`) use the one
-panel attached, or `MISHA_SERIAL_NUMBER` to pick one, and light bands at 25%.
+off. It takes the LED set from the serial number (`MISHA_VISNIR_…` is VIS-NIR); pass
+`--visnir` with `--port` or for an unnamed VIS-NIR panel. A wrong guess is refused, not
+retried. The hardware tests (`pytest -m hardware tests/test_misha_hardware.py`) run
+once per LED set, on the one named panel of that set attached, or on
+`MISHA_SERIAL_NUMBER` if it names one; a set with no panel attached is skipped. They
+light bands at 25%, and also check that the other set's keys are rejected and that
+opening the panel with the other set's class is refused.
 
 ### Last run
 

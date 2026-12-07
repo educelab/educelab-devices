@@ -11,7 +11,7 @@ hardware doc reflects what the change taught us (workflow.md).
 
 | Model | Role | Driver | Doc |
 |---|---|---|---|
-| MISHA | Light | `lights.misha.MishaLight` | [misha.md](misha.md) |
+| MISHA (original and VIS-NIR) | Light | `lights.misha.MishaLight`, `lights.misha.MishaVisNirLight` | [misha.md](misha.md) |
 | Foldio360 turntable and halo | Stage, Light | `Foldio360` (`educelab.devices.stages.foldio360`) | [foldio360.md](foldio360.md) |
 | Nikon Z7 II (gphoto2) | File camera, Focus drive | `cameras.gphoto2.GPhoto2Camera` | [gphoto2-cameras.md](gphoto2-cameras.md) |
 | XLC2 | Light | `lights.xlc.XLC2` | [xlc2.md](xlc2.md) |

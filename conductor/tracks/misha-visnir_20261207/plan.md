@@ -28,11 +28,11 @@ The firmware comes first, then the driver, CLI and discovery, then the docs. All
 - [x] Task 2.4: Tests, then discovery: the `MISHA_VISNIR` match and `MishaLight`'s `VISNIR` exclusion. Add the `misha-visnir` backend to `app/discover.py`.
 - [x] Task 2.5: Both classes subclass the light contract against the matching fake LED set.
 - [x] Task 2.6: Tests, then `el-devices misha`: the class from the serial name, `--visnir`, and help text listing both LED sets.
-- [~] Task 2.7: Hardware tests: `tests/test_misha_hardware.py` covers both classes (a VIS-NIR panel picked by `MISHA_SERIAL_NUMBER` or the one attached), plus the wrong-class refusal.
+- [x] Task 2.7: Hardware tests: `tests/test_misha_hardware.py` covers both classes (a VIS-NIR panel picked by `MISHA_SERIAL_NUMBER` or the one attached), plus the wrong-class refusal.
 
 ## Phase 3: Docs
 
-- [ ] Task 3.1: Draft ADR 0011 and the `CONTEXT.md` entries ("LED set", "VIS-NIR panel"); get the wording approved, then commit.
+- [~] Task 3.1: Draft ADR 0011 and the `CONTEXT.md` entries ("LED set", "VIS-NIR panel"); get the wording approved, then commit.
 - [ ] Task 3.2: `docs/hardware/misha.md`: an LED sets section (band tables, parts and datasheets, currents and dissipation, VIS-NIR identity and USB name, hazards: wrong-set flash, invisible 1040 nm, white held on, unpopulated fan), naming steps for `MISHA_VISNIR_`, and the fixed IR1050 line. Hardware index row.
 - [ ] Task 3.3: `docs/guide.md`, `README.md`, `conductor/product.md` (roadmap row) and `CLAUDE.md`, wherever they list MISHA.
 

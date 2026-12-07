@@ -53,7 +53,7 @@ For the role and driver:
 ### Tasks
 
 - [x] Task 2.1: Propose the role: the `Printer` ABC's methods and the types for the loaded media and the printer's capabilities (resolution, printable height, accepted image kinds, batch and cut options), plus the `CONTEXT.md` terms. Get the maintainer's approval, and ask whether "printers take images; layout belongs to consumers" should be an ADR.
-  - Approved 2026-12-04 (ADR 0009, `CONTEXT.md`: Printer, Media, Batch, Image kind):
+  - Approved 2026-12-04 (ADR 0009, renumbered 0010 after #59 took 0009; `CONTEXT.md`: Printer, Media, Batch, Image kind):
     - `Printer(Device)`: `capabilities` (abstract property), `media() -> Media | None` read from the printer on each call (`None`: nothing loaded), `print(images: Sequence[np.ndarray], cut: CutMode = CutMode.EACH) -> None`, returning once the printer reports the batch done.
     - `CutMode`: `EACH`, `END`. `Media(kind: str, width_mm: float, printable_height: int, length_mm: float | None = None)`. `PrinterCapabilities(resolution_dpi: tuple[float, float], cut_modes: frozenset[CutMode], image_kinds: frozenset[ImageKind])`; later fields get defaults.
     - `ImageKind`: `BILEVEL` (2-D bool, `True` is ink), `GRAYSCALE` (2-D uint8, 0 black, 255 no ink), `COLOR` (uint8 `(rows, columns, 3)`, RGB). All three defined now.

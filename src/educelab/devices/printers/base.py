@@ -25,7 +25,7 @@ class CutMode(StrEnum):
 class ImageKind(StrEnum):
     """How an image's pixels say what to print. Each kind has one array layout.
 
-    Rows run across the media and columns along it (ADR 0009).
+    Rows run across the media and columns along it (ADR 0010).
     """
 
     BILEVEL = "bilevel"
@@ -90,7 +90,7 @@ class Printer(Device):
     Images are numpy arrays of an `ImageKind` the printer lists in its
     `capabilities`. Rows run across the media, with row 0 at the top of the
     printable area when the print reads left to right, and column 0 prints
-    first. The printer never lays out or converts images (ADR 0009).
+    first. The printer never lays out or converts images (ADR 0010).
 
     Drivers declare `capabilities` and implement `_media()` and `_print()`.
     The base validates every batch before the driver sees it.

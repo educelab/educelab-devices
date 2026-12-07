@@ -80,7 +80,7 @@ _Avoid_: Origin (a consumer-side offset, not part of a stage)
 A role that switches power to a set of USB ports, typically to reset hung devices.
 
 **Printer**:
-A role that prints images onto the loaded media, in batches, cutting after each image or only at the end. Each printer lists the image kinds it accepts. A printer never lays out labels; its images come from consumers (ADR 0009).
+A role that prints images onto the loaded media, in batches, cutting after each image or only at the end. Each printer lists the image kinds it accepts. A printer never lays out labels; its images come from consumers (ADR 0010).
 _Avoid_: Label maker, label printer (except when naming a model)
 
 **Media**:

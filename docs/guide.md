@@ -206,7 +206,7 @@ code.
 | Retry commands | Whether a retry is safe depends on the device and on what the consumer is doing |
 | Sequence a capture or manage a rig | Rigs and workflows belong to consumers |
 | Offer framework wrappers | Qt or asyncio wrappers live in consumers until two of them need the same one (ADR 0001) |
-| Lay out or convert images for printing | Printers take finished images of the kinds they list (ADR 0009). Draw text and QR codes, and threshold or dither, in your code, where you can see the result |
+| Lay out or convert images for printing | Printers take finished images of the kinds they list (ADR 0010). Draw text and QR codes, and threshold or dither, in your code, where you can see the result |
 
 ---
 

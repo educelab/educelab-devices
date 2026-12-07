@@ -24,8 +24,8 @@ The firmware comes first, then the driver, CLI and discovery, then the docs. All
 - [x] Task 2.1: Tests, then a shared MISHA base in `lights/misha.py`. `MishaLight` keeps its API, and each class declares its channels, accepted `ID` name, serial match, backend and model.
 - [x] Task 2.2: Tests, then `MishaVisNirLight`: channels `420nm`…`940nm`, `1040nm`, `white`. `_set_level` and `STATE` parsing use band keys. Export it from `educelab.devices.lights` if `MishaLight` is exported there.
   - `MishaLight` isn't exported there, so neither is `MishaVisNirLight`.
-- [~] Task 2.3: Tests, then the wrong-class refusal: a `DeviceError` naming the right class, the port closed, and nothing lit.
-- [ ] Task 2.4: Tests, then discovery: the `MISHA_VISNIR` match and `MishaLight`'s `VISNIR` exclusion. Add the `misha-visnir` backend to `app/discover.py`.
+- [x] Task 2.3: Tests, then the wrong-class refusal: a `DeviceError` naming the right class, the port closed, and nothing lit.
+- [~] Task 2.4: Tests, then discovery: the `MISHA_VISNIR` match and `MishaLight`'s `VISNIR` exclusion. Add the `misha-visnir` backend to `app/discover.py`.
 - [ ] Task 2.5: Both classes subclass the light contract against the matching fake LED set.
 - [ ] Task 2.6: Tests, then `el-devices misha`: the class from the serial name, `--visnir`, and help text listing both LED sets.
 - [ ] Task 2.7: Hardware tests: `tests/test_misha_hardware.py` covers both classes (a VIS-NIR panel picked by `MISHA_SERIAL_NUMBER` or the one attached), plus the wrong-class refusal.

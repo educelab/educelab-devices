@@ -157,15 +157,19 @@ class _MishaPanels(Light):
         transport = self._require_transport()
         transport.open()
         try:
-            identity = handshake(
-                transport, "ID", self._parse_identity, HANDSHAKE_TIMEOUT_S
-            )
+            identity = handshake(transport, "ID", _parse_identity, HANDSHAKE_TIMEOUT_S)
             if identity is None:
                 raise DeviceNotFound(
                     f"no {self._MODEL} answered on {self._port!r}; check the port, "
                     "or that the board isn't held by another program"
                 )
-            _, hardware, firmware = identity
+            name, hardware, firmware = identity
+            if name.casefold() != self._ID_NAME.casefold():
+                right = _CLASS_FOR_NAME[name.casefold()]
+                raise DeviceError(
+                    f"{self!r} is a {right._MODEL} panel ({name!r}); "
+                    f"open it with {right.__name__} instead"
+                )
             if parse_version(firmware) < MIN_FIRMWARE:
                 minimum = ".".join(map(str, MIN_FIRMWARE))
                 raise DeviceError(
@@ -228,13 +232,6 @@ class _MishaPanels(Light):
             raise DeviceError(f"{self!r} reported a state it can't be in: {answer!r}")
         return key, percent
 
-    def _parse_identity(self, line: str) -> tuple[str, str, str] | None:
-        """Split an ID reply into (name, hardware, firmware) if it's this LED set's."""
-        parts = [part.strip() for part in line.split(",")]
-        if len(parts) != 3 or parts[0].casefold() != self._ID_NAME.casefold():
-            return None
-        return parts[0], parts[1], parts[2]
-
     def _command(self, line: str) -> str:
         """Send a command, wait for its OK, and return any answer after it."""
         return command(self._require_transport(), line, self)
@@ -253,7 +250,8 @@ class MishaLight(_MishaPanels):
     setting an unlit band to zero changes nothing. Levels are sent as whole
     percent, and any level above zero as at least 1%. Levels are read from the
     panel, and opening leaves it as it was. Closing turns everything off.
-    Needs firmware 2.0.0 or newer.
+    Needs firmware 2.0.0 or newer. A VIS-NIR panel is refused when opened:
+    use `MishaVisNirLight` for those.
 
     Args:
         port: Serial port, e.g. ``"COM3"`` or ``"/dev/ttyUSB0"``.
@@ -286,7 +284,8 @@ class MishaVisNirLight(_MishaPanels):
     fitted in place of the three ultraviolet bands. Channels are ``420nm`` to
     ``940nm``, ``1040nm``, and ``white``, which has no wavelength. They behave
     as `MishaLight`'s do, and the arguments are the same. Needs firmware 2.1.0
-    or newer built for the VIS-NIR LED set (``firmware/misha/README.md``).
+    or newer built for the VIS-NIR LED set (``firmware/misha/README.md``). An
+    original panel is refused when opened: use `MishaLight` for those.
 
     Args:
         port: Serial port, e.g. ``"COM3"`` or ``"/dev/ttyUSB0"``.
@@ -309,7 +308,22 @@ class MishaVisNirLight(_MishaPanels):
     _MODEL = "MISHA VIS-NIR"
 
 
+# Every LED set's ID name, so a panel opened with the wrong class can say
+# which class to use.
+_CLASS_FOR_NAME: dict[str, type[_MishaPanels]] = {
+    cls._ID_NAME.casefold(): cls for cls in (MishaLight, MishaVisNirLight)
+}
+
+
 def _default_transport(port: str) -> SerialTransport:
     return SerialTransport(
         port, baudrate=BAUD_RATE, timeout=REPLY_TIMEOUT_S, reset_settle=RESET_SETTLE_S
     )
+
+
+def _parse_identity(line: str) -> tuple[str, str, str] | None:
+    """Split an ID reply into (name, hardware, firmware) if it's from a MISHA."""
+    parts = [part.strip() for part in line.split(",")]
+    if len(parts) != 3 or parts[0].casefold() not in _CLASS_FOR_NAME:
+        return None
+    return parts[0], parts[1], parts[2]

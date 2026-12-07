@@ -337,6 +337,26 @@ def test_visnir_has_no_ultraviolet_bands():
     assert fake.written == ["ID", "STATE"]
 
 
+@pytest.mark.parametrize(
+    ("make", "identity", "right_class"),
+    [
+        (make_light, VISNIR_IDENTITY, "MishaVisNirLight"),
+        (make_visnir, IDENTITY, "MishaLight"),
+        (make_visnir, "MISHA LED Panels,1.1,1.0.0", "MishaLight"),
+    ],
+    ids=["visnir panel as original", "original panel as visnir", "old original"],
+)
+def test_opening_the_other_led_set_is_refused(make, identity, right_class):
+    fake = ScriptedSerial([("ID", [identity])])
+    light = make(fake)
+    with pytest.raises(DeviceError, match=right_class) as raised:
+        light.open()
+    assert not isinstance(raised.value, DeviceNotFound)
+    assert fake.written == ["ID"]
+    assert not fake.is_open
+    assert not light.is_open
+
+
 @pytest.mark.parametrize("state", ["OK 365,50", "OK BLUE,50", "OK WHITE,101"])
 def test_visnir_rejects_a_state_it_cannot_read(state):
     fake = ScriptedSerial([("ID", [VISNIR_IDENTITY]), ("STATE", [state])])

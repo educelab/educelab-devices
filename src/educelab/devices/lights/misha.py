@@ -4,6 +4,7 @@ Protocol, timing, LED sets, and firmware history: docs/hardware/misha.md.
 """
 
 import logging
+from dataclasses import dataclass
 from typing import ClassVar
 
 from educelab.devices._serial import (
@@ -35,8 +36,26 @@ REPLY_TIMEOUT_S = 1.0
 # Panels are found from their USB descriptors alone, since opening a port to
 # ask resets whatever board is behind it. A named panel is a CP2102N bridge
 # whose serial number contains "MISHA" (docs/hardware/misha.md#naming-a-panel).
+# VIS-NIR panels are named MISHA_VISNIR_<hex>, so original panels are the
+# named ones without VISNIR.
 NAMED_PANELS = PortMatch(vid=0x10C4, pid=0xEA60, serial_number="MISHA")
 VISNIR_PANELS = PortMatch(vid=0x10C4, pid=0xEA60, serial_number="MISHA_VISNIR")
+
+
+@dataclass(frozen=True)
+class _ExcludingMatch(PortMatch):
+    """A `PortMatch` that also turns away serial numbers containing ``exclude``."""
+
+    exclude: str = ""
+
+    def matches(self, port: PortInfo) -> bool:
+        serial_number = (port.serial_number or "").casefold()
+        return super().matches(port) and self.exclude.casefold() not in serial_number
+
+
+ORIGINAL_PANELS = _ExcludingMatch(
+    vid=0x10C4, pid=0xEA60, serial_number="MISHA", exclude="VISNIR"
+)
 
 # 2.0.0 is the first firmware that acknowledges every command (ADR 0004).
 MIN_FIRMWARE = (2, 0, 0)
@@ -272,7 +291,7 @@ class MishaLight(_MishaPanels):
 
     _BANDS = tuple((channel, f"{channel.wavelength_nm:.0f}") for channel in CHANNELS)
     _ID_NAME = "MISHA LED Panels"
-    _PORTS = NAMED_PANELS
+    _PORTS = ORIGINAL_PANELS
     _BACKEND = "misha"
     _MODEL = "MISHA"
 

@@ -404,6 +404,13 @@ UNNAMED = PortInfo(
     description="CP2102N USB to UART Bridge Controller",
 )
 ARDUINO = PortInfo("/dev/cu.usbmodem1", vid=0x2341, pid=0x0043, serial_number="MISHA")
+VISNIR = PortInfo(
+    "/dev/cu.usbserial-150",
+    vid=0x10C4,
+    pid=0xEA60,
+    serial_number="MISHA_VISNIR_1a2b3c4d",
+    description="MISHA LED Panels (VIS-NIR)",
+)
 
 
 def attach(monkeypatch, boards):
@@ -518,3 +525,33 @@ def test_reopening_without_a_port_sticks_to_the_panel_it_found(monkeypatch):
     attach(monkeypatch, {OTHER_NAMED: untouched()})
     with pytest.raises(DeviceNotFound, match="MISHA_3f9a2c7e"):
         light.open()
+
+
+def test_each_led_set_discovers_only_its_own_panels(monkeypatch):
+    attach(
+        monkeypatch,
+        {NAMED: untouched(), VISNIR: untouched(), UNNAMED: untouched()},
+    )
+    assert [info.serial_number for info in MishaLight.discover()] == ["MISHA_3f9a2c7e"]
+    assert MishaVisNirLight.discover() == [
+        DeviceInfo(
+            "misha-visnir", "MISHA VIS-NIR", VISNIR.device, "MISHA_VISNIR_1a2b3c4d"
+        )
+    ]
+
+
+def test_open_without_a_port_picks_its_own_led_set(monkeypatch):
+    attach(
+        monkeypatch,
+        {NAMED: untouched(), VISNIR: ScriptedSerial(respond=MishaFirmware("visnir"))},
+    )
+    with MishaLight() as light:
+        assert light.info.address == NAMED.device
+    with MishaVisNirLight() as light:
+        assert light.info.address == VISNIR.device
+
+
+def test_visnir_open_without_a_port_fails_when_none_is_attached(monkeypatch):
+    attach(monkeypatch, {NAMED: untouched()})
+    with pytest.raises(DeviceNotFound, match="no named MISHA VIS-NIR panel"):
+        MishaVisNirLight().open()

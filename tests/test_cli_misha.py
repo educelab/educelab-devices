@@ -87,3 +87,65 @@ def test_level_must_be_a_fraction_above_zero(level, capsys):
     with pytest.raises(SystemExit) as info:
         main(["misha", "--level", level])
     assert info.value.code == 2
+
+
+VISNIR_PANEL = PortInfo(
+    "/dev/cu.usbserial-MISHA_VISNIR_1a2b3c4d",
+    vid=0x10C4,
+    pid=0xEA60,
+    serial_number="MISHA_VISNIR_1a2b3c4d",
+)
+
+
+@pytest.fixture
+def visnir_panel(monkeypatch):
+    firmware = MishaFirmware("visnir")
+    fake = ScriptedSerial(respond=firmware)
+    monkeypatch.setattr(misha, "HANDSHAKE_TIMEOUT_S", 0.05)
+    monkeypatch.setattr(_serial, "list_ports", lambda: [VISNIR_PANEL])
+    monkeypatch.setattr(
+        misha,
+        "_default_transport",
+        lambda port: SerialTransport(
+            port, baudrate=9600, timeout=0.05, opener=fake.open
+        ),
+    )
+    return fake, firmware
+
+
+def test_a_visnir_panel_is_checked_as_one(visnir_panel, capsys):
+    fake, firmware = visnir_panel
+    assert main(["misha", "--dwell", "0"]) == 0
+    out = capsys.readouterr().out
+    assert "MISHA VIS-NIR at" in out
+    assert "white at 25%: ok" in out
+    lit = [line for line in fake.written if line.endswith(",25")]
+    keys = [str(nm) for nm in misha.VISNIR_WAVELENGTHS_NM] + ["WHITE"]
+    assert lit == [f"{key},25" for key in keys]
+    assert firmware.lit == (0, 0)
+
+
+def test_a_visnir_serial_number_picks_the_visnir_class(visnir_panel, capsys):
+    args = ["misha", "--dwell", "0", "--serial-number", "misha_visnir_1a2b3c4d"]
+    assert main(args) == 0
+    assert "MISHA VIS-NIR at" in capsys.readouterr().out
+
+
+def test_visnir_flag_picks_the_visnir_class_for_a_port(visnir_panel, capsys):
+    assert main(["misha", "--dwell", "0", "--port", "COM7", "--visnir"]) == 0
+    assert "MISHA VIS-NIR at COM7" in capsys.readouterr().out
+
+
+def test_a_port_is_opened_as_an_original_panel_and_never_retried(visnir_panel, capsys):
+    fake, _ = visnir_panel
+    assert main(["misha", "--dwell", "0", "--port", "COM7"]) == 1
+    assert "MishaVisNirLight" in capsys.readouterr().err
+    assert fake.written == ["ID"]
+
+
+def test_help_names_both_led_sets(capsys):
+    with pytest.raises(SystemExit):
+        main(["misha", "--help"])
+    out = capsys.readouterr().out
+    assert "--visnir" in out
+    assert "VIS-NIR" in out and "original" in out

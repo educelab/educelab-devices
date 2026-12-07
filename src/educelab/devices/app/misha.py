@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 # Imported where it's used, so other subcommands don't load the driver.
 if TYPE_CHECKING:
-    from educelab.devices.lights.misha import MishaLight
+    from educelab.devices.lights.misha import MishaLight, MishaVisNirLight
 
 
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
@@ -14,12 +14,21 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         "misha",
         help="light each band of a MISHA panel in turn",
         description="Identify a MISHA panel, light each band in turn and check that "
-        "the panel reports it, then turn everything off. Without --port or "
-        "--serial-number, uses the one named panel attached.",
+        "the panel reports it, then turn everything off. Works with either LED "
+        "set: original (365-940 nm) or VIS-NIR (420-1040 nm and white). The LED "
+        "set is taken from the panel's serial number (MISHA_VISNIR_... for "
+        "VIS-NIR); use --visnir for a port or an unnamed VIS-NIR panel. Without "
+        "--port or --serial-number, uses the one named panel attached.",
     )
     where = parser.add_mutually_exclusive_group()
     where.add_argument("--port", help="serial port, e.g. COM3 or /dev/ttyUSB0")
     where.add_argument("--serial-number", help="USB serial number, e.g. MISHA_2108d7a8")
+    parser.add_argument(
+        "--visnir",
+        action="store_true",
+        help="the panel has the VIS-NIR LED set (default: from its serial number, "
+        "or original)",
+    )
     parser.add_argument(
         "--level",
         type=_level,
@@ -47,9 +56,8 @@ def _level(text: str) -> float:
 
 
 def run(args: argparse.Namespace) -> int:
-    from educelab.devices.lights.misha import MishaLight
-
-    light = MishaLight(args.port, serial_number=args.serial_number)
+    light_class = _led_set(args)
+    light = light_class(args.port, serial_number=args.serial_number)
     mismatches = 0
     with light:
         info = light.info
@@ -73,7 +81,30 @@ def run(args: argparse.Namespace) -> int:
     return 1 if mismatches else 0
 
 
-def _lit(light: "MishaLight") -> str:
+def _led_set(args: argparse.Namespace) -> "type[MishaLight | MishaVisNirLight]":
+    """The class for the panel's LED set. A wrong guess is refused on opening,
+    and never retried with the other class."""
+    from educelab.devices._serial import find_ports
+    from educelab.devices.lights.misha import (
+        NAMED_PANELS,
+        MishaLight,
+        MishaVisNirLight,
+    )
+
+    if args.visnir:
+        return MishaVisNirLight
+    if args.serial_number is not None:
+        names = [args.serial_number]
+    elif args.port is not None:
+        names = []
+    else:
+        names = [port.serial_number or "" for port in find_ports(NAMED_PANELS)]
+    if names and all("visnir" in name.casefold() for name in names):
+        return MishaVisNirLight
+    return MishaLight
+
+
+def _lit(light: "MishaLight | MishaVisNirLight") -> str:
     for channel in light.channels:
         level = light.level(channel.id)
         if level:

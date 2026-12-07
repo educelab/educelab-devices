@@ -99,9 +99,9 @@ def test_calibration_pattern_marks_edges_start_and_millimetres():
 def test_edges_prints_the_edge_pattern_across_the_head(usb, capsys):
     assert main(["ptouch", "edges"]) == 0
     [job] = usb.printers[0].jobs
-    assert np.array_equal(job.pages[0].dots(), edge_pattern(8, 90))
+    assert np.array_equal(job.pages[0].dots(), edge_pattern(8, 91))
     out = capsys.readouterr().out
-    assert "dot 8 + k" in out and "dot 90 + k" in out
+    assert "dot 8 + k" in out and "dot 91 + k" in out
 
 
 def test_edges_without_a_cassette_fails(usb, capsys):

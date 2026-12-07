@@ -82,15 +82,15 @@ For the role and driver:
 - [x] Task 3.4: Tests, then sending: write the job, read the status endpoint until "printing completed" or an error, with timeouts that scale with job length and link to the hardware doc.
 - [x] Task 3.5: `PTouchPrinter` passes the printer contract on the fake.
   - Sending drains queued messages, requests status (skipping stale phase changes), then writes each job while a reader thread empties the status endpoint, and waits for one "printing completed" per label. Whether that thread fixes the missing completions seen with 4.9 KB jobs in Phase 1 is owed to the hardware run.
-  - 12 mm geometry uses dots 14–93 (80), one dot inside each end of the measured 13–94 (±2). *Superseded 2026-12-07 by the edges run: 13–95 (83).* 6, 9 and 18 mm follow Brother's PT-P750W print heights, marked assumed.
+  - 12 mm geometry uses dots 14–93 (80), one dot inside each end of the measured 13–94 (±2). *Superseded 2026-12-07 by the edges run: 13–96 (84).* 6, 9 and 18 mm follow Brother's PT-P750W print heights, marked assumed.
   - Opening with no cassette succeeds, so `media()` can report `None` as the role requires; Task 4.2 decides what other printer errors do at open.
 
 ### Hardware runs owed
 
 - `pytest -m hardware` printer contract on the PT-1950/1960, 12 mm tape (Task 6.1).
 - A 2-label `CutMode.END` batch over 4 KB (e.g. two 25 mm labels): both labels print and both "printing completed" messages arrive with the reader thread.
-- [x] **Before Phase 5 removes `pt.py`:** `uv run docs/hardware/pt-1950/pt.py edges` on 12 mm tape (white if possible), cover closed. Read with the leader on the left; step k (counted from 0, long ticks at 0, 5 and 10) is dot 8 + k on the top edge and dot 90 + k on the bottom. The first fully visible top step and the last fully visible bottom step give the printable dots. If they are 13 and 94, `TAPE_GEOMETRY[12]` becomes 13–94 (82 dots); record the result in `pt-1950.md`, Geometry. Asked for by the maintainer (2026-12-04); the printer is away for a few days. *Run 2026-12-07: dots 13–96 print fully, 97 partly. The maintainer didn't need the cause of the partial dot looked into; the driver uses 13–95 (83 dots), the safer of the two options offered.*
-- `el-devices ptouch test` on 12 mm tape: row 0 and the last row land on the tape.
+- [x] **Before Phase 5 removes `pt.py`:** `uv run docs/hardware/pt-1950/pt.py edges` on 12 mm tape (white if possible), cover closed. Read with the leader on the left; step k (counted from 0, long ticks at 0, 5 and 10) is dot 8 + k on the top edge and dot 90 + k on the bottom. The first fully visible top step and the last fully visible bottom step give the printable dots. If they are 13 and 94, `TAPE_GEOMETRY[12]` becomes 13–94 (82 dots); record the result in `pt-1950.md`, Geometry. Asked for by the maintainer (2026-12-04); the printer is away for a few days. *Run 2026-12-07: dots 13–96 print fully, 97 partly. The maintainer didn't need the cause of the partial dot looked into. The driver first used 13–95 (83); after the calibration strip showed a clear gap at the bottom edge, the maintainer chose 13–96 (84 dots) to print edge to edge and leave cropping risk to each use.*
+- [x] `el-devices ptouch test` on 12 mm tape: row 0 and the last row land on the tape. *2026-12-07, at 83 dots: both lines on the tape, ticks 5 mm apart, bar solid.*
 
 ### Verification
 

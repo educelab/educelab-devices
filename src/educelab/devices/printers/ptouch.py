@@ -81,13 +81,13 @@ class TapeGeometry:
     verified: bool
 
 
-# pt-1950.md, Geometry. Dots 13-96 printed fully on 12 mm tape; 96 lies within
-# about a dot of the edge, so it is kept back. The other widths use the print
-# heights in Brother's PT-P750W reference (another model), centred where 12 mm is.
+# pt-1950.md, Geometry. Dots 13-96 printed fully on 12 mm tape, edge to edge.
+# The other widths use the print heights in Brother's PT-P750W reference
+# (another model), centred where 12 mm is.
 TAPE_GEOMETRY = {
     6: TapeGeometry(first_dot=39, dots=32, verified=False),
     9: TapeGeometry(first_dot=30, dots=50, verified=False),
-    12: TapeGeometry(first_dot=13, dots=83, verified=True),
+    12: TapeGeometry(first_dot=13, dots=84, verified=True),
     18: TapeGeometry(first_dot=0, dots=112, verified=False),
 }
 

@@ -3,7 +3,7 @@
 **Track ID:** misha-visnir_20261207
 **Spec:** [spec.md](./spec.md)
 **Created:** 2026-12-07
-**Status:** [ ] Not Started
+**Status:** [~] In Progress
 
 ## Overview
 
@@ -13,8 +13,8 @@ The firmware comes first, then the driver, CLI and discovery, then the docs. All
 
 ## Phase 1: Firmware
 
-- [ ] Task 1.1: Fake firmware first: `tests/fakes/misha.py` takes an LED set (original or VIS-NIR), with `1040`, `WHITE`, `STATE` answering `OK WHITE,<percent>`, and the VIS-NIR `ID` name. Add tests for the fake.
-- [ ] Task 1.2: `MISHA.ino` 2.1.0: band table of key → position mask, plus device name. `MISHA_LED_SET_VISNIR` selects VIS-NIR (default original). Track the lit band by table entry, and match `WHITE` as a word before numbers.
+- [x] Task 1.1: Fake firmware first: `tests/fakes/misha.py` takes an LED set (original or VIS-NIR), with `1040`, `WHITE`, `STATE` answering `OK WHITE,<percent>`, and the VIS-NIR `ID` name. Add tests for the fake.
+- [~] Task 1.2: `MISHA.ino` 2.1.0: band table of key → position mask, plus device name. `MISHA_LED_SET_VISNIR` selects VIS-NIR (default original). Track the lit band by table entry, and match `WHITE` as a word before numbers.
 - [ ] Task 1.3: Compile both LED sets with `arduino-cli` (the define, and `--build-property`).
 - [ ] Task 1.4: Firmware README: choosing the LED set in the IDE and with `arduino-cli`, the wrong-set warning, the VIS-NIR commands, and a 2.1.0 history entry.
 

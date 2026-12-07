@@ -12,7 +12,7 @@ from educelab.devices.errors import (
 )
 from educelab.devices.lights import misha
 from educelab.devices.lights.misha import MishaLight
-from fakes.misha import IDENTITY, MishaFirmware
+from fakes.misha import IDENTITY, VISNIR_IDENTITY, MishaFirmware
 from fakes.serial_port import ScriptedSerial
 
 
@@ -66,6 +66,32 @@ def test_firmware_emulation_matches_the_documented_protocol():
     assert firmware("STATE") == ["OK 590,50"]
     firmware("OFF")
     assert firmware("STATE") == ["OK 0,0"]
+
+
+def test_original_firmware_emulation_knows_no_visnir_keys():
+    firmware = MishaFirmware()
+    assert firmware("1040,50") == ["ERR unknown wavelength"]
+    assert firmware("WHITE,50") == ["ERR invalid command"]
+
+
+def test_visnir_firmware_emulation_matches_the_documented_protocol():
+    firmware = MishaFirmware("visnir")
+    assert firmware("ID") == [VISNIR_IDENTITY]
+    for nm in (365, 385, 395):
+        assert firmware(f"{nm},50") == ["ERR unknown wavelength"]
+    assert firmware("FOO,50") == ["ERR invalid command"]
+    assert firmware("1040,50") == ["OK"]
+    assert firmware("STATE") == ["OK 1040,50"]
+    assert firmware("white , 40") == ["OK"]
+    assert firmware("STATE") == ["OK WHITE,40"]
+    assert firmware("1040,0") == ["OK"]
+    assert firmware("STATE") == ["OK WHITE,40"]
+    assert firmware("WHITE,101") == ["ERR intensity out of range"]
+    assert firmware("White,0") == ["OK"]
+    assert firmware("STATE") == ["OK 0,0"]
+    firmware("420,10")
+    assert firmware("0,0") == ["OK"]
+    assert firmware.lit == (0, 0)
 
 
 # Opening

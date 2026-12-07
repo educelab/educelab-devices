@@ -504,7 +504,8 @@ Everything is checked before anything is sent: a bad image or cut raises `TypeEr
 `ValueError` and prints nothing. If the printer fails partway, `PrintError.printed`
 says how many images it confirmed. At least that many came out, so a batch can be
 resumed from `images[error.printed:]`, at the risk of a duplicate where the printer
-confirms only whole batches.
+confirms only whole batches. A `DeviceTimeout` or `NotConnected` partway carries no
+count: how much printed is unknown, so check the output before resuming.
 
 ### Settings
 

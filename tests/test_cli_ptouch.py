@@ -36,6 +36,18 @@ def test_status_picks_a_printer_by_serial_number(usb, capsys):
     assert "serial B7H291720" in capsys.readouterr().out
 
 
+def test_bare_command_takes_a_serial_number(usb, capsys):
+    usb.printers.append(FakePTouch("B7H291720"))
+    assert main(["ptouch", "--serial-number", "B7H291720"]) == 0
+    assert "serial B7H291720" in capsys.readouterr().out
+
+
+def test_serial_number_before_the_action_is_kept(usb, capsys):
+    usb.printers.append(FakePTouch("B7H291720"))
+    assert main(["ptouch", "--serial-number", "B7H291720", "status"]) == 0
+    assert "serial B7H291720" in capsys.readouterr().out
+
+
 def test_two_printers_need_a_serial_number(usb, capsys):
     usb.printers.append(FakePTouch("B7H291720"))
     assert main(["ptouch"]) == 1

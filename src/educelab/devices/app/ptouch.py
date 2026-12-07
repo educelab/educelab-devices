@@ -23,7 +23,8 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         description="Check a Brother PT-1950/1960. Without an action, shows the "
         "one printer attached and its tape.",
     )
-    parser.set_defaults(func=_status, serial_number=None)
+    parser.set_defaults(func=_status)
+    _add_serial_number(parser, default=None)
     actions = parser.add_subparsers(title="actions", metavar="ACTION")
 
     actions.add_parser("list", help="list attached printers").set_defaults(func=_list)
@@ -54,9 +55,13 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     edges.set_defaults(func=_edges)
 
 
-def _add_serial_number(parser: argparse.ArgumentParser) -> None:
+def _add_serial_number(
+    parser: argparse.ArgumentParser, default: object = argparse.SUPPRESS
+) -> None:
+    # Actions suppress their default, so one given before the action survives.
     parser.add_argument(
         "--serial-number",
+        default=default,
         help="the printer's USB serial number; needed when several are attached",
     )
 

@@ -21,7 +21,7 @@ backend is used:
 
 | Extra | Backend | Added by |
 |-------|---------|----------|
-| `serial` | MISHA, XLC2 lights, X-Carve (pyserial) | MISHA lights track |
+| `serial` | MISHA (original and VIS-NIR), XLC2 lights, X-Carve (pyserial) | MISHA lights track |
 | `foldio360` | Foldio360 turntable (bleak) | Foldio360 track |
 | `gphoto2` | DSLRs over gphoto2 (not on Windows) | gphoto2 camera track |
 | `acroname` | Acroname USB hubs (brainstem) | Acroname hub track |
@@ -65,6 +65,7 @@ what we know about each piece of hardware.
 ```shell
 el-devices discover              # list devices the installed backends can find
 el-devices misha                 # light each band of the attached MISHA panel
+el-devices misha --visnir --port COM3   # ...a VIS-NIR panel that isn't named
 el-devices spinnaker             # benchmark the attached Spinnaker cameras
 el-devices genicam --backend aravis   # ...or USB3 Vision cameras (aravis|gentl)
 el-devices simulate              # exercise every simulated device

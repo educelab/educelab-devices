@@ -23,6 +23,6 @@
 | [x] | [light-concurrency_20261119](./tracks/_archive/light-concurrency_20261119/index.md) | Light Channel Concurrency | 2026-11-19 | 2026-11-19 |
 | [x] | [color-cameras_20261119](./tracks/_archive/color-cameras_20261119/index.md) | Color GenICam Cameras | 2026-11-19 | 2026-11-20 |
 | [x] | [cm3-exposure_20261120](./tracks/_archive/cm3-exposure_20261120/index.md) | Exposure Integrity Across Capture Modes | 2026-11-20 | 2026-12-04 |
-| [~] | [label-printer_20261204](./tracks/label-printer_20261204/index.md) | Printers and the Brother PT-1950/1960 | 2026-12-04 | 2026-12-04 |
+| [x] | [label-printer_20261204](./tracks/label-printer_20261204/index.md) | Printers and the Brother PT-1950/1960 | 2026-12-04 | 2026-12-07 |
 
 <!-- Tracks registered by /conductor:new-track. Planned order is in product.md. -->

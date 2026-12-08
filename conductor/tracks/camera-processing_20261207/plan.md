@@ -43,8 +43,20 @@ CM3-U3-50S5M, the CM3-U3-31S4C and the IDS, on a known USB 3 cable.
   - Done as `probe/probe.py`, with checks `nodes`, `black`, `processing` and `chunks`.
     Smoke-tested against the fake GenICam cameras only. Chunk reads through each
     backend's API are untried until Task 1.2.
-- [ ] Task 1.2: Run it on the three cameras through each backend available on the lab
+- [~] Task 1.2: Run it on the three cameras through each backend available on the lab
   machines.
+  - Scope changed (maintainer, 2026-12-08): one run on the Mac, with whatever is
+    plugged into the rig: the IDS (`4110091493`), the 31S4C (`19299005`) and one
+    50S5M (`20298452`) of five. Every check ran through Aravis; chunks also ran
+    through Spinnaker and GenTL, and nodes through Spinnaker, since those are what
+    differ by backend.
+  - The first runs left processing nodes changed, and the restore was rewritten:
+    the checks now write only feature nodes, never raw registers; a switched-off
+    value is written with its switch on for the moment; values an auto mode picks
+    are left alone; and a second walk of the formats reports anything still
+    different. The 31S4C and 50S5M were put back by hand (the 31S4C's sharpening,
+    SharpnessAuto, Hue and defect-correction registers; `UserSetLoad` Default on
+    both) and checked against the first run's baseline.
 - [ ] Task 1.3: Write up the results here under Probe results, and in the hardware docs.
 
 ### Decision stop

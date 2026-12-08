@@ -8,7 +8,7 @@ Checks, from the track's plan:
 
     nodes       every black level, processing, chunk and sensor-size node, with
                 its access, value and range in each pixel format, and the nodes
-                each one refers to in the camera's XML (saved as camera.xml)
+                each one refers to in the camera's XML (saved as <serial>.xml)
     black       (a) dark frames with the cap on at several BlackLevel values in
                 each format, beside every BlackLevel node and chunk BlackLevel;
                 exposure and gain at the opening BlackLevel; then, cap off, a
@@ -20,12 +20,14 @@ Checks, from the track's plan:
                 what each backend reads from each frame, the exposure each frame
                 reports after a write, and what chunk mode costs
     all         nodes, processing, chunks, then black
+    restore     nothing; with --baseline DIR, puts the cameras back as an
+                earlier run found them
 
 Every camera listed (or attached) opens, and each check runs on each in turn.
 The black check asks for the caps to go on, then off; --yes skips the prompts.
 Processing and chunks want a dim, still scene. Results go to
 probe/results/<time>-<check>/, with a summary printed as it runs. Nodes the
-probe writes are put back as found at the end.
+probe writes, and any other node that moved, are put back as found at the end.
 """
 
 import argparse
@@ -116,6 +118,18 @@ FALLBACK_NODES = (
     "DeviceLinkCurrentThroughput",
 )
 # Chunks the track wants (spec, Out of Scope), in ChunkSelector's names.
+# Raw registers and internals behind the features. The checks never write
+# these: a CM3 masks bits in them (it reports sharpening off in Bayer formats),
+# and a defect-correction register written once changes the correction type.
+RAW = re.compile(
+    r"Reg$|_Int$|_int$|_Inq|_Bit$|_Ctrl|Control$|Converter$|Address$|_Imp$|_Convert"
+)
+# Nodes restore leaves alone: those, live readings, the stream lock, and chunk
+# enables, which go back per selector entry.
+UNRESTORED = re.compile(
+    RAW.pattern + r"|Current|Temperature|PayloadSize|TLParamsLocked"
+    r"|^Chunk(?!ModeActive$|Selector$)"
+)
 WANTED_CHUNKS = ("ExposureTime", "Gain", "BlackLevel", "Timestamp")
 
 FRAMES = 4  # frames averaged per reading
@@ -621,42 +635,90 @@ class Cam:
 
     def take_baseline(self) -> None:
         """Read every node the probe might write, in every format."""
+        self.baseline = self.walk()
+
+    def walk(self) -> dict:
+        """Every family node in every format, from the opening format and in
+        the same order each time: a format change moves some values."""
+        found = {}
         names = family(self)
         for fmt in self.formats():
             self.set_format(fmt)
             for name in names:
                 value = self.read(name)
                 if value is not None and not str(value).startswith("error"):
-                    self.baseline[(fmt, name)] = value
+                    found[(fmt, name)] = value
         self.set_format(self.opened["pixel_format"])
+        return found
 
     def opening_value(self, name: str):
         """A node's value as found, in the format the camera opened in."""
         return self.baseline.get((self.opened["pixel_format"], name))
 
     def restore(self) -> list[str]:
-        """Put every node written back to its baseline in each format, twice
-        over, since a value can depend on a switch put back after it; the
-        opening format last. Returns what stayed different there."""
+        """Write back every feature that differs from its baseline, in each
+        format and twice over, since a value can depend on a switch put back
+        after it; the opening format last. Returns what still differs there."""
         if self.chunk_enables:
             for entry, enabled in self.chunk_enables.items():
                 if self.write("ChunkSelector", entry) in ("live", "paused"):
                     self.write("ChunkEnable", enabled)
         opening = self.opened["pixel_format"]
         formats = [f for f in self.formats() if f != opening] + [opening]
-        names = list(reversed(self.touched))
         for fmt in formats:
             self.set_format(fmt)
             for _ in range(2):
-                for name in names:
-                    value = self.baseline.get((fmt, name))
-                    if value is not None and self.read(name) != value:
-                        self.write(name, value)
+                for name, value in self.stale(fmt):
+                    self.put_back(name, value)
+        return self.residue()
+
+    def residue(self) -> list[str]:
+        """Walk the formats again and list every feature, in any format, that
+        differs from the baseline. Raw differences go to the log only."""
+        found = self.walk()
+        moved = {
+            f"{f} {n}": (found.get((f, n)), v)
+            for (f, n), v in self.baseline.items()
+            if found.get((f, n)) != v
+        }
+        self.log.write("residue", camera=self.name, moved=moved)
+        auto = {
+            n[: -len("Auto")]
+            for (_, n), v in self.baseline.items()
+            if n.endswith("Auto") and v != "Off"
+        }
         return [
-            f"{opening} {n}: {self.read(n)!r}, was {v!r}"
-            for n in names
-            if (v := self.baseline.get((opening, n))) is not None and self.read(n) != v
+            f"{f} {n}: {found.get((f, n))!r}, was {v!r}"
+            for (f, n), v in self.baseline.items()
+            if not UNRESTORED.search(n) and n not in auto and found.get((f, n)) != v
         ]
+
+    def stale(self, fmt: str) -> list[tuple[str, object]]:
+        """Features in the current format that differ from their baseline in
+        fmt. Leaves out raw registers, which the firmware masks (a CM3 reports
+        sharpening off in Bayer formats, and writing that back turns it off),
+        values an auto mode was choosing, and nodes that move by themselves."""
+        base = {n: v for (f, n), v in self.baseline.items() if f == fmt}
+        return [
+            (name, value)
+            for name, value in base.items()
+            if not UNRESTORED.search(name)
+            and base.get(f"{name}Auto") in (None, "Off")
+            and self.read(name) != value
+        ]
+
+    def put_back(self, name: str, value) -> None:
+        """Write a node, turning on its switch for the write if it's off."""
+        if self.write(name, value) in ("live", "paused"):
+            return
+        for switch, on in ((f"{name}Enabled", True), (f"{name}Auto", "Off")):
+            found = self.read(switch)
+            if found is None or found == on or str(found).startswith("error"):
+                continue
+            if self.write(switch, on) in ("live", "paused"):
+                self.write(name, value)
+                self.write(switch, found)
+                return
 
 
 # --- Node maps ------------------------------------------------------------------
@@ -737,15 +799,16 @@ def spinnaker_nodes(cam: Cam) -> dict[str, str]:
     return found
 
 
-def load_nodes(cam: Cam, log: Log) -> None:
-    """Fill cam.kinds and cam.refs from the node map, saving the XML."""
+def load_nodes(cam: Cam, log: Log, save: bool) -> None:
+    """Fill cam.kinds and cam.refs from the node map, saving the XML if asked."""
     try:
         xml = camera_xml(cam)
     except Exception as exc:  # noqa: BLE001
         log.write("note", camera=cam.name, text=f"no XML: {exc}")
         xml = None
     if xml:
-        (log.root / f"{cam.name}.xml").write_text(xml)
+        if save:
+            (log.root / f"{cam.name}.xml").write_text(xml)
         cam.kinds, cam.refs = xml_nodes(xml)
         return
     if cam.backend == "spinnaker":
@@ -797,6 +860,15 @@ def open_class(args):
     return cls, {}
 
 
+def recorded_baseline(root: Path, name: str) -> dict:
+    """The baseline an earlier run recorded for a camera."""
+    for line in (root / "setup.jsonl").read_text().splitlines():
+        record = json.loads(line)
+        if record.get("kind") == "baseline" and record.get("camera") == name:
+            return {tuple(key): value for key, value in record["baseline"]}
+    raise SystemExit(f"no baseline for {name} in {root}")
+
+
 class Rig:
     def __init__(self, args, log: Log) -> None:
         self.args = args
@@ -811,17 +883,20 @@ class Rig:
             camera.open()
             cam = Cam(camera, serial, log, args.backend)
             self.cams.append(cam)
-            load_nodes(cam, log)
+            load_nodes(cam, log, save=args.save_xml)
             for name in (
                 "pixel_format",
                 "ExposureAuto",
                 "GainAuto",
                 "exposure_time",
                 "gain",
+                "throughput_limit",
             ):
                 found = cam.setting(name)
                 cam.opened[name] = None if found is None else found.value
             cam.take_baseline()
+            if args.baseline:
+                cam.baseline = recorded_baseline(args.baseline, cam.name)
             log.write("baseline", camera=cam.name, baseline=list(cam.baseline.items()))
             info = camera.info
             log.write("opened", camera=cam.name, info=str(info), kinds=len(cam.kinds))
@@ -852,9 +927,14 @@ class Rig:
                         cam.set(auto, opened[auto])
                     elif opened[value] is not None:
                         cam.set(value, opened[value])
-                limit = opened.get("throughput_limit")
-                if limit is not None:
-                    cam.set("throughput_limit", limit)
+                # Format changes reset a CM3's limit to the format's maximum,
+                # which can sit below the value found at open.
+                limit, now = (
+                    opened.get("throughput_limit"),
+                    cam.setting("throughput_limit"),
+                )
+                if limit is not None and now is not None:
+                    cam.set("throughput_limit", min(limit, now.maximum))
                 for line in dict.fromkeys(left):
                     self.log.say(f"{cam}: not restored: {line}")
             except Exception as exc:  # noqa: BLE001 - put back what we can
@@ -1060,6 +1140,9 @@ def resets(cam: Cam, rig: Rig, names: list[str], formats: list[str]) -> None:
     ordered = sorted(names, key=lambda n: not n.endswith(("Enabled", "Enable", "Auto")))
     written = {}
     for name in ordered:
+        # A node a switch has just exposed has no baseline to go back to.
+        if (home, name) not in cam.baseline or RAW.search(name):
+            continue
         if cam.access(name) != "RW":
             continue
         if name.endswith("Auto"):
@@ -1273,10 +1356,13 @@ def check_chunks(rig: Rig) -> None:
             stopped = cam.access("ChunkModeActive")
         rig.log.say(f"{cam}: ChunkModeActive {stopped} stopped")
         live_write(cam, rig)
+        # Cost and trials run in one format, so on and off compare.
+        home = next((f for f in ("Mono16", "RGB8") if f in cam.formats()), None)
+        if home:
+            cam.set_format(home)
         cam.set("exposure_time", cam.shortest_exposure())
         limit = cam.setting("throughput_limit")
         if limit is not None:
-            cam.opened.setdefault("throughput_limit", limit.value)
             cam.set("throughput_limit", limit.maximum)
         cost = {"off": free_running_rate(cam)}
         # Every chunk on, to see what each frame carries.
@@ -1306,9 +1392,8 @@ def check_chunks(rig: Rig) -> None:
         wanted = [n for n in WANTED_CHUNKS if n in entries]
         enable_chunks(cam, rig, wanted)
         cam.watch_chunks(wanted)
-        fmt = next((f for f in ("Mono16", "RGB8") if f in cam.formats()), None)
-        if fmt:
-            cam.set_format(fmt)
+        if home:
+            cam.set_format(home)
         cam.set("exposure_time", cam.shortest_exposure())
         cost["on"] = free_running_rate(cam)
         rig.log.write("cost", camera=cam.name, wanted=wanted, cost=cost)
@@ -1406,11 +1491,16 @@ def exposure_trials(cam: Cam, rig: Rig) -> None:
     )
 
 
+def check_restore(rig: Rig) -> None:
+    """Nothing: closing does the work, from --baseline if given."""
+
+
 CHECKS = {
     "nodes": check_nodes,
     "processing": check_processing,
     "chunks": check_chunks,
     "black": check_black,
+    "restore": check_restore,
 }
 
 
@@ -1432,14 +1522,21 @@ def main() -> int:
     )
     parser.add_argument("--yes", action="store_true", help="don't stop for the caps")
     parser.add_argument("--out", type=Path, help="results folder")
+    parser.add_argument(
+        "--baseline",
+        type=Path,
+        help="an earlier run's results folder, to restore its baseline on close",
+    )
     args = parser.parse_args()
-    checks = list(CHECKS) if args.check == "all" else args.check.split(",")
+    every = [c for c in CHECKS if c != "restore"]
+    checks = every if args.check == "all" else args.check.split(",")
     unknown = [c for c in checks if c not in CHECKS]
     if unknown:
         parser.error(f"unknown checks {unknown}; choose from {', '.join(CHECKS)}, all")
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
     name = f"{stamp}-{args.backend}-{'-'.join(checks)}"
     log = Log(args.out or HERE / "results" / name)
+    args.save_xml = "nodes" in checks
     log.write("args", args=vars(args), argv=sys.argv)
     rig = Rig(args, log)
     failed = False

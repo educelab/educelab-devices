@@ -9,6 +9,7 @@ from fakes.genicam import (
     FakeBackend,
     FakeCamera,
     FakeCameraError,
+    FrameSpec,
     cm3_31s4c,
     cm3_50s5m,
     frame_bytes,
@@ -346,3 +347,62 @@ def test_auto_sharpness_picks_again_after_a_format_change():
     before = camera.get("Sharpness")
     camera.write("PixelFormat", "Mono16")
     assert camera.get("Sharpness") != before
+
+
+# --- Chunk data (camera-processing_20261207 probe) ----------------------------
+
+
+def chunk_mode(camera: FakeCamera, *names: str) -> None:
+    camera.write("ChunkModeActive", True)
+    for name in names:
+        camera.write("ChunkSelector", name)
+        camera.write("ChunkEnable", True)
+
+
+def test_a_cm3_sends_the_chunks_enabled_in_chunk_mode():
+    camera = cm3_50s5m(auto=False, black_level=True)
+    camera.open()
+    camera.write("ExposureTime", 2000.0)
+    chunk_mode(camera, "ExposureTime", "Gain", "BlackLevel", "Timestamp")
+    camera.start()
+    frame = camera.next_frame()
+    assert frame.chunks == {
+        "ExposureTime": 2000.0,
+        "Gain": camera.get("Gain"),
+        "BlackLevel": 5.859375,
+        "Timestamp": frame.timestamp_ns,
+    }
+
+
+def test_frames_carry_no_chunks_outside_chunk_mode():
+    camera = cm3_50s5m(auto=False)
+    camera.open()
+    camera.start()
+    assert camera.next_frame().chunks == {}
+
+
+def test_chunk_mode_is_written_only_while_stopped():
+    camera = cm3_50s5m(auto=False)
+    camera.open()
+    camera.start()
+    assert camera.access("ChunkModeActive") == "RO"
+    camera.stop()
+    assert camera.access("ChunkModeActive") == "RW"
+
+
+def test_a_frame_can_lack_a_chunk_or_carry_an_older_exposure():
+    camera = cm3_50s5m(auto=False)
+    camera.open()
+    camera.write("ExposureTime", 200_000.0)
+    chunk_mode(camera, "ExposureTime", "Gain")
+    camera.queue_frames(FrameSpec(exposure_us=2000.0, missing_chunks=("Gain",)))
+    camera.start()
+    frame = camera.next_frame()
+    assert frame.chunks == {"ExposureTime": 2000.0}
+    assert frame.exposure_us == 2000.0
+
+
+def test_the_ids_has_no_chunks():
+    camera = ids_u3_36p()
+    camera.open()
+    assert not camera.has("ChunkModeActive")

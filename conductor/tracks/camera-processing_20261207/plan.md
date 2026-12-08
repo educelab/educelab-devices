@@ -191,7 +191,7 @@ Phase 3 notes:
 
 ## Phase 4: Chunk data (#56)
 
-- [ ] Task 4.1: Fake: chunks, including frames with a chunk missing.
+- [x] Task 4.1: Fake: chunks, including frames with a chunk missing.
 - [ ] Task 4.2: Contract: a frame's exposure and start time come from chunks where
   offered. The existing guess stays for cameras without them.
 - [ ] Task 4.3: Core and backends: turn chunk mode on and read the chunks, per the

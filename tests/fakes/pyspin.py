@@ -100,6 +100,7 @@ _STREAM_BUFFER_MODES = (
 NODE_MAP_ONLY = frozenset(
     {
         "AcquisitionFrameRateAuto",
+        "ChunkSelector",
         "GammaEnabled",
         "HueEnabled",
         "Hue",

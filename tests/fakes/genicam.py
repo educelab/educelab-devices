@@ -55,6 +55,22 @@ Kind = Literal["float", "int", "string", "enum", "command", "bool"]
 Access = Literal["RW", "RO", "WO", "NA"]
 ErrorKind = Literal["not_found", "access", "range", "timeout", "state", "busy"]
 
+# The CM3's ChunkSelector entries (usb3-vision.md, Chunk data).
+CHUNK_ENTRIES = (
+    "Image",
+    "CRC",
+    "FrameCounter",
+    "OffsetX",
+    "OffsetY",
+    "Width",
+    "Height",
+    "ExposureTime",
+    "Gain",
+    "BlackLevel",
+    "PixelFormat",
+    "Timestamp",
+)
+
 ENUMS = {
     "ExposureAuto": ("Off", "Once", "Continuous"),
     "GainAuto": ("Off", "Once", "Continuous"),
@@ -68,6 +84,7 @@ ENUMS = {
     "BalanceWhiteAuto": ("Off", "Once", "Continuous"),
     "BalanceRatioSelector": ("Red", "Blue"),
     "SharpnessAuto": ("Off", "Once", "Continuous"),
+    "ChunkSelector": CHUNK_ENTRIES,
     "PixelColorFilter": ("None", "BayerRG", "BayerGB", "BayerGR", "BayerBG"),
     "U3VCurrentSpeed": ("LowSpeed", "FullSpeed", "HighSpeed", "SuperSpeed"),
 }
@@ -141,6 +158,7 @@ def log_scene(width: int, height: int) -> npt.NDArray[np.float64]:
 # The CM3-U3-50S5M's PixelFormat entries (spinnaker.md).
 CM3_50S5M_FORMATS = ("Mono8", "Mono12Packed", "Mono12p", "Mono16")
 
+
 # The CM3-U3-31S4C's PixelFormat entries, in its order (spinnaker.md).
 CM3_31S4C_FORMATS = (
     "Mono8",
@@ -208,6 +226,7 @@ def cm3_31s4c(
     options.setdefault("white_balance", True)
     processed = [f for f in CM3_31S4C_FORMATS if not f.startswith("Bayer")]
     options.setdefault("sharpness", processed)
+    options.setdefault("chunks", True)
     options.setdefault(
         "processing",
         {
@@ -239,6 +258,7 @@ def cm3_50s5m(
     options.setdefault("without", ("DeviceLinkSpeed",))
     deeper = ("Mono12Packed", "Mono12p", "Mono16")
     options.setdefault("sharpness", deeper)
+    options.setdefault("chunks", True)
     options.setdefault(
         "processing",
         {"gamma": deeper, "sharpness": deeper, "defect": CM3_50S5M_FORMATS},
@@ -302,10 +322,15 @@ class FrameSpec:
         timestamp_ns: The device timestamp, or None to stamp it as a fresh
             frame (end of exposure, now or at the pending trigger).
         status: Whether the frame arrived whole.
+        exposure_us: The exposure the frame integrated, e.g. the one before a
+            write for a frame in flight at it (#56); None for the node's.
+        missing_chunks: Chunks left out of the frame, though enabled.
     """
 
     timestamp_ns: int | None = None
     status: BufferStatus = BufferStatus.COMPLETE
+    exposure_us: float | None = None
+    missing_chunks: tuple[str, ...] = ()
 
 
 @dataclass(eq=False)
@@ -322,6 +347,9 @@ class FakeFrame:
     # The exposure the sensor integrated, which a known fault can make differ
     # from the node.
     exposure_us: float = 0.0
+    # Chunk values by ChunkSelector entry, in the nodes' units; empty outside
+    # chunk mode.
+    chunks: dict[str, Any] = field(default_factory=dict)
     released: bool = False
 
     # Written over a buffer's pixels when it is released.
@@ -406,6 +434,11 @@ class FakeCamera:
             ceiling in each state, cut silently as the camera does, and its
             known faults. Replaces ``rate_auto``, ``rate_caps_exposure`` and
             ``limit_shrinks``.
+        chunks: Add the CM3's chunk nodes (``ChunkModeActive``, off and
+            writable only while stopped, and ``ChunkEnable`` behind
+            ``ChunkSelector``). In chunk mode each frame carries its enabled
+            ``ExposureTime``, ``Gain``, ``BlackLevel``, ``Timestamp`` and
+            ``FrameCounter`` chunks. The CM3 factories add them.
         processing: The CM3's processing nodes, by group, each with the formats
             that offer it (spinnaker.md, Color): ``"gamma"`` (``GammaEnabled``,
             off, and ``Gamma``), ``"sharpness"`` (``SharpnessAuto``, on
@@ -473,6 +506,7 @@ class FakeCamera:
         color_filter: str | None = None,
         white_balance: bool = False,
         processing: Mapping[str, Iterable[str]] | None = None,
+        chunks: bool = False,
         black_level: str | None = None,
         timing: "Timing | None" = None,
         scene: float | npt.NDArray[Any] | None = None,
@@ -749,6 +783,17 @@ class FakeCamera:
                     4.0,
                     access=unless_mono(when_off("BalanceWhiteAuto")),
                     selector="BalanceRatioSelector",
+                ),
+            ]
+        if chunks:
+            nodes += [
+                Node("ChunkModeActive", "bool", False, access=unless_streaming),
+                enum("ChunkSelector", "Image"),
+                Node(
+                    "ChunkEnable",
+                    "bool",
+                    {e: e == "Image" for e in CHUNK_ENTRIES},
+                    selector="ChunkSelector",
                 ),
             ]
         if processing:
@@ -1089,6 +1134,9 @@ class FakeCamera:
         exposure_us = (
             self.get(self.exposure_node) if self.has(self.exposure_node) else 0
         )
+        if spec.exposure_us is not None:
+            exposure_us = spec.exposure_us
+        set_exposure_us = exposure_us
         exposure_us *= self._round_trip_factor()
         if timestamp is None:
             timestamp = fresh + round(exposure_us * 1000)
@@ -1114,12 +1162,33 @@ class FakeCamera:
             pixels,
             arrival_ns,
             exposure_us,
+            self._chunks(set_exposure_us, timestamp, spec.missing_chunks),
         )
         self.held.append(frame)
         self.frame_handed_out_at = time.perf_counter()
         return frame
 
     # --- Internals ----------------------------------------------------------------
+
+    def _chunks(
+        self, exposure_us: float, timestamp: int, missing: tuple[str, ...]
+    ) -> dict[str, Any]:
+        """The chunks a frame carries: those enabled, in chunk mode."""
+        if not (self.has("ChunkModeActive") and self.get("ChunkModeActive")):
+            return {}
+        values = {
+            "ExposureTime": exposure_us,
+            "Gain": self.get("Gain") if self.has("Gain") else None,
+            "BlackLevel": self.get("BlackLevel") if self.has("BlackLevel") else None,
+            "Timestamp": timestamp,
+            "FrameCounter": self.frames_grabbed,
+        }
+        enabled = self.nodes["ChunkEnable"].value
+        return {
+            name: value
+            for name, value in values.items()
+            if enabled.get(name) and name not in missing and value is not None
+        }
 
     def _node(self, name: str) -> Node:
         try:

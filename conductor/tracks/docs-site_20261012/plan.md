@@ -13,7 +13,11 @@ First the setup steps scattered through the docs are collected into one inventor
 
 ## Owed to the maintainer
 
-_Filled in as phases finish._
+- **Phase 2, Linux machine:**
+  - Run `el-devices setup install-rules`: first without root (it should print the sudo command), then with the printed command.
+  - Then check that a FLIR camera, the Acroname hub and the PT-1950 open without root.
+  - Check that `cat /sys/module/usbcore/parameters/usbfs_memory_mb` reads 1000, and still does after a reboot (the `tmpfiles.d` line).
+  - Record `modinfo usbcore` (built in, or a module?) and `udevadm verify /etc/udev/rules.d/70-educelab-devices.rules`.
 
 ## Phase 1: Inventory and design
 
@@ -56,17 +60,23 @@ Collect every setup step that exists today and settle the spec's open questions.
   - **Deviation: `tmpfiles.d`, not `modprobe.d`.** Fedora and Ubuntu build `usbcore` into the kernel, which never reads `modprobe.d` options for it. A `tmpfiles.d` line writes the sysfs parameter at every boot either way. (A; check `modinfo usbcore` on the Linux run.)
   - **Deviation: `ATTR`, not the docs' `ATTRS`.** `ATTRS{idVendor}=="24ff"` also matches parent devices, so every device plugged into an Acroname hub would become world-writable.
   - Both files are in the wheel (`educelab/devices/app/_files/`).
-- [ ] Task 2.3: Write tests for `el-devices setup install-rules`:
+- [x] Task 2.3: Write tests for `el-devices setup install-rules`:
   - it writes the files and reloads udev as root;
   - without root it prints the `sudo` command and writes nothing;
   - it refuses on macOS and Windows.
 
   Use a fake filesystem root and a fake command runner.
-- [ ] Task 2.4: Implement `install-rules`.
+  - `tests/test_setup_install_rules.py`, against `tests/fakes/machine.py`. The design's testing seam is `app/_machine.py`'s `Machine`.
+- [x] Task 2.4: Implement `install-rules`.
+  - `app/setup.py`.
+    - Without root it prints `sudo <venv python> -m educelab.devices setup install-rules`: the venv's Python, because `sudo` drops the venv from `PATH`.
+    - A machine that's already set up needs neither root nor any change.
+    - It writes 1000 to the live usbfs parameter unless that's already 1000 or 0 (unlimited).
 
 ### Verification
 
-- [ ] Suite, Ruff and format pass. `install-rules` works on a Linux machine, and the devices it covers open without root.
+- [x] Suite, Ruff and format pass (2026-12-08: 3974 passed).
+- [ ] `install-rules` works on a Linux machine, and the devices it covers open without root. Owed (see above).
 
 ## Phase 3: `el-devices setup check`
 

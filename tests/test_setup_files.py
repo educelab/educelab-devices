@@ -82,7 +82,7 @@ def test_udevadm_accepts_the_rules(tmp_path):
     path = tmp_path / "70-educelab-devices.rules"
     path.write_text(shipped_text(UDEV_RULES))
     result = subprocess.run(
-        ["udevadm", "verify", str(path)], capture_output=True, text=True
+        ["udevadm", "verify", str(path)], capture_output=True, text=True, check=False
     )
     if "verify" in result.stderr and "Unknown command" in result.stderr:
         pytest.skip("udevadm predates `verify` (systemd 254)")

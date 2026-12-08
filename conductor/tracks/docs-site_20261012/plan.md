@@ -9,6 +9,12 @@
 
 First the setup steps scattered through the docs are collected into one inventory, and the open design questions are settled. Then the shipped files and `el-devices setup` are built test-first. The guides are written against them, and each is followed on a real machine. Last, the site is built and published, with the guides as a section. PR #12 (usb3-vision-camera_20261021) has merged.
 
+**Phase sign-off:** the maintainer approved Phase 1 and waived the stops between later phases (2026-12-08: "Continue as far as you can without me"). Each phase still ends with the suite, Ruff and format passing. Anything that needs the maintainer goes under "Owed to the maintainer" below, to be done together at the end. That covers machines and hardware, reviews, GitHub Pages, and approving the wording of the Task 7.4 rule.
+
+## Owed to the maintainer
+
+_Filled in as phases finish._
+
 ## Phase 1: Inventory and design
 
 Collect every setup step that exists today and settle the spec's open questions.
@@ -32,12 +38,13 @@ Collect every setup step that exists today and settle the spec's open questions.
     - **gphoto2:** one rule per vendor. Nikon `04b0` now, Canon `04a9` when a body arrives.
     - **Vendors:** FLIR `1e10`, IDS `1409`, Acroname `24ff`, Brother `04f9:2019`, Nikon `04b0`, plus Aravis's other USB3 Vision vendors (Basler `2676`, TIS `199e`, Daheng `2ba2`, Dahua `2e03`, Omron Sentech `1421`, Hikrobot `2bdf`).
     - **Left out:** the generic USB3 Vision class rule, and serial bridges, which stay with the `dialout` group.
+    - **One rules file**, always installed whole. There's no per-category selection, because a rule for absent hardware does nothing. Revisit if rules for the generic serial bridges are ever added: then `install-rules --backend` would make sense.
 - [x] Task 1.4: Design the `el-devices setup` interface: the subcommands, what a check reports, the exit codes, and how a check names the guide section that fixes it.
   - [setup-design.md](./setup-design.md#el-devices-setup-task-14). `setup check` never opens a device. Fix links point to the published site.
 
 ### Verification
 
-- [ ] The maintainer has reviewed the inventory, the layout and the decisions.
+- [x] The maintainer has reviewed the inventory, the layout and the decisions (2026-12-08).
 
 ## Phase 2: Shipped setup files
 

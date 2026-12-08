@@ -124,6 +124,7 @@ machine:
 
 ### `install-rules`
 
+- **One file, installed whole.** There's no per-category selection: a rule for hardware that isn't attached does nothing. Revisit if rules for the generic serial bridges are ever added.
 - **Linux only.** On macOS and Windows it says nothing is needed or possible there and exits 1.
 - **As root**, it writes:
   - `/etc/udev/rules.d/70-educelab-devices.rules`;

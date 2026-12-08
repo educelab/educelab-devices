@@ -588,12 +588,83 @@ except sharpening: `SaturationEnabled` on at 100, `GammaEnabled` and `HueEnabled
   - `Hue` 30: colors rotated (2.06). `Hue` is writable only while `HueEnabled` is on.
   - `Sharpness` 4095 with `SharpnessAuto=Off` doubled the residual (2.83); `Sharpness` 0
     or `SharpnessEnabled` off was within the noise of auto, so auto sharpening is mild.
-  - Turning `SaturationEnabled` off and back on left `Saturation` at 85.94 (raw 880 of
-    1024), not the 100 it had.
+  - Turning `SaturationEnabled` off and back on once left `Saturation` at 85.94 (raw
+    880 of 1024), not the 100 it had. On 2026-12-08 it didn't happen again: 9 toggles,
+    at three `Sharpness` values, all left 100.
 - **The driver opens a camera as found,** and exposes only `SharpnessEnabled` of these
   ([#42](https://github.com/educelab/educelab-devices/issues/42)). A camera left processed
   by another program (e.g. SpinView) sends processed `RGB8` and YCbCr; raw Bayer is the
   only output it can't change.
+- **Which format offers which node** (31S4C and 50S5M, firmware 1.12.3.00, through
+  Aravis, 2026-12-08):
+  - Bayer formats offer only defect correction.
+  - `Hue` and `Saturation` exist only in `RGB8` and YCbCr.
+  - The 50S5M's `Mono8` has no gamma or sharpening nodes, and it has no LUT in any
+    format. The 31S4C's `LUTEnable` is in `Mono8`, `RGB8` and YCbCr.
+- **Each value is writable only while its switch allows it:**
+  - `Gamma` needs `GammaEnabled` on, `Hue` needs `HueEnabled`, and `Saturation` needs
+    `SaturationEnabled`.
+  - `Sharpness` needs `SharpnessEnabled` on and `SharpnessAuto` `Off`.
+  - `pgrDefectPixelCorrectionTestMode` exists only while
+    `pgrDefectPixelCorrectionEnable` is on. `pgrDefectPixelCorrectionType` is read-only
+    and set by the camera.
+  - `SaturationAuto` and `HueAuto` offer only `Off`.
+- **A pixel format change resets none of them.** With `SharpnessAuto` `Continuous`, the
+  camera picks `Sharpness` again after each change. Reading a processing node takes about
+  0.5 ms through Aravis (79 in 36–40 ms).
+- **Don't write their raw registers** (`SharpnessCtrl_Reg`, `HueCtrl_Reg`,
+  `PixelDefectCtrl_Reg` and the like). In Bayer formats the camera reports the
+  sharpening enable bit as off, and writing that value back turned sharpening off in
+  every format, along with `SharpnessAuto`. A value write while a feature is off is
+  accepted and ignored. Writing `PixelDefectCtrl_Reg` switched the correction type from
+  `FPGACorrection` to `SensorCorrection`, with a 126-entry defect table instead of 13.
+  `UserSetLoad` of `Default` put sharpening, hue and saturation back, but not defect
+  correction; writing its register back with acquisition stopped did. Each camera
+  powers on from `Default`.
+
+### Black level
+
+The CM3s add a pedestal set by `BlackLevel`, whose XML unit is `%`. The percentage is of
+the output format's own full range. With the lens capped, the dark median was
+BlackLevel / 100 × 2^bits on the 31S4C and the 50S5M, in every format: at the opening
+5.859 %, 15 in 8-bit, 240 in 12-bit and 3840 in 16-bit (the 16-bit formats carry 12-bit
+codes × 16).
+
+- **Range:** 0 to 12.48 % (0–511 12-bit codes), in steps of one code (1/4096). 8-bit
+  formats truncate: 9.35 % (383 codes) reads 23.
+- **Processed formats:** `RGB8` and Bayer read the same as `Mono8`. YCbCr luma reads
+  16 + BlackLevel / 100 × 219 (29 at 5.859 %).
+- **It doesn't follow exposure or gain.** From 15 µs to 100 ms, and from 0 to 48 dB, the
+  median stayed put, except that dark signal adds about one 12-bit code by 100 ms
+  (Mono16 median 3856, as pgs-scan read on its rig).
+- **At 0 % frames clip at 0,** apart from about one 12-bit code of the sensor's own
+  offset (Mono16 median 16 on the 50S5M, 0 on the 31S4C).
+- **Nothing else reports it.** Chunk `BlackLevel` equals the node on every frame, and the
+  raw `BlackLevelCtrl_Reg` holds the same codes. Room-light frames at the shortest
+  exposure show no masked rows or columns.
+
+Verified 2026-12-08 (`19299005`, `20298452`; probe `camera-processing_20261207`). An
+earlier note that 12 % gave 7552 doesn't fit: 12.48 % gave 8176 on both.
+
+### Chunk data
+
+The CM3s send chunks for `CRC`, `FrameCounter`, `OffsetX`/`OffsetY`, `Width`/`Height`,
+`ExposureTime`, `Gain`, `BlackLevel`, `PixelFormat`, `DynamicPixelRangeMin`/`Max` and
+`Timestamp`.
+
+- **Through PySpin,** `image.GetChunkData()` reads them.
+- **Writing `ChunkModeActive`:** it is read-only while acquiring, so it needs
+  acquisition stopped. Through Aravis it writes while acquiring (see
+  [usb3-vision.md](usb3-vision.md#chunk-data)).
+- **Cost:** `ExposureTime`, `Gain`, `BlackLevel` and `Timestamp` add 60 bytes to a frame,
+  with no measurable change in frame rate.
+- **The chunk `Timestamp`** equals `image.GetTimeStamp()`.
+- **#56:** after an exposure increase from 2 to 200 ms, the first frame's metadata gave
+  the new exposure and its chunk the old one, in 4–5 of 12 trials. Those frames had been
+  exposed 0.23–0.28 s before the write. A frame that began after the write was never
+  misdated, and decreases never were.
+
+Verified 2026-12-08.
 
 ### Timestamps
 
@@ -678,9 +749,9 @@ for 10–74% of the frame. With it on, as it opens in `Mono16`, sharpening's ove
 lifts some to 65520 at low gain (about one in 5 to 15 at 0–6 dB; none from 12 dB). So
 the driver lists the model's `Mono16` `full_scale` as 65504, and clipping is
 `pixels >= full_scale`; other models are taken to reach 65535 (assumed). The top
-doesn't follow `BlackLevel` either: from 0 to 12 % (the camera's range; it opens at
-5.86) the black end rose from 16 to 7552 counts while saturated pixels stayed at
-65504. Mono8 clips at 255. The datasheet gives a 12-bit ADC but no saturation level,
+doesn't follow `BlackLevel` either: across its range (0 to 12.48 %; it opens at
+5.86) the black end rose from 16 counts while saturated pixels stayed at 65504 (see
+[Black level](#black-level)). Mono8 clips at 255. The datasheet gives a 12-bit ADC but no saturation level,
 and `PixelDynamicRangeMin` and `PixelDynamicRangeMax` both read 0 with no
 `AdcBitDepth`, so no node says it. Why the top code is 4094 rather than 4095 is
 **unknown**; `VideoMode` other than Mode0 wasn't tried. **verified**

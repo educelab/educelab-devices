@@ -130,6 +130,7 @@ UNRESTORED = re.compile(
     RAW.pattern + r"|Current|Temperature|PayloadSize|TLParamsLocked"
     r"|^Chunk(?!ModeActive$|Selector$)"
 )
+LINK_MB_S = 400  # what one USB 3 link carries cleanly (usb3-vision.md)
 WANTED_CHUNKS = ("ExposureTime", "Gain", "BlackLevel", "Timestamp")
 
 FRAMES = 4  # frames averaged per reading
@@ -444,6 +445,7 @@ class Cam:
     chunk_enables: dict[str, bool] | None = None  # ChunkEnable per entry at open
     chunks: dict[int, dict] = field(default_factory=dict)  # by frame ID
     reader: ChunkReader | None = None
+    share: float | None = None  # MB/s of a shared USB link, when several are open
 
     @property
     def conn(self):
@@ -578,6 +580,15 @@ class Cam:
     def set_format(self, fmt: str) -> None:
         if self.setting("pixel_format").value != fmt:
             self.set("pixel_format", fmt)
+            self.cap()
+
+    def cap(self) -> None:
+        """Hold the throughput limit to this camera's share of the link. A
+        CM3's format change puts its limit back to the format's maximum."""
+        limit = self.setting("throughput_limit")
+        if self.share is None or limit is None:
+            return
+        self.set("throughput_limit", min(max(self.share, limit.minimum), limit.maximum))
 
     def shortest_exposure(self) -> float:
         return self.setting("exposure_time").minimum
@@ -730,7 +741,12 @@ def camera_xml(cam: Cam) -> str | None:
     if cam.backend == "aravis":
         xml = conn._device.get_genicam_xml()
         xml = xml[0] if isinstance(xml, tuple) else xml
-        return xml.decode("utf-8") if isinstance(xml, bytes) else str(xml)
+        if isinstance(xml, bytes):
+            # Aravis sometimes hands back bytes past the end of the document.
+            end = xml.rfind(b"</RegisterDescription>")
+            xml = xml[: end + len(b"</RegisterDescription>")] if end >= 0 else xml
+            return xml.decode("utf-8", errors="replace")
+        return str(xml)
     if cam.backend == "gentl":
         return gentl_xml(conn)
     return None
@@ -905,12 +921,24 @@ class Rig:
                 f"{args.backend}, {len(cam.kinds)} nodes, formats "
                 f"{', '.join(cam.formats())}"
             )
+        self.share_link()
 
     def formats(self, cam: Cam) -> list[str]:
         have = cam.formats()
         return (
             [f for f in self.args.formats if f in have] if self.args.formats else have
         )
+
+    def share_link(self) -> None:
+        """Several cameras streaming on one USB link overrun it uncapped (the
+        IDS then gets only size-mismatch frames), so split about 400 MB/s."""
+        if len(self.cams) < 2:
+            return
+        for cam in self.cams:
+            cam.share = LINK_MB_S / len(self.cams)
+            cam.cap()
+            limit = cam.setting("throughput_limit")
+            self.log.say(f"{cam}: throughput limit {limit and limit.value} MB/s")
 
     def close(self) -> None:
         for cam in self.cams:
@@ -1045,48 +1073,67 @@ def check_black(rig: Rig) -> None:
     ask(rig.args, "Put the cap on every camera (dark frames).")
     room: list[tuple[Cam, str]] = []
     for cam in rig.cams:
-        cam.manual()
-        if cam.access("ChunkSelector") == "RW":
-            entries = cam.range("ChunkSelector") or []
-            if "BlackLevel" in entries and enable_chunks(cam, rig, ["BlackLevel"]):
-                cam.watch_chunks(["BlackLevel"])
-        gain = cam.lowest_gain()
-        shortest = cam.shortest_exposure()
-        sweep = black_levels(cam) if cam.conn.has("BlackLevel") else [None]
-        opening = cam.opening_value("BlackLevel")
-        rig.log.say(f"{cam}: BlackLevel sweep {sweep}, opening {opening}")
-        for fmt in rig.formats(cam):
-            cam.set_format(fmt)
-            cam.set("gain", gain)
-            cam.set("exposure_time", shortest)
-            for level in sweep:
-                how = None if level is None else cam.write("BlackLevel", level)
-                s = black_reading(cam, rig, black_level_set=level, write=how)
-                rig.log.say(
-                    f"{cam} {fmt} BlackLevel {level} ({how}): {headline(s)}; "
-                    f"nodes {s['nodes']}; chunk {chunk_black(s)}"
-                )
-            if opening is not None and sweep != [None]:
-                cam.write("BlackLevel", opening)
-            gains = sorted({gain, cam.highest_gain()})
-            for exposure in (shortest, *DARK_EXPOSURES_S):
-                for g in gains:
-                    cam.set("exposure_time", exposure)
-                    cam.set("gain", g)
-                    s = black_reading(cam, rig, exposure_set=exposure, gain_set=g)
-                    rig.log.say(
-                        f"{cam} {fmt} opening, {exposure * 1e3:g} ms, gain {g:g}: "
-                        f"{headline(s)}"
-                    )
-            cam.set("gain", gain)
-            room.append((cam, fmt))
+        each_camera(rig, cam, "dark frames", lambda c=cam: dark_frames(c, rig, room))
     ask(rig.args, "Take the caps off (room light, as pgs-scan measured it).")
     for cam, fmt in room:
+        each_camera(
+            rig, cam, f"{fmt} room light", lambda c=cam, f=fmt: room_light(c, rig, f)
+        )
+
+
+def each_camera(rig: Rig, cam: Cam, what: str, run) -> None:
+    """Run one camera's part of a check, going on to the next if it fails."""
+    try:
+        run()
+    except Exception as exc:  # noqa: BLE001 - the other cameras still run
+        rig.log.say(f"{cam} {what} failed: {type(exc).__name__}: {exc}")
+        rig.log.write("error", camera=cam.name, traceback=traceback.format_exc())
+
+
+def dark_frames(cam: Cam, rig: Rig, room: list[tuple[Cam, str]]) -> None:
+    cam.manual()
+    if cam.access("ChunkSelector") == "RW":
+        entries = cam.range("ChunkSelector") or []
+        if "BlackLevel" in entries and enable_chunks(cam, rig, ["BlackLevel"]):
+            cam.watch_chunks(["BlackLevel"])
+    gain = cam.lowest_gain()
+    sweep = black_levels(cam) if cam.conn.has("BlackLevel") else [None]
+    opening = cam.opening_value("BlackLevel")
+    rig.log.say(f"{cam}: BlackLevel sweep {sweep}, opening {opening}")
+    for fmt in rig.formats(cam):
         cam.set_format(fmt)
-        cam.set("exposure_time", cam.shortest_exposure())
-        s = black_reading(cam, rig, room_light=True)
-        rig.log.say(f"{cam} {fmt} room light, shortest exposure: {headline(s)}")
-        rig.log.say(f"    edges {s['edges']}")
+        shortest = cam.shortest_exposure()  # it differs by format
+        cam.set("gain", gain)
+        cam.set("exposure_time", shortest)
+        for level in sweep:
+            how = None if level is None else cam.write("BlackLevel", level)
+            s = black_reading(cam, rig, black_level_set=level, write=how)
+            rig.log.say(
+                f"{cam} {fmt} BlackLevel {level} ({how}): {headline(s)}; "
+                f"nodes {s['nodes']}; chunk {chunk_black(s)}"
+            )
+        if opening is not None and sweep != [None]:
+            cam.write("BlackLevel", opening)
+        gains = sorted({gain, cam.highest_gain()})
+        for exposure in (shortest, *DARK_EXPOSURES_S):
+            for g in gains:
+                cam.set("exposure_time", exposure)
+                cam.set("gain", g)
+                s = black_reading(cam, rig, exposure_set=exposure, gain_set=g)
+                rig.log.say(
+                    f"{cam} {fmt} opening, {exposure * 1e3:g} ms, gain {g:g}: "
+                    f"{headline(s)}"
+                )
+        cam.set("gain", gain)
+        room.append((cam, fmt))
+
+
+def room_light(cam: Cam, rig: Rig, fmt: str) -> None:
+    cam.set_format(fmt)
+    cam.set("exposure_time", cam.shortest_exposure())
+    s = black_reading(cam, rig, room_light=True)
+    rig.log.say(f"{cam} {fmt} room light, shortest exposure: {headline(s)}")
+    rig.log.say(f"    edges {s['edges']}")
 
 
 def check_processing(rig: Rig) -> None:
@@ -1361,9 +1408,6 @@ def check_chunks(rig: Rig) -> None:
         if home:
             cam.set_format(home)
         cam.set("exposure_time", cam.shortest_exposure())
-        limit = cam.setting("throughput_limit")
-        if limit is not None:
-            cam.set("throughput_limit", limit.maximum)
         cost = {"off": free_running_rate(cam)}
         # Every chunk on, to see what each frame carries.
         on = enable_chunks(cam, rig, entries)

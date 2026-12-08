@@ -4,16 +4,16 @@
   "type": "feature",
   "status": "in_progress",
   "created": "2026-12-07T00:00:00Z",
-  "updated": "2026-12-07T12:00:00Z",
+  "updated": "2026-12-08T09:45:00Z",
   "current_phase": 1,
-  "current_task": "1.2",
+  "current_task": "decision stop",
   "phases": {
     "total": 5,
-    "completed": 0
+    "completed": 1
   },
   "tasks": {
     "total": 15,
-    "completed": 1
+    "completed": 3
   },
   "issues": [
     42,

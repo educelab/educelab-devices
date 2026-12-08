@@ -88,6 +88,7 @@ camera.set_setting("throughput_limit", 80)  # after pixel_format: see below
 - **The format sets what a camera asks.** The limit's maximum is the format's: on the CM3-U3-31S4C from 117.216 MB/s in Mono8 to 198.24 in RGB8 and YCbCr8, which carry 3 bytes per pixel, 9.4 MB per 2048 × 1536 frame ([spinnaker.md](spinnaker.md#pixel-formats)). A color camera previewing in RGB8 asks about three times what it does in BayerRG8 for the same frame, so cap it as for any other format. [V 2026-11-19]
 - **Other numbers of cameras or links:** divide about 400 MB/s by the cameras on each link, round down to the camera's step, and check with the run below. Each camera's step and range are in its `setting("throughput_limit")`.
 - **The IDS's maximum doesn't fit beside another streaming camera.** At 280 or 300 MB/s, with one CM3-U3-50S5M free-running at 80 on the lab Mac, nearly every IDS frame came in `size-mismatch`; at 240 MB/s and below, none did. Its minimum is 108 MB/s in Mono8, above an 80 MB/s share. [V 2026-11-23]
+- **Three cameras at an even 400 MB/s overran the link.** With the IDS, a CM3-U3-31S4C and a CM3-U3-50S5M all streaming, each capped near 133 MB/s (134.0, 133.056 and 135.648), the IDS still got runs of `size-mismatch` frames (165 in a 13-minute dark-frame run), and its room-light captures timed out; alone, it was clean. Give the IDS less than an even share beside other cameras. [V 2026-12-08]
 - **Moving a triggered CM3's cap between frames can brighten its next frame.** Lowering it and raising it back with no frame between is the CM3's bright state ([spinnaker.md](spinnaker.md#hazards)). [V 2026-11-23]
 
 Five CM3-U3-50S5M at 20 ms exposure through `AravisCamera` (async) on the lab Mac, each round capturing from all five in parallel with `not_before = now`, 30 rounds (2026-10-29, [details](#2026-10-29-macos-aravis-five-cameras-at-mono16)). [V]
@@ -100,6 +101,38 @@ Five CM3-U3-50S5M at 20 ms exposure through `AravisCamera` (async) on the lab Ma
 | 70.336 MB/s | 428 ms | not counted | not run | not run |
 
 Spinnaker agrees: on the same rig, an 80 MB/s cap removed the missing trailers there too, and its all-camera Mono16 capture median was 249 ms ([spinnaker.md](spinnaker.md), USB topology). Uncapped, five cameras through Spinnaker took 286 ms a round.
+
+## Chunk data
+
+Checked on a CM3-U3-31S4C and a CM3-U3-50S5M (firmware 1.12.3.00) on the lab Mac,
+2026-12-08 (probe `camera-processing_20261207`). The IDS has no chunk nodes through
+Aravis. What the chunks carry, and what they showed about #56, is in
+[spinnaker.md](spinnaker.md#chunk-data).
+
+- **Aravis:**
+  - **Reading:** `buffer.has_chunks()`, then a parser from `camera.create_chunk_parser()`
+    (`get_float_value(buffer, "ChunkExposureTime")` and so on).
+  - **Writing `ChunkModeActive`:** it writes while acquiring. The next frames came
+    complete, with trailers, before the stream was restarted.
+  - **The CRC chunk can't be read:** Aravis looks for chunk ID `0x07040002`, which the
+    camera doesn't send.
+- **GenTL (FLIR's producer):**
+  - **What the buffer reports:** `is_containing_chunk_data` and `num_chunks` (14 with
+    every chunk on).
+  - **Missing:** the producer doesn't implement `delivered_chunk_payload_size`
+    (`DSGetBufferInfo`).
+  - **Reading:** `genapi.ChunkAdapterU3V(node_map)` with `attach_buffer(raw, size)` makes
+    the `Chunk*` nodes readable. genapi can't decode `ChunkPixelFormat`: its value,
+    `0x01100007` (Mono16), has no entry.
+  - **Writing `ChunkModeActive`:** it is read-only while acquiring.
+- **Raw layout:** both backends deliver the U3V layout. Read back from the end of the
+  payload, each chunk is its data followed by a little-endian 32-bit ID and a 32-bit
+  length.
+- **Cost:** chunk mode with `ExposureTime`, `Gain`, `BlackLevel` and `Timestamp` adds 60
+  bytes to a frame, with no measurable change in frame rate, through every backend.
+- **Aravis's `get_genicam_xml()` sometimes returns bytes past the document's end:** one
+  time in a few opens, it gave the CM3's 315 kB XML with non-UTF-8 bytes after the
+  closing `</RegisterDescription>`. Cut it there before parsing.
 
 ## Geometry: ROI, binning, decimation
 

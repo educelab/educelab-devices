@@ -43,7 +43,7 @@ CM3-U3-50S5M, the CM3-U3-31S4C and the IDS, on a known USB 3 cable.
   - Done as `probe/probe.py`, with checks `nodes`, `black`, `processing` and `chunks`.
     Smoke-tested against the fake GenICam cameras only. Chunk reads through each
     backend's API are untried until Task 1.2.
-- [~] Task 1.2: Run it on the three cameras through each backend available on the lab
+- [x] Task 1.2: Run it on the three cameras through each backend available on the lab
   machines.
   - Scope changed (maintainer, 2026-12-08): one run on the Mac, with whatever is
     plugged into the rig: the IDS (`4110091493`), the 31S4C (`19299005`) and one
@@ -57,7 +57,67 @@ CM3-U3-50S5M, the CM3-U3-31S4C and the IDS, on a known USB 3 cable.
     different. The 31S4C and 50S5M were put back by hand (the 31S4C's sharpening,
     SharpnessAuto, Hue and defect-correction registers; `UserSetLoad` Default on
     both) and checked against the first run's baseline.
-- [ ] Task 1.3: Write up the results here under Probe results, and in the hardware docs.
+- [x] Task 1.3: Write up the results here under Probe results, and in the hardware docs.
+
+### Probe results
+
+Runs of 2026-12-08 in `probe/results/`, on the lab Mac. Details are in
+`spinnaker.md`, `usb3-vision.md` and `ids-u3-36p0xcp.md`.
+
+- **Black level** (caps on, every format, BlackLevel swept, 3 exposures × 2 gains):
+  - **CM3s (31S4C and 50S5M).** `BlackLevel`'s unit is `%`, of the format's full
+    range: dark median = BlackLevel / 100 × 2^bits. At 5.859 % that's 15 in 8-bit, 240 in
+    12-bit and 3840 in 16-bit. Its range is 0–12.48 % (0–511 12-bit codes); 8-bit
+    truncates.
+    - YCbCr luma is 16 + BlackLevel / 100 × 219.
+    - It doesn't move with exposure or gain. Dark signal adds one 12-bit code at 100 ms
+      (Mono16 median 3856, as pgs-scan read).
+    - At 0 % frames clip at 0, apart from about one code of the sensor's own offset
+      (Mono16 median 16 on the 50S5M, 0 on the 31S4C).
+    - The spec's "12 % gave 7552" doesn't fit; 12.48 % gave 8176 on both.
+  - **IDS.** `BlackLevel`'s unit is `DN`, in the current format's counts.
+    `BlackLevelSelector` follows the format (`Offset8Bit`, `Offset10Bit`). 0 reads 0 in
+    Mono8 and 1 in Mono10.
+  - **Chunk BlackLevel** equals the node every frame. The XML's raw nodes add nothing
+    the node doesn't say.
+  - **No masked pixels.** Room-light frames at the shortest exposure have no edge
+    structure, on all three.
+- **Processing** (31S4C and 50S5M; the IDS has none):
+  - **A format change resets nothing** once SharpnessAuto is off; with it on, the camera
+    picks Sharpness again. So #47's piece isn't needed.
+  - **Each value is writable only while its switch is on:**
+    - Gamma ← `GammaEnabled`, Hue ← `HueEnabled`, Saturation ← `SaturationEnabled`.
+    - Sharpness ← `SharpnessEnabled`, with `SharpnessAuto` `Off`.
+    - `pgrDefectPixelCorrectionTestMode` exists only while
+      `pgrDefectPixelCorrectionEnable` is on.
+    - `SaturationAuto` and `HueAuto` offer only `Off`.
+  - **What each format offers:**
+    - Bayer formats offer only defect correction.
+    - Hue and Saturation appear only in RGB8 and YCbCr.
+    - The 50S5M's Mono8 has no gamma or sharpening nodes.
+    - LUTEnable appears in Mono8, RGB8 and YCbCr on the 31S4C, and nowhere on the 50S5M.
+  - **The SaturationEnabled drift (85.94) didn't reproduce:** 9 toggles at 3 Sharpness
+    values all stayed at 100.
+  - **Reading cost:** about 0.5 ms per node through Aravis (79 nodes in 36–40 ms).
+  - **Raw registers mask bits by format.** Writing them back changed sharpening and the
+    defect-correction type, so the driver must write only feature nodes.
+  - **Still unknown:** whether the 50S5M sharpens Mono8. The comparison was confounded
+    by the gamma the probe had set.
+- **Chunks** (31S4C and 50S5M through Aravis, Spinnaker and GenTL; none on the IDS
+  through Aravis):
+  - Every backend reads ExposureTime, Gain, BlackLevel and Timestamp.
+  - **Cost:** 60 bytes a frame, with no measurable change in frame rate.
+  - **Writing ChunkModeActive:** through Aravis it writes while acquiring. Spinnaker and
+    GenTL hold it read-only until acquisition stops.
+  - **The chunk Timestamp** equals the frame's device timestamp.
+  - **Decodes that fail:**
+    - The CRC chunk ID doesn't match the XML, so Aravis can't find it.
+    - genapi can't decode ChunkPixelFormat.
+  - **#56:** the first frame after an exposure increase was misdated in 2–5 of 12
+    trials. Each misdated frame had been exposed 0.23–0.28 s before the write, at the old
+    exposure. No frame that began after a write was misdated, and decreases never were.
+- **Rig:** three cameras streaming on one link overrun it even at 133 MB/s each. The
+  IDS then got `size-mismatch` frames, and its room-light frames were taken alone.
 
 ### Decision stop
 

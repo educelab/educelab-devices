@@ -11,9 +11,14 @@
   },
   "tasks": {
     "total": 30,
-    "completed": 0
+    "completed": 4
   },
   "current_phase": 1,
-  "current_task": "1.1",
-  "commits": []
+  "current_task": "1-verification",
+  "commits": [
+    "0fab720: Start the docs-site track and plan the docs-site review rule (docs-site_20261012)",
+    "603747d: Inventory the setup steps the docs record (docs-site_20261012)",
+    "4314eb8: Draft the setup guide layout and the el-devices setup interface (docs-site_20261012)",
+    "2c03917: Record the setup file decisions (docs-site_20261012)"
+  ]
 }

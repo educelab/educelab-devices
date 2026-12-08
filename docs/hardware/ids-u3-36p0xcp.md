@@ -73,11 +73,25 @@ Other nodes worth knowing: `TLParamsLocked` (see [Hazards](#hazards)), `Transfer
   read 63 and 255.
 - **At 0 frames clip:** Mono8 reads 0 and Mono10 reads 1, from 38 µs to 100 ms. At gain
   8 (18 dB) the means were 0.2 and 2.2.
+- **It doesn't follow gain or exposure.** In `Mono10g40IDS` at 511.5 the median stayed
+  511 from 0 to 18 dB and from 100 ms to 1.5 s; only the spread grew (±0.8 to ±9.9). In
+  Mono8 at 127.875 it read 127–128 at every gain.
+- **Binning doesn't sum it:** 2 × 2 binned, the median was still 511.
+- **There's no clamp node.** `BlackLevelAuto` reads `ContinuousWithOffset` and isn't
+  writable, even with acquisition stopped; `BlackLevel` stays writable.
 - **No masked pixels:** a room-light frame at the shortest exposure has no edge rows or
   columns that differ from the rest.
 - **No chunk data** through Aravis.
 
-Verified 2026-12-08 (`4110091493`, Aravis; probe `camera-processing_20261207`).
+Verified 2026-12-08 (`4110091493`, Aravis, lens capped, alone on the link; probe
+`camera-processing_20261207`).
+
+**Binning through Aravis needs acquisition stopped.** `BinningHorizontal` and
+`BinningVertical` are writable while acquiring, but after such a write every frame is
+`size-mismatch`. Written with acquisition stopped, 2 × 2 binning streamed cleanly at 108,
+136 and 162 MB/s in both formats. `BinningHorizontalMode` and `BinningVerticalMode` offer
+only `Sum`, and writing `Sum` to them is refused (`write_memory error`). Verified
+2026-12-08.
 
 ## Pixel formats
 

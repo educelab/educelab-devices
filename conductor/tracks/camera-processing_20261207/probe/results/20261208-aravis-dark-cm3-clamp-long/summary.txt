@@ -1,0 +1,20 @@
+0135BAD4: Chameleon3 CM3-U3-50S5M, firmware 1.12.3.00, aravis, 639 nodes, formats Mono8, Mono12Packed, Mono12p, Mono16
+01267ABD: Chameleon3 CM3-U3-31S4C, firmware 1.12.3.00, aravis, 639 nodes, formats Mono8, Mono12Packed, Mono12p, Mono16, BayerRG8, BayerRG16, YCbCr422_8_CbYCrY, YCbCr8_CbYCr, RGB8
+0135BAD4: throughput limit 180.864 MB/s
+01267ABD: throughput limit 177.408 MB/s
+0135BAD4 48 dB clamp True 0.5 s: [6032.0, 6032.0, 6032.0, 6032.0]
+0135BAD4 48 dB clamp True 1.0 s: [6032.0, 8432.0, 8432.0, 8416.0]
+0135BAD4 48 dB clamp True 1.5 s: [8416.0, 2752.0, 2736.0, 2736.0]
+0135BAD4 48 dB clamp True 2.0 s: [2736.0, 4928.0, 4928.0, 4896.0]
+0135BAD4 48 dB clamp False 0.5 s: [12656.0, 5328.0, 5328.0, 5328.0]
+0135BAD4 48 dB clamp False 1.0 s: [5328.0, 7728.0, 7744.0, 7728.0]
+0135BAD4 48 dB clamp False 1.5 s: [7728.0, 10160.0, 10176.0, 10160.0]
+0135BAD4 48 dB clamp False 2.0 s: [10160.0, 12624.0, 12608.0, 12608.0]
+01267ABD 48 dB clamp True 0.5 s: [4224.0, 6144.0, 6144.0, 6128.0]
+01267ABD 48 dB clamp True 1.0 s: [6096.0, 8464.0, 8480.0, 8464.0]
+01267ABD 48 dB clamp True 1.5 s: [8464.0, 10848.0, 3248.0, 3232.0]
+01267ABD 48 dB clamp True 2.0 s: [3216.0, 5296.0, 5296.0, 5296.0]
+01267ABD 48 dB clamp False 0.5 s: [12704.0, 5616.0, 5616.0, 5616.0]
+01267ABD 48 dB clamp False 1.0 s: [5616.0, 7968.0, 7968.0, 7936.0]
+01267ABD 48 dB clamp False 1.5 s: [7952.0, 10288.0, 10304.0, 10288.0]
+01267ABD 48 dB clamp False 2.0 s: [10288.0, 12640.0, 12624.0, 12624.0]

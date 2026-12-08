@@ -132,7 +132,9 @@ Aravis. What the chunks carry, and what they showed about #56, is in
   bytes to a frame, with no measurable change in frame rate, through every backend.
 - **Aravis's `get_genicam_xml()` sometimes returns bytes past the document's end:** one
   time in a few opens, it gave the CM3's 315 kB XML with non-UTF-8 bytes after the
-  closing `</RegisterDescription>`. Cut it there before parsing.
+  closing `</RegisterDescription>`. Cut it there before parsing. When PyGObject returns
+  it as `str`, the decode fails first (`UnicodeDecodeError`), so fetch it again; the
+  next fetch was clean.
 
 ## Geometry: ROI, binning, decimation
 

@@ -20,6 +20,10 @@ Checks, from the track's plan:
                 what each backend reads from each frame, the exposure each frame
                 reports after a write, and what chunk mode costs
     all         nodes, processing, chunks, then black
+    dark        cap on: the offset against gain, past 100 ms, with clamping
+                off, under BlackLevelAuto, and binned
+    followup    cap off: Mono8 sharpening, exposure across a format change, and
+                whether chunk mode outlives a close
     restore     nothing; with --baseline DIR, puts the cameras back as an
                 earlier run found them
 
@@ -55,7 +59,8 @@ FAMILIES = re.compile(
     r"black|dark|clamp|pedestal|optical|masked|saturation|gamma|hue|sharp|lut|"
     r"defect|denoise|colortransformation|dynamicrange|adcbitdepth|chunk|"
     r"^sensor(width|height)|^(width|height)max$|^payloadsize$|"
-    r"devicelinkcurrentthroughput|videomode",
+    r"devicelinkcurrentthroughput|videomode|binning|decimation|temperature|"
+    r"^(width|height|offsetx|offsety)$",
     re.IGNORECASE,
 )
 # Writable processing nodes the reset and coupling tests may change.
@@ -130,6 +135,11 @@ UNRESTORED = re.compile(
     RAW.pattern + r"|Current|Temperature|PayloadSize|TLParamsLocked"
     r"|^Chunk(?!ModeActive$|Selector$)"
 )
+# The dark check: gains per format, long exposures, and the formats it runs in.
+DARK_GAIN_STEPS = 7
+LONG_EXPOSURES_S = (0.1, 0.5, 1.0, 1.5, 2.0, 3.0)
+DARK_FORMATS = ("Mono8", "Mono10g40IDS", "Mono12p", "Mono16", "BayerRG16")
+AUTO_FRAMES = 8
 LINK_MB_S = 400  # what one USB 3 link carries cleanly (usb3-vision.md)
 WANTED_CHUNKS = ("ExposureTime", "Gain", "BlackLevel", "Timestamp")
 
@@ -714,7 +724,9 @@ class Cam:
             (name, value)
             for name, value in base.items()
             if not UNRESTORED.search(name)
-            and base.get(f"{name}Auto") in (None, "Off")
+            # The IDS's BlackLevelAuto reads ContinuousWithOffset, read-only,
+            # while BlackLevel stays writable: only a locked value is the auto's.
+            and (base.get(f"{name}Auto") in (None, "Off") or self.access(name) == "RW")
             and self.read(name) != value
         ]
 
@@ -817,11 +829,14 @@ def spinnaker_nodes(cam: Cam) -> dict[str, str]:
 
 def load_nodes(cam: Cam, log: Log, save: bool) -> None:
     """Fill cam.kinds and cam.refs from the node map, saving the XML if asked."""
-    try:
-        xml = camera_xml(cam)
-    except Exception as exc:  # noqa: BLE001
-        log.write("note", camera=cam.name, text=f"no XML: {exc}")
-        xml = None
+    xml = None
+    # Aravis's fetch sometimes decodes junk past the document; it varies by try.
+    for _ in range(3):
+        try:
+            xml = camera_xml(cam)
+            break
+        except Exception as exc:  # noqa: BLE001
+            log.write("note", camera=cam.name, text=f"no XML: {exc}")
     if xml:
         if save:
             (log.root / f"{cam.name}.xml").write_text(xml)
@@ -1535,6 +1550,313 @@ def exposure_trials(cam: Cam, rig: Rig) -> None:
     )
 
 
+def check_dark(rig: Rig) -> None:
+    """(a, again) With the caps on: the offset against gain, past 100 ms with
+    the temperature, with clamping off, under BlackLevelAuto, and binned."""
+    ask(rig.args, "Put the cap on every camera (dark frames).")
+    for cam in rig.cams:
+        each_camera(rig, cam, "setup", lambda c=cam: dark_setup(c, rig))
+        for part in (dark_gains, dark_long, dark_clamp, dark_auto, dark_binning):
+            each_camera(rig, cam, part.__name__, lambda c=cam, f=part: f(c, rig))
+
+
+def dark_setup(cam: Cam, rig: Rig) -> None:
+    cam.manual()
+    if cam.access("ChunkSelector") == "RW":
+        entries = cam.range("ChunkSelector") or []
+        if "BlackLevel" in entries and enable_chunks(cam, rig, ["BlackLevel"]):
+            cam.watch_chunks(["BlackLevel"])
+
+
+def dark_formats(cam: Cam, rig: Rig) -> list[str]:
+    return [f for f in rig.formats(cam) if f in DARK_FORMATS]
+
+
+def deepest(cam: Cam, rig: Rig) -> str | None:
+    have = dark_formats(cam, rig)
+    return next((f for f in ("Mono16", "Mono10g40IDS") if f in have), None)
+
+
+def gain_steps(cam: Cam) -> list[float]:
+    gain = cam.setting("gain")
+    if gain.choices:
+        found = sorted(gain.choices)
+        picks = np.linspace(0, len(found) - 1, DARK_GAIN_STEPS).round().astype(int)
+        return sorted({found[i] for i in picks})
+    return np.linspace(gain.minimum, gain.maximum, DARK_GAIN_STEPS).tolist()
+
+
+def second_level(cam: Cam):
+    """A BlackLevel well away from the opening one: the top of a percentage
+    range (the CM3's ends at 12.48), half of a range in counts."""
+    found = cam.range("BlackLevel")
+    if cam.access("BlackLevel") != "RW" or not isinstance(found, list):
+        return None
+    low, high = found[0], found[1]
+    return high if high <= 20 else low + (high - low) / 2
+
+
+def dark_say(cam: Cam, rig: Rig, label: str, s: dict) -> None:
+    rig.log.say(
+        f"{cam} {label}: {headline(s)}; chunk {chunk_black(s)}; "
+        f"{s.get('temperature')} C"
+    )
+
+
+def dark_gains(cam: Cam, rig: Rig) -> None:
+    opening = cam.opening_value("BlackLevel")
+    for fmt in dark_formats(cam, rig):
+        cam.set_format(fmt)
+        shortest = cam.shortest_exposure()
+        cam.set("exposure_time", shortest)
+        for level in dict.fromkeys([opening, second_level(cam)]):
+            if level is not None:
+                cam.write("BlackLevel", level)
+            for g in gain_steps(cam):
+                cam.set("gain", g)
+                s = black_reading(
+                    cam,
+                    rig,
+                    part="gain",
+                    black_level_set=level,
+                    gain_set=g,
+                    exposure_set=shortest,
+                    temperature=cam.read("DeviceTemperature"),
+                )
+                dark_say(cam, rig, f"{fmt} BlackLevel {level} gain {g:.2f}", s)
+        if opening is not None:
+            cam.write("BlackLevel", opening)
+        cam.set("gain", cam.lowest_gain())
+
+
+def dark_long(cam: Cam, rig: Rig) -> None:
+    fmt = deepest(cam, rig)
+    if fmt is None:
+        return
+    cam.set_format(fmt)
+    longest = cam.setting("exposure_time").maximum
+    if cam.read("BlackLevel") == 0 and (level := second_level(cam)) is not None:
+        cam.write("BlackLevel", level)  # a clipped median can't show drift
+    steps = gain_steps(cam)
+    for g in sorted({steps[0], steps[len(steps) // 2], steps[-1]}):
+        cam.set("gain", g)
+        for exposure in [e for e in LONG_EXPOSURES_S if e <= longest]:
+            cam.set("exposure_time", exposure)
+            s = black_reading(
+                cam,
+                rig,
+                part="long",
+                gain_set=g,
+                exposure_set=exposure,
+                temperature=cam.read("DeviceTemperature"),
+            )
+            dark_say(cam, rig, f"{fmt} {exposure * 1e3:g} ms gain {g:.2f}", s)
+    cam.set("gain", cam.lowest_gain())
+    cam.set("exposure_time", cam.shortest_exposure())
+
+
+def dark_clamp(cam: Cam, rig: Rig) -> None:
+    fmt = deepest(cam, rig)
+    if fmt is None or cam.access("BlackLevelClampingEnable") != "RW":
+        rig.log.say(f"{cam}: no writable BlackLevelClampingEnable; skipped")
+        return
+    cam.set_format(fmt)
+    cam.set("exposure_time", cam.shortest_exposure())
+    opening = cam.opening_value("BlackLevel")
+    for clamp in (False, True):
+        how = cam.write("BlackLevelClampingEnable", clamp)
+        for level in dict.fromkeys([0.0, opening]):
+            cam.write("BlackLevel", level)
+            for g in sorted({cam.lowest_gain(), cam.highest_gain()}):
+                cam.set("gain", g)
+                s = black_reading(
+                    cam,
+                    rig,
+                    part="clamp",
+                    clamp=clamp,
+                    write=how,
+                    black_level_set=level,
+                    gain_set=g,
+                )
+                dark_say(
+                    cam,
+                    rig,
+                    f"{fmt} clamp {clamp} ({how}) BlackLevel {level} gain {g:.2f}",
+                    s,
+                )
+    cam.write("BlackLevel", opening)
+    cam.set("gain", cam.lowest_gain())
+
+
+def dark_auto(cam: Cam, rig: Rig) -> None:
+    """Each BlackLevelAuto entry the camera takes: what the node, its chunk and
+    the frames say, frame by frame."""
+    fmt = deepest(cam, rig)
+    entries = cam.range("BlackLevelAuto")
+    if fmt is None or not isinstance(entries, list):
+        rig.log.say(f"{cam}: no BlackLevelAuto entries; skipped")
+        return
+    cam.set_format(fmt)
+    cam.set("exposure_time", cam.shortest_exposure())
+    found = cam.read("BlackLevelAuto")
+    for entry in [e for e in entries if e != found] + [found]:
+        how = cam.write("BlackLevelAuto", entry)
+        rows = []
+        for _ in range(AUTO_FRAMES):
+            frame = cam.camera.capture_frame(not_before=datetime.now(UTC))
+            chunk = cam.chunk_of(frame) or {}
+            rows.append(
+                {
+                    "median": float(np.median(frame.pixels)),
+                    "node": cam.read("BlackLevel"),
+                    "auto": cam.read("BlackLevelAuto"),
+                    "chunk": chunk_black({"chunk": chunk}),
+                }
+            )
+        rig.log.write("auto", camera=cam.name, entry=entry, write=how, rows=rows)
+        rig.log.say(
+            f"{cam} {fmt} BlackLevelAuto {entry} ({how}): "
+            + "; ".join(f"{r['median']:g} node {r['node']} {r['auto']}" for r in rows)
+        )
+
+
+def dark_binning(cam: Cam, rig: Rig) -> None:
+    """2 x 2 binning in each mode the camera offers, against unbinned."""
+    fmt = deepest(cam, rig)
+    with cam.paused():
+        writable = [
+            n for n in ("BinningHorizontal", "BinningVertical") if cam.access(n) == "RW"
+        ]
+    if fmt is None or "BinningVertical" not in writable:
+        rig.log.say(f"{cam}: no writable binning; skipped")
+        return
+    cam.set_format(fmt)
+    cam.set("exposure_time", cam.shortest_exposure())
+    # Off the floor, or a clipped median hides whether binning sums the offset.
+    level = second_level(cam)
+    if level is not None:
+        cam.write("BlackLevel", level)
+    modes = [
+        n
+        for n in ("BinningControl", "BinningHorizontalMode", "BinningVerticalMode")
+        if isinstance(cam.range(n), list)
+    ]
+    entries = cam.range(modes[0]) if modes else [None]
+    for entry in entries:
+        # The IDS refuses a write of its only mode, and its stream breaks after.
+        hows = {
+            n: cam.write(n, entry)
+            for n in modes
+            if entry in cam.range(n) and cam.read(n) != entry
+        }
+        for size in (2, 1):
+            # The CM3's BinningHorizontal is read-only and follows BinningVertical.
+            # Paused: the IDS takes binning live through Aravis, then sends only
+            # size-mismatch frames.
+            with cam.paused():
+                for n in writable:
+                    hows[n] = cam.write(n, size)
+            rig.log.say(f"{cam} binning {size} {entry}: {hows}")
+            s = black_reading(
+                cam,
+                rig,
+                part="binning",
+                mode=entry,
+                binning=size,
+                write=hows,
+                width=cam.read("Width"),
+                height=cam.read("Height"),
+            )
+            dark_say(
+                cam,
+                rig,
+                f"{fmt} binning {size} {entry} {hows} {s['width']}x{s['height']}",
+                s,
+            )
+
+
+def check_followup(rig: Rig) -> None:
+    """With the caps off: Mono8 sharpening without the processing check's
+    writes before it, the exposure across a format change that raises the
+    minimum, and whether chunk mode outlives a close."""
+    for cam in rig.cams:
+        for part in (followup_mono8, followup_exposure, followup_chunk_mode):
+            each_camera(rig, cam, part.__name__, lambda c=cam, f=part: f(c, rig))
+
+
+def followup_mono8(cam: Cam, rig: Rig) -> None:
+    if not {"Mono8", "Mono16"} <= set(cam.formats()):
+        return
+    cam.set_format("Mono16")
+    if cam.setting("ExposureAuto") is not None:
+        cam.set("ExposureAuto", "Continuous")
+        for _ in range(20):
+            cam.camera.capture_frame()
+    cam.manual()
+    state = {n: cam.read(n) for n in ("GammaEnabled", "SharpnessAuto", "Sharpness")}
+    rig.log.say(
+        f"{cam}: Mono16 as found {state}, exposure {cam.setting('exposure_time').value}"
+    )
+    mono8_sharpening(cam, rig)
+
+
+def followup_exposure(cam: Cam, rig: Rig) -> None:
+    """Shortest exposure in the format with the lowest minimum, then a switch
+    to the one with the highest."""
+    mins = {}
+    for fmt in cam.formats():
+        cam.set_format(fmt)
+        mins[fmt] = cam.shortest_exposure()
+    low, high = min(mins, key=mins.get), max(mins, key=mins.get)
+    cam.set_format(low)
+    cam.set("exposure_time", mins[low])
+    cam.set_format(high)
+    after = cam.setting("exposure_time")
+    node = cam.read("ExposureTime")
+    frame = cam.camera.capture_frame(not_before=datetime.now(UTC))
+    result = {
+        "minimums": mins,
+        "from": low,
+        "to": high,
+        "set": mins[low],
+        "setting": after.value,
+        "minimum": after.minimum,
+        "node_us": node,
+        "frame_exposure": frame.metadata.get("exposure_time"),
+    }
+    rig.log.write("exposure across format", camera=cam.name, **result)
+    rig.log.say(
+        f"{cam}: exposure {mins[low]:.3g} s in {low} -> {high} (min "
+        f"{after.minimum:.3g}): setting {after.value:.3g}, node {node} us, "
+        f"frame {result['frame_exposure']}"
+    )
+
+
+def followup_chunk_mode(cam: Cam, rig: Rig) -> None:
+    if not cam.conn.has("ChunkModeActive"):
+        return
+    with cam.paused():
+        cam.conn.set_bool("ChunkModeActive", True)
+    if "ChunkModeActive" not in cam.touched:
+        cam.touched.append("ChunkModeActive")
+    cam.camera.close()
+    cam.camera.open()
+    after = cam.read("ChunkModeActive")
+    frame = cam.camera.capture_frame()
+    rig.log.write(
+        "chunk mode reopened",
+        camera=cam.name,
+        after=after,
+        shape=list(frame.pixels.shape),
+    )
+    rig.log.say(
+        f"{cam}: ChunkModeActive after close and open: {after}; frame "
+        f"{frame.pixels.shape}"
+    )
+    with cam.paused():
+        cam.conn.set_bool("ChunkModeActive", False)
+
+
 def check_restore(rig: Rig) -> None:
     """Nothing: closing does the work, from --baseline if given."""
 
@@ -1544,6 +1866,8 @@ CHECKS = {
     "processing": check_processing,
     "chunks": check_chunks,
     "black": check_black,
+    "dark": check_dark,
+    "followup": check_followup,
     "restore": check_restore,
 }
 
@@ -1572,7 +1896,7 @@ def main() -> int:
         help="an earlier run's results folder, to restore its baseline on close",
     )
     args = parser.parse_args()
-    every = [c for c in CHECKS if c != "restore"]
+    every = ["nodes", "processing", "chunks", "black"]
     checks = every if args.check == "all" else args.check.split(",")
     unknown = [c for c in checks if c not in CHECKS]
     if unknown:

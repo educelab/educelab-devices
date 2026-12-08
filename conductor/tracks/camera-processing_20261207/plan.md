@@ -101,8 +101,7 @@ Runs of 2026-12-08 in `probe/results/`, on the lab Mac. Details are in
   - **Reading cost:** about 0.5 ms per node through Aravis (79 nodes in 36–40 ms).
   - **Raw registers mask bits by format.** Writing them back changed sharpening and the
     defect-correction type, so the driver must write only feature nodes.
-  - **Still unknown:** whether the 50S5M sharpens Mono8. The comparison was confounded
-    by the gamma the probe had set.
+  - **Mono8 isn't sharpened like Mono16** (followup, with nothing written first).
 - **Chunks** (31S4C and 50S5M through Aravis, Spinnaker and GenTL; none on the IDS
   through Aravis):
   - Every backend reads ExposureTime, Gain, BlackLevel and Timestamp.
@@ -116,6 +115,28 @@ Runs of 2026-12-08 in `probe/results/`, on the lab Mac. Details are in
   - **#56:** the first frame after an exposure increase was misdated in 2–5 of 12
     trials. Each misdated frame had been exposed 0.23–0.28 s before the write, at the old
     exposure. No frame that began after a write was misdated, and decreases never were.
+- **Gap runs** (caps on the 31S4C, the 50S5M `0135BAD4` and the IDS; the other four
+  50S5Ms weren't capped, so `…-aravis-dark-uncapped` is kept but not used):
+  - **CM3 offset rises with gain above about 16 dB:** `Mono16` 3840 to 3984–4544 at
+    48 dB, varying by run and unit. At 0 dB it's flat with exposure to 3 s.
+  - **CM3 clamp:** with it on, at 24–48 dB and 1–3 s, the dark level drops 5,700–8,000
+    counts between consecutive frames, then climbs again. With it off it rises steadily.
+    Only Aravis can write `BlackLevelClampingEnable`.
+  - **IDS offset is flat** with gain (to 18 dB) and exposure (to 1.5 s).
+  - **Binning doesn't sum the offset,** on either model. The IDS needs binning written
+    with acquisition stopped, through Aravis.
+  - **BlackLevelAuto:** CM3 offers only `Off`; the IDS's reads `ContinuousWithOffset`,
+    read-only.
+  - **Chunk mode outlives a close** on the CM3.
+  - **Exposure across a format change** is raised to the new minimum; setting, node and
+    frame agree.
+  - **Unisolated:** through Spinnaker and GenTL, after the processing check's writes, a
+    trip through Mono8 turned gamma off on the 31S4C. The Saturation drift happened once
+    in 27 toggles, through GenTL.
+  - **Probe fixes:** the restore now covers writable nodes beside a read-only auto (the
+    IDS's BlackLevel); binning is written paused; Aravis's XML fetch retries.
+  - Every camera was back at its starting state after the runs, apart from `Sharpness`,
+    which `SharpnessAuto` picks.
 - **Rig:** three cameras streaming on one link overrun it even at 133 MB/s each. The
   IDS then got `size-mismatch` frames, and its room-light frames were taken alone.
 
@@ -127,6 +148,10 @@ Runs of 2026-12-08 in `probe/results/`, on the lab Mac. Details are in
   tables comes into scope.
 - Whether gain and black level also come from chunks.
 - Whether #47's piece for pixel-format changes is needed.
+- Models not yet measured: trust the XML unit rule, or report unknown until onboarded.
+- What the metadata says about the gain-dependent offset and the CM3 clamp at long
+  exposures.
+- Whether the driver restores processing settings and turns chunk mode off at close.
 
 ## Phase 2: Black level
 

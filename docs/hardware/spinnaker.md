@@ -589,8 +589,12 @@ except sharpening: `SaturationEnabled` on at 100, `GammaEnabled` and `HueEnabled
   - `Sharpness` 4095 with `SharpnessAuto=Off` doubled the residual (2.83); `Sharpness` 0
     or `SharpnessEnabled` off was within the noise of auto, so auto sharpening is mild.
   - Turning `SaturationEnabled` off and back on once left `Saturation` at 85.94 (raw
-    880 of 1024), not the 100 it had. On 2026-12-08 it didn't happen again: 9 toggles,
-    at three `Sharpness` values, all left 100.
+    880 of 1024), not the 100 it had. On 2026-12-08 it happened once in 27 toggles: through
+    GenTL, the third toggle at the as-found `Sharpness` left 125. Through Aravis and
+    Spinnaker, every toggle left 100.
+  - `Mono8` isn't sharpened like `Mono16`. Against a `Mono8` frame, `Mono16` with
+    sharpening off came closer than with it on (sharpness index 0.0324 against 0.0365 on
+    the 50S5M, Mono8 0.0328).
 - **The driver opens a camera as found,** and exposes only `SharpnessEnabled` of these
   ([#42](https://github.com/educelab/educelab-devices/issues/42)). A camera left processed
   by another program (e.g. SpinView) sends processed `RGB8` and YCbCr; raw Bayer is the
@@ -609,8 +613,11 @@ except sharpening: `SaturationEnabled` on at 100, `GammaEnabled` and `HueEnabled
     `pgrDefectPixelCorrectionEnable` is on. `pgrDefectPixelCorrectionType` is read-only
     and set by the camera.
   - `SaturationAuto` and `HueAuto` offer only `Off`.
-- **A pixel format change resets none of them.** With `SharpnessAuto` `Continuous`, the
-  camera picks `Sharpness` again after each change. Reading a processing node takes about
+- **A pixel format change usually resets none of them.** With `SharpnessAuto`
+  `Continuous`, the camera picks `Sharpness` again after each change. One exception wasn't
+  isolated: through Spinnaker and GenTL, with every processing node written away from its
+  value, a trip `RGB8` → `Mono8` → `RGB8` on the 31S4C turned `GammaEnabled` off. Through
+  Aravis, and with gamma alone written, it stayed on. Reading a processing node takes about
   0.5 ms through Aravis (79 in 36–40 ms).
 - **Don't write their raw registers** (`SharpnessCtrl_Reg`, `HueCtrl_Reg`,
   `PixelDefectCtrl_Reg` and the like). In Bayer formats the camera reports the
@@ -634,17 +641,33 @@ codes × 16).
   formats truncate: 9.35 % (383 codes) reads 23.
 - **Processed formats:** `RGB8` and Bayer read the same as `Mono8`. YCbCr luma reads
   16 + BlackLevel / 100 × 219 (29 at 5.859 %).
-- **It doesn't follow exposure or gain.** From 15 µs to 100 ms, and from 0 to 48 dB, the
-  median stayed put, except that dark signal adds about one 12-bit code by 100 ms
-  (Mono16 median 3856, as pgs-scan read on its rig).
+- **Up to about 16 dB it doesn't follow gain; above that it rises.** At the shortest
+  exposure in `Mono16`, the dark median was 3840 from 0 to 16 dB, 3856–3904 at 24 dB,
+  3920–4112 at 40 dB and 3984–4544 at 48 dB, varying between runs and units. `Mono12p`
+  moved the same way in 12-bit codes (240 to 281 at 48 dB); `Mono8` stayed at 14–16.
+- **At 0 dB it doesn't follow exposure:** 3808–3872 from 100 ms to 3 s.
+- **At high gain and long exposure, the clamp makes it unpredictable.**
+  `BlackLevelClampingEnable` is on as found. With it on, the dark level climbs with
+  exposure, then drops by 5,700–8,000 `Mono16` counts between consecutive frames at the
+  same settings, then climbs again. The 31S4C dropped after 1.5–2 s at 48 dB and 2–3 s at
+  24 dB; the 50S5M after 1–1.5 s at both. With the clamp off, the dark level rose steadily
+  with exposure, about 4,800 counts a second at 48 dB.
+- **At the shortest exposure the clamp matters only at high gain.** At 48 dB, clamp off
+  gave 3184 and 2864 against 4096 and 4544 on (at 5.859 %), and 432 and 272 against 976
+  and 784 (at 0 %). At 0 dB clamp on and off read the same. Aravis writes
+  `BlackLevelClampingEnable` while acquiring; through Spinnaker the probe found no writable
+  node.
+- **Binning doesn't sum it:** 2 × 2 binned, the dark median was 8128–8144 against 8176
+  unbinned, at 12.48 %.
+- **`BlackLevelAuto` offers only `Off`.**
 - **At 0 % frames clip at 0,** apart from about one 12-bit code of the sensor's own
   offset (Mono16 median 16 on the 50S5M, 0 on the 31S4C).
 - **Nothing else reports it.** Chunk `BlackLevel` equals the node on every frame, and the
   raw `BlackLevelCtrl_Reg` holds the same codes. Room-light frames at the shortest
   exposure show no masked rows or columns.
 
-Verified 2026-12-08 (`19299005`, `20298452`; probe `camera-processing_20261207`). An
-earlier note that 12 % gave 7552 doesn't fit: 12.48 % gave 8176 on both.
+Verified 2026-12-08 (`19299005`, `20298452`, with lens caps, at 44–46 °C; probe
+`camera-processing_20261207`). An earlier note that 12 % gave 7552 doesn't fit: 12.48 % gave 8176 on both.
 
 ### Chunk data
 
@@ -656,6 +679,7 @@ The CM3s send chunks for `CRC`, `FrameCounter`, `OffsetX`/`OffsetY`, `Width`/`He
 - **Writing `ChunkModeActive`:** it is read-only while acquiring, so it needs
   acquisition stopped. Through Aravis it writes while acquiring (see
   [usb3-vision.md](usb3-vision.md#chunk-data)).
+- **It outlives a close.** Turned on, closed and reopened, `ChunkModeActive` was still on.
 - **Cost:** `ExposureTime`, `Gain`, `BlackLevel` and `Timestamp` add 60 bytes to a frame,
   with no measurable change in frame rate.
 - **The chunk `Timestamp`** equals `image.GetTimeStamp()`.

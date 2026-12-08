@@ -324,6 +324,9 @@ exposure checked by signal, 2026-11-23; the CM3-U3-31S4C agrees except where not
   | Free, `Off` and `AcquisitionFrameRateEnabled` false | 32 s, frames as long as the exposure | 32 s | 32 s |
   | Software trigger, any rate mode or limit | 32 s | 32 s | 32 s |
 
+- **The 31S4C flattens near the top.** In `Mono16` at 0 dB, four times the exposure
+  read 4.02–4.09 times the signal up to about 80 % of full scale, and 3.28–3.80 between 80
+  and 90 %, at 12.5 to 500 ms. Compare levels below 75 % (2026-12-08, `01267ABD`).
 - **Under trigger, the rate nodes go away.** `AcquisitionFrameRate` and
   `AcquisitionFrameRateEnabled` become unavailable, `AcquisitionFrameRateAuto` reads
   `Off`, and `SensorShutterMode` goes from `Rolling` to `Global`. Back at `"Off"`, the
@@ -337,8 +340,8 @@ exposure checked by signal, 2026-11-23; the CM3-U3-31S4C agrees except where not
   after it moved nothing.
 - **The driver holds the exposure and `frame_rate`** on the CM3s (cm3-exposure_20261120;
   [exposure.md](../exposure.md)). Verified through Aravis on five CM3-U3-50S5Ms by the
-  timing contract and a hands-on preview check (2026-11-24 to 2026-12-03); the 31S4C
-  not yet. It turns `AcquisitionFrameRateAuto` `Off` and sets
+  timing contract and a hands-on preview check (2026-11-24 to 2026-12-03), and on the
+  31S4C by the timing contract in `Mono16` and `RGB8` (2026-12-08, #53). It turns `AcquisitionFrameRateAuto` `Off` and sets
   `AcquisitionFrameRate` itself: for `frame_rate = AUTO`, the fastest rate the
   exposure allows (it measures the gap between the period and the longest exposure,
   and never writes a faster rate first, which would cut the exposure), or

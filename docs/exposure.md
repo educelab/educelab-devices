@@ -125,14 +125,16 @@ ended:
 - **A late camera.** The window assumes the camera applies a new exposure from the
   first frame that starts after the write lands. A camera that applies it a frame later
   can deliver a frame that integrated the old exposure but ends after the window. That
-  frame is dated by the new exposure, so `not_before` lets it through. Neither
-  assumption has been checked on hardware.
+  frame is dated by the new exposure, so `not_before` lets it through. A CM3 did this
+  (below); the IDS hasn't been checked.
 
 When timestamp accuracy matters after a large cut, wait one old exposure plus a frame
 period before taking `not_before`. Preview and other uses that only need frames can
 pull them at once.
 
 Cameras that send chunk data (the CM3s) don't need the guess: each frame's
-`ExposureTime` chunk says what it integrated, and dates it (#56). The window above
-applies only to cameras without chunks, such as the IDS, and to a frame whose chunk is
-missing.
+`ExposureTime` chunk says what it integrated, and dates it (#56). That also settles the
+late camera: a CM3 at 1 Hz did begin a frame after a write and integrate the old
+exposure, so under `not_before` a frame whose chunk differs from the exposure set is
+dropped as stale. The window above applies only to cameras without chunks, such as the
+IDS, and to a frame whose chunk is missing.

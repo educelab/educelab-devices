@@ -81,7 +81,9 @@ Other nodes worth knowing: `TLParamsLocked` (see [Hazards](#hazards)), `Transfer
   writable, even with acquisition stopped; `BlackLevel` stays writable.
 - **No masked pixels:** a room-light frame at the shortest exposure has no edge rows or
   columns that differ from the rest.
-- **No chunk data** through Aravis.
+- **No chunk data** through Aravis. So the driver leaves chunk mode alone, frames
+  report the settings, and a frame in flight at an exposure change is dated by the
+  driver's guess ([exposure.md](../exposure.md)).
 
 **The driver** reports it as frame metadata `black_level` (source `"node"`): the
 `BlackLevel` node for the current format, rounded down.

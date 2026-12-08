@@ -209,9 +209,9 @@ Phase 4 notes:
 
 ## Phase 5: Hardware and docs
 
-- [ ] Task 5.1: Run the hardware suites on the 50S5M, the 31S4C and the IDS, including
+- [x] Task 5.1: Run the hardware suites on the 50S5M, the 31S4C and the IDS, including
   #53 (timing contract on the 31S4C in Mono16 and RGB8).
-- [ ] Task 5.2: Update the docs:
+- [x] Task 5.2: Update the docs:
   - `docs/guide.md`
   - `docs/exposure.md`
   - `spinnaker.md` (its "Not exposed" list)
@@ -219,6 +219,23 @@ Phase 4 notes:
   - `ids-u3-36p0xcp.md`
   - the GenICam onboarding checklist
 - [ ] Task 5.3: File follow-up issues; close #42, #53 and #56 with the PR.
+
+Phase 4 approved by the maintainer, 2026-12-08.
+
+Phase 5 notes:
+- **Scope (maintainer):** one camera per model, and only what this track changed: the
+  whole Aravis suite on the 50S5M, then the new checks on each backend and the timing
+  contract on the 31S4C. Not the whole suite per camera and backend.
+- **Fixed from the runs:** Aravis's missing `<Inc>` on the CM3's `Sharpness` broke
+  `settings()`; a frame beginning after a write at the old exposure was let through once
+  dated by its chunk, so under `not_before` a chunk exposure off the held one is stale.
+- **#53:** the timing contract passes on the 31S4C in both formats with signal ratios
+  below 75 % of full scale; the sensor flattens above about 80 %.
+- **Processing cost per capture:** 1.6–6.7 ms through Aravis after the first capture
+  (8–17 ms on it), about 1 ms through Spinnaker and GenTL.
+- Results in usb3-vision.md (Hardware runs, 2026-12-08). An interrupted full run left
+  the 31S4C with auto exposure and gain off; put back from the probe baseline and
+  this morning's settings.
 
 ## Final Verification
 

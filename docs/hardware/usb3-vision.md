@@ -334,6 +334,48 @@ Spinnaker installs a GenTL producer on macOS, in `/usr/local/lib/spinnaker-gentl
 
 Loading it makes genicam print five lines such as "GenTL producer does not implement DSGetNumFlows" to stderr, one for each optional GenTL 1.6 function the producer lacks. They are harmless. The driver logs them at debug level instead of letting them reach the console.
 
+### 2026-12-08, macOS, processing, black level and chunks (camera-processing_20261207)
+
+The lab Mac (Python 3.12.15, Aravis 0.8.36, Spinnaker 4.4.0.246 and its GenTL producer),
+one camera per model: the CM3-U3-31S4C `01267ABD` (`19299005`), the CM3-U3-50S5M
+`0135BAD4` (`20298452`) and the IDS, under room light and the lab lights. [V for each
+point]
+
+- **Whole Aravis suite on the 50S5M:** 47 of 48 passed. The failure was a regression
+  in this track, fixed: see [spinnaker.md](spinnaker.md#chunk-data), a frame beginning
+  after a write at the old exposure.
+- **The timing contract on the 31S4C (#53)** passed, 8 of 8 in `Mono16` and in `RGB8`,
+  once signal ratios left out pixels above 75 % of full scale. Its response flattens
+  above about 80 %: four times the exposure read 3.28–3.80 times the signal there, 4.02–4.09
+  below, at 12.5 to 500 ms ([spinnaker.md](spinnaker.md#settings)).
+- **Chunks, on every backend:** frames carry `black_level_source` `"chunk"` and the
+  exposure and gain set, through Aravis (both CM3s), Spinnaker and GenTL (the 50S5M).
+  GenTL's `ChunkAdapterU3V` with `size_filled` works. The IDS has none, and reports
+  `"node"`.
+- **#56:** set 5 ms, capture, set 50 ms, capture without `not_before`, 12 times. All 12
+  frames were the one waiting from before the write and reported 5 ms. Their signal
+  over a 50 ms frame's, per reported second, was 0.73–0.95 by camera, format and
+  backend, steady within each run; a frame misreported by the other exposure would read
+  0.1 or 10.
+- **Processing switches** are recorded in frames on both CM3s, in the format with the
+  most of them (the 31S4C's YCbCr, all six; the 50S5M's `Mono12Packed`, gamma,
+  sharpening and defect correction), and turning gamma or the LUT on makes
+  `black_level` `None`.
+- **What recording processing costs a capture** (the metadata reads for processing and
+  black level, median of 10):
+
+  | Camera, backend, format | First capture after a write | Then |
+  |---|---|---|
+  | 50S5M, Aravis, `Mono12Packed` | 8.2 ms | 1.6 ms |
+  | 31S4C, Aravis, `YCbCr422_8_CbYCrY` | 16.9 ms | 6.7 ms |
+  | 50S5M, Spinnaker, `Mono12Packed` | 1.0 ms | 0.9 ms |
+  | 50S5M, GenTL, `Mono12Packed` | 0.9 ms | 0.9 ms |
+
+  Small beside the capture: 168 ms for the 50S5M, 500 ms for the 31S4C at their
+  exposures.
+- **The CM3's `Sharpness` has no `<Inc>` through Aravis** ([above](#how-the-drivers-differ-from-aravis-and-gentl)),
+  which broke `settings()` in every sharpening format until the driver took 1.
+
 ### 2026-12-04, macOS, review fixes (cm3-exposure_20261120)
 
 The PR #55 review fixes, on the 50S5M `0135D4E2` (`20305122`) through Aravis, with the
@@ -369,7 +411,8 @@ point]
 - **The timing contract passed** on all five 50S5Ms and the IDS through Aravis:
   exposures to 2 s kept by node and by signal, free-running and triggered, under `AUTO`
   and a held rate, through pixel-format, trigger and throughput-limit writes, and signal
-  within 3 % across mode history. The CM3-U3-31S4C wasn't run.
+  within 3 % across mode history. The CM3-U3-31S4C wasn't run (it passed on 2026-12-08,
+  above).
 - **`pytest -m hardware`:** the 50S5M `0135D4E2` (`20305122`) passed 40 through Aravis,
   41 through Spinnaker and 40 through GenTL (FLIR's producer); the IDS passed 39. The
   only failure, the 12-bit layout check on the 50S5M, was the featureless target:

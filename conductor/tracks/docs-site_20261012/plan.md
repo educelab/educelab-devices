@@ -167,7 +167,8 @@ Manual, with the maintainer at each machine. Each run follows a guide end to end
 
 ### Tasks
 
-- [ ] Task 7.1: Write `.github/workflows/docs.yml`: build on PRs, deploy from `main`.
+- [x] Task 7.1: Write `.github/workflows/docs.yml`: build on PRs, deploy from `main`.
+  - Uses `mkdocs build --strict` and the current Pages actions, all node24: `configure-pages@v6`, `upload-pages-artifact@v5`, `deploy-pages@v5`. Checkout and setup-python match `tests.yml`.
 - [ ] Task 7.2: The maintainer enables GitHub Pages with the Actions source.
 - [ ] Task 7.3: Link the site from `README.md`, and document the docs commands in `CLAUDE.md`.
 - [ ] Task 7.4: Add the agent rule to `CLAUDE.md` and to the track lifecycle in `conductor/workflow.md`: once the work is done, review the docs site for updates as the last step before a track or PR closes. Don't keep the site in step during the work. Get the wording approved first.

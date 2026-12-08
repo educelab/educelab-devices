@@ -6,7 +6,7 @@ for focusing, thumbnails of several cameras. It assumes the preview section of t
 and comes from building `el-devices preview` and running it on the lab's cameras.
 
 `el-devices preview` is the reference: about 300 lines in
-[`app/preview.py`](../src/educelab/devices/app/preview.py), with every pattern below in
+[`app/preview.py`](https://github.com/educelab/educelab-devices/blob/main/src/educelab/devices/app/preview.py), with every pattern below in
 it. Run it against a camera before writing your own (`el-devices preview --help`).
 
 ---

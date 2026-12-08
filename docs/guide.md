@@ -4,7 +4,7 @@ A guide for consumers: the applications and scripts that import devices from thi
 package, whether that's a capture script, a Qt app, or a test. It covers how every device
 behaves, whatever its hardware. Device-specific behavior is in the hardware docs
 ([`hardware/`](hardware/README.md)), and the reasons behind the design are in the ADRs
-([`adr/`](adr/)).
+([`adr/`](https://github.com/educelab/educelab-devices/tree/main/docs/adr)).
 
 The short version: a device is a blocking, thread-safe handle on a piece of hardware that
 remembers only what it learned since `open()`. Most of what follows comes from that.

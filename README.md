@@ -7,6 +7,9 @@ Device APIs are organized by hardware type (e.g. `educelab.devices.cameras`,
 possible so they can be wrapped by any consumer (CLI scripts, Qt applications, 
 etc.).
 
+**Documentation:** <https://educelab.github.io/educelab-devices/>: setup guides,
+the device guide, hardware notes and the API reference.
+
 # Installation
 Install from PyPI:
 

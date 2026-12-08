@@ -50,8 +50,12 @@ Collect every setup step that exists today and settle the spec's open questions.
 
 ### Tasks
 
-- [ ] Task 2.1: Write tests that the rules file covers every listed vendor ID and parses as udev rules, and that the `modprobe.d` file sets `usbfs_memory_mb=1000`.
-- [ ] Task 2.2: Add the udev rules and `modprobe.d` files as package data, and confirm they're in a built wheel.
+- [x] Task 2.1: Write tests that the rules file covers every listed vendor ID and parses as udev rules, and that the `modprobe.d` file sets `usbfs_memory_mb=1000`.
+  - `tests/test_setup_files.py`. The rules must match `app/_usb.py`'s `KNOWN_DEVICES` exactly, which `setup check` also reads. `udevadm verify` runs where it exists (systemd 254+).
+- [x] Task 2.2: Add the udev rules and `modprobe.d` files as package data, and confirm they're in a built wheel.
+  - **Deviation: `tmpfiles.d`, not `modprobe.d`.** Fedora and Ubuntu build `usbcore` into the kernel, which never reads `modprobe.d` options for it. A `tmpfiles.d` line writes the sysfs parameter at every boot either way. (A; check `modinfo usbcore` on the Linux run.)
+  - **Deviation: `ATTR`, not the docs' `ATTRS`.** `ATTRS{idVendor}=="24ff"` also matches parent devices, so every device plugged into an Acroname hub would become world-writable.
+  - Both files are in the wheel (`educelab/devices/app/_files/`).
 - [ ] Task 2.3: Write tests for `el-devices setup install-rules`:
   - it writes the files and reloads udev as root;
   - without root it prints the `sudo` command and writes nothing;

@@ -54,6 +54,8 @@ namespaces = true
 
 [tool.setuptools.package-data]
 "*" = ["py.typed"]
+# Installed by `el-devices setup install-rules`.
+"educelab.devices.app._files" = ["*.rules", "*.conf"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

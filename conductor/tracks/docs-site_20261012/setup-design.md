@@ -49,7 +49,7 @@ The hardware docs keep the facts and the reasons, and link to these sections for
 
 ## Decisions (Task 1.3)
 
-Recommendations for the maintainer to confirm or change:
+The maintainer accepted all four on 2026-12-08:
 
 1. **Where the shipped files live:** `src/educelab/devices/app/_files/`, read with `importlib.resources`. They're data for a CLI command, not part of the device API, so a new top-level `setup` subpackage would sit oddly beside the hardware-type subpackages.
 2. **udev permission style:** `MODE="0666"` only. Rigs are lab machines, and some run headless or over SSH, where `uaccess` gives nothing. `uaccess` adds nothing alongside `0666`. The PT-1950 rule you verified uses both. A dedicated group would need a `usermod` and a reboot, like `dialout`.

@@ -19,13 +19,19 @@ Collect every setup step that exists today and settle the spec's open questions.
   - [setup-inventory.md](./setup-inventory.md). Nothing has run on Ubuntu, and no run is tied to Fedora x86_64. The Windows rig's Spinnaker and IDS peak installs weren't recorded.
 - [x] Task 1.2: Draft the `docs/setup/` layout: an index with the backend × OS matrix, one page per platform, and a common shape for each backend's section.
   - [setup-design.md](./setup-design.md#docssetup-layout-task-12).
-- [~] Task 1.3: Decide, with the maintainer:
+- [x] Task 1.3: Decide, with the maintainer:
   - where the shipped files live in the package;
   - udev `MODE="0666"` vs `TAG+="uaccess"`;
   - gphoto2 rules per vendor vs generated per model;
   - the full vendor ID list.
 
   Record the decisions in this plan.
+  - Decided 2026-12-08:
+    - **Files:** in `src/educelab/devices/app/_files/`, read with `importlib.resources`.
+    - **Permissions:** `MODE="0666"` only, no `uaccess`.
+    - **gphoto2:** one rule per vendor. Nikon `04b0` now, Canon `04a9` when a body arrives.
+    - **Vendors:** FLIR `1e10`, IDS `1409`, Acroname `24ff`, Brother `04f9:2019`, Nikon `04b0`, plus Aravis's other USB3 Vision vendors (Basler `2676`, TIS `199e`, Daheng `2ba2`, Dahua `2e03`, Omron Sentech `1421`, Hikrobot `2bdf`).
+    - **Left out:** the generic USB3 Vision class rule, and serial bridges, which stay with the `dialout` group.
 - [x] Task 1.4: Design the `el-devices setup` interface: the subcommands, what a check reports, the exit codes, and how a check names the guide section that fixes it.
   - [setup-design.md](./setup-design.md#el-devices-setup-task-14). `setup check` never opens a device. Fix links point to the published site.
 

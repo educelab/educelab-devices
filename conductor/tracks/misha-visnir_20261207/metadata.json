@@ -11,10 +11,10 @@
   },
   "tasks": {
     "total": 19,
-    "completed": 14
+    "completed": 15
   },
   "current_phase": 4,
-  "current_task": "4.1",
+  "current_task": "4.2",
   "commits": [
     "96ff81b: Emulate the VIS-NIR LED set in the MISHA fake firmware (misha-visnir_20261207)",
     "48f3d06: Make the MISHA firmware table-driven with a VIS-NIR LED set (misha-visnir_20261207)",

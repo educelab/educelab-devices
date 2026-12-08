@@ -39,7 +39,8 @@ The firmware comes first, then the driver, CLI and discovery, then the docs. All
 
 ## Phase 4: Hardware Runs (maintainer at the bench)
 
-- [ ] Task 4.1: Name the VIS-NIR bridge `MISHA_VISNIR_<hex>` (product string `MISHA LED Panels (VIS-NIR)`) and flash 2.1.0 with the VIS-NIR set.
+- [x] Task 4.1: Name the VIS-NIR bridge `MISHA_VISNIR_<hex>` (product string `MISHA LED Panels (VIS-NIR)`) and flash 2.1.0 with the VIS-NIR set.
+  - Named, flashed and reported by `el-devices discover` (2026-12-08). The rest of Phase 4 runs on the VIS-NIR system's machine.
 - [ ] Task 4.2: `el-devices discover`, `el-devices misha` and `pytest -m hardware tests/test_misha_hardware.py` on the VIS-NIR system, including the wrong-class refusal.
 - [ ] Task 4.3: White soak: 100% for 60 min. Every 10 min, record the star and white-position STCS2A temperatures and `STATE`. Also one exposure-length run of `1040nm` at 100%. A firmware limit follows only if this shows a problem.
 - [ ] Task 4.4: Flash 2.1.0 (original set) onto one original panel and run its hardware tests.

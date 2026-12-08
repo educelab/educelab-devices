@@ -120,6 +120,9 @@ class SimulatedCamera(FrameCamera):
             `PATTERNS`).
         focus: A drive whose lens position blurs the image, sharpest at its
             ``sharp_at``.
+        black_level: A pedestal under every pixel, as a fraction of full
+            scale, which frames report as their ``black_level``. None adds
+            none, and frames report the black level as unknown.
     """
 
     def __init__(
@@ -133,6 +136,7 @@ class SimulatedCamera(FrameCamera):
         sensor_size: tuple[int, int] | None = None,
         pattern: str = "gradient",
         focus: "SimulatedFocusDrive | None" = None,
+        black_level: float | None = None,
     ) -> None:
         super().__init__()
         self._scene = _Scene(pattern, (width, height), focus)
@@ -141,11 +145,14 @@ class SimulatedCamera(FrameCamera):
             raise ValueError(
                 f"sensor_size {sensor_size} is smaller than the frame {width}x{height}"
             )
+        if black_level is not None and not 0.0 <= black_level <= 1.0:
+            raise ValueError(f"black_level {black_level} is outside 0 to 1")
         self._width = width
         self._height = height
         self._sensor = (sensor_width, sensor_height)
         self._crop: HostCrop | None = None
         self._color = color
+        self._black_level = black_level
         self._rng = np.random.default_rng(seed)
         # Separate, so turning auto on doesn't change the noise.
         self._auto_rng = np.random.default_rng([seed, 1])
@@ -227,11 +234,14 @@ class SimulatedCamera(FrameCamera):
         time.sleep(seconds_until(not_before) + _number(self._store[EXPOSURE_TIME]))
         pixel_format = str(self._store[PIXEL_FORMAT].value)
         dtype = _dtype(pixel_format)
+        level = self._pedestal(dtype)
         return PreviewFrame(
-            _quantize(self._render(self._crop), dtype),
+            self._pixels(self._render(self._crop), dtype),
             pixel_format,
             datetime.now(UTC),
             self._crop.geometry,
+            black_level=level,
+            black_level_source=None if level is None else "simulated",
         )
 
     def _capture_frame(self, not_before: datetime | None, timeout: float) -> Frame:
@@ -251,6 +261,8 @@ class SimulatedCamera(FrameCamera):
             "frame_number": self._frame_count,
             "bit_depth": 8 * np.dtype(dtype).itemsize,
             "full_scale": int(np.iinfo(dtype).max),
+            "black_level": (level := self._pedestal(dtype)),
+            "black_level_source": None if level is None else "simulated",
             "color_filter": (
                 _COLOR_FILTER if pixel_format.startswith("Bayer") else None
             ),
@@ -261,11 +273,24 @@ class SimulatedCamera(FrameCamera):
             },
         }
         return Frame(
-            _quantize(self._render(), dtype),
+            self._pixels(self._render(), dtype),
             pixel_format,
             datetime.now(UTC),
             metadata,
         )
+
+    def _pedestal(self, dtype: type) -> int | None:
+        """The black level in counts of ``dtype``, or None if there's none."""
+        if self._black_level is None:
+            return None
+        return round(self._black_level * np.iinfo(dtype).max)
+
+    def _pixels(self, image: npt.NDArray[np.float64], dtype: type[T]) -> npt.NDArray[T]:
+        """The image quantized, on top of the black level and clipped."""
+        level = self._pedestal(dtype)
+        if level is not None:
+            image = np.minimum(image + level / np.iinfo(dtype).max, 1.0)
+        return _quantize(image, dtype)
 
     def _run_auto(self) -> None:
         """Pick this frame's exposure and gain for the auto modes that are on,

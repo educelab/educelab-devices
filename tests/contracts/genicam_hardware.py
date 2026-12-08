@@ -23,6 +23,7 @@ from contracts.genicam_timing import GenICamTimingContract
 from educelab.devices.cameras import (
     EXPOSURE_TIME,
     FRAME_RATE,
+    GAIN,
     HEIGHT,
     PIXEL_FORMAT,
     THROUGHPUT_LIMIT,
@@ -63,6 +64,16 @@ def too_flat(camera: GenICamCamera, expected: np.ndarray, at: tuple[int, int]) -
 # Loose on purpose: these catch a broken offset or a wedged stream, not jitter.
 OFFSET_SPREAD_S = 0.005
 MAX_FRAME_AGE_S = 1.0
+
+# The processing switches frames record (guide.md, Frame metadata).
+PROCESSING_SWITCHES = (
+    "GammaEnabled",
+    "SharpnessEnabled",
+    "HueEnabled",
+    "SaturationEnabled",
+    "LUTEnable",
+    "pgrDefectPixelCorrectionEnable",
+)
 
 
 class GenICamHardwareTests(GenICamTimingContract):
@@ -540,6 +551,116 @@ class GenICamHardwareTests(GenICamTimingContract):
             restore.set_setting("SharpnessEnabled", value)
             assert restore.setting("SharpnessEnabled").value is value
             restore.capture_frame(not_before=self.fresh(restore))
+
+    @staticmethod
+    def most_processing(camera: GenICamCamera) -> list[str]:
+        """Switch to the format offering the most processing switches; those."""
+        best: tuple[str | None, list[str]] = (None, [])
+        for pixel_format in camera.setting(PIXEL_FORMAT).choices or ():
+            camera.set_setting(PIXEL_FORMAT, pixel_format)
+            offered = camera.settings()
+            found = [
+                n
+                for n in PROCESSING_SWITCHES
+                if n in offered and not offered[n].read_only
+            ]
+            if len(found) > len(best[1]):
+                best = (pixel_format, found)
+        if best[0] is None:
+            pytest.skip("this camera offers no processing switches")
+        camera.set_setting(PIXEL_FORMAT, best[0])
+        return best[1]
+
+    def test_processing_switches_are_recorded_in_frames(self, restore):
+        switches = self.most_processing(restore)
+        print(f"\n{restore.setting(PIXEL_FORMAT).value}: {switches}")
+        for name in switches:
+            was = restore.setting(name).value
+            for value in (not was, was):
+                restore.set_setting(name, value)
+                frame = restore.capture_frame(not_before=self.fresh(restore))
+                assert frame.metadata[name] is value
+                if name in ("GammaEnabled", "LUTEnable") and value:
+                    # Remapped levels leave the black level unknown.
+                    assert frame.metadata["black_level"] is None
+
+    def test_time_to_record_processing(self, restore):
+        # Prints the cost per capture the plan asks for (camera-processing track).
+        self.most_processing(restore)
+        camera = restore
+        pixel_format = camera.setting(PIXEL_FORMAT).value
+        first, steady = [], []
+        for _ in range(10):
+            camera._processing = camera._remapped = None  # as after a setting write
+            started = time.perf_counter()
+            camera._recorded_settings()
+            camera._black_level(pixel_format)
+            first.append(time.perf_counter() - started)
+            started = time.perf_counter()
+            camera._recorded_settings()
+            camera._black_level(pixel_format)
+            steady.append(time.perf_counter() - started)
+        captures = []
+        for _ in range(10):
+            started = time.perf_counter()
+            camera.capture_frame()
+            captures.append(time.perf_counter() - started)
+        print(
+            f"\nrecording processing and black level, median of 10: first after a "
+            f"write {statistics.median(first) * 1e3:.1f} ms, then "
+            f"{statistics.median(steady) * 1e3:.1f} ms; capture_frame() "
+            f"{statistics.median(captures) * 1e3:.1f} ms"
+        )
+
+    def test_frames_take_their_values_from_chunks_where_offered(self, restore):
+        camera = restore
+        self.steady(camera)
+        frame = camera.capture_frame(not_before=self.fresh(camera))
+        meta = frame.metadata
+        print(
+            f"\nchunk mode {camera._chunk_mode}; exposure {meta[EXPOSURE_TIME]}, "
+            f"gain {meta[GAIN]}, black level {meta['black_level']} "
+            f"({meta['black_level_source']})"
+        )
+        assert meta[EXPOSURE_TIME] == pytest.approx(
+            camera.setting(EXPOSURE_TIME).value, rel=0.01
+        )
+        if GAIN in camera.settings():
+            assert meta[GAIN] == pytest.approx(camera.setting(GAIN).value, abs=0.1)
+        if meta["black_level"] is not None:
+            source = "chunk" if camera._chunk_mode else "node"
+            assert meta["black_level_source"] == source
+
+    def test_each_frame_reports_the_exposure_it_integrated(self, restore):
+        # The frame in flight at an exposure increase integrated the old one (#56).
+        camera = restore
+        if not camera._chunk_mode:
+            pytest.skip("this camera sends no chunk data")
+        self.steady(camera)
+        short, long = 0.005, 0.05
+
+        def signal(frame) -> float:
+            return float(np.mean(frame.pixels)) - (frame.metadata["black_level"] or 0)
+
+        in_flight, ratios = 0, []
+        for _ in range(12):
+            camera.set_setting(EXPOSURE_TIME, short)
+            camera.capture_frame(not_before=self.fresh(camera))
+            camera.set_setting(EXPOSURE_TIME, long)
+            frame = camera.capture_frame()  # newest, maybe from before the write
+            # A settled frame each time, so a light still warming up cancels.
+            reference = camera.capture_frame(not_before=self.fresh(camera))
+            if (reference.pixels >= reference.metadata["full_scale"]).mean() > 0.01:
+                pytest.skip("the scene saturates at 50 ms")
+            per_s = signal(reference) / reference.metadata[EXPOSURE_TIME]
+            reported = frame.metadata[EXPOSURE_TIME]
+            in_flight += reported < long / 2
+            ratios.append(signal(frame) / (per_s * reported))
+        print(
+            f"\n{in_flight} of 12 first frames reported {short * 1e3:g} ms; signal "
+            f"over the reported exposure's: {', '.join(f'{r:.2f}' for r in ratios)}"
+        )
+        assert all(0.7 < r < 1.4 for r in ratios)
 
     def test_eight_bit_frames_are_the_top_bits_of_deeper_ones(self, restore):
         formats = restore.setting(PIXEL_FORMAT).choices or ()

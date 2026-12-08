@@ -127,6 +127,11 @@ class Timing:
         node = self._camera._exposure_node
         return None if node is None else self._camera._read_optional_float(node)
 
+    def held_exposure(self) -> float | None:
+        """The exposure the driver holds, in the node's unit, once verified;
+        None under auto exposure."""
+        return self.verified if self.exposure is not None else None
+
     def exposure_in_flight(self, end: float) -> float | None:
         """The exposure, in the node's unit, a free-running frame whose exposure
         ended at host time ``end`` may have had from before the last write: one

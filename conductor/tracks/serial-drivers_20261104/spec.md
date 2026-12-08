@@ -9,7 +9,7 @@
 
 Two serial deepenings. A **lab board** connection, in a new `_lab_board.py`, owns the ADR 0004 open sequence that MISHA and XLC2 each copy today. A GRBL link, in a new `stages/_grbl.py`, takes the protocol engine out of the X-Carve stage. The Stage base also gains a way to lose homing, which replaces X-Carve's override of `_homed`.
 
-From the architecture review of 2026-11-04. "Lab board" is defined in `CONTEXT.md`.
+From the architecture review of 2026-11-04. "Lab board" is defined in `CONTEXT.md`. #39's hardware checks join the end-of-track run, since this track rewrites the open sequence they test.
 
 ## Problem Description
 
@@ -37,11 +37,13 @@ From the architecture review of 2026-11-04. "Lab board" is defined in `CONTEXT.m
 - [ ] The Stage base has `_homing_lost()`, which a driver may call from any thread. `home()` records a reference generation when it starts, and `is_homed` is true only while that generation is unchanged.
 - [ ] X-Carve's epoch bookkeeping for homing and its `_homed` override are gone.
 - [ ] `docs/guide.md` (homing) and the hardware docs reflect any change callers could notice.
+- [ ] #39's checks are run against the new open sequence and recorded in `xlc2.md`, `misha.md` and `xcarve-grbl.md`: probing leaves a homed X-Carve homed, exclusive open on Windows (and Linux if a rig is available), and any CH340 unit's VID:PID. The PR closes #39, or leaves in it only the checks whose hardware wasn't available.
 
 ## Dependencies
 
 - Existing code: `_serial.py`, `lights/misha.py`, `lights/xlc.py`, `stages/xcarve.py`, `stages/base.py`. Tests: `tests/test_{misha,xlc,xcarve,serial_transport,stages}.py`, `tests/fakes/grbl.py`, the firmware fakes.
 - Runs after `cli-missing-sdks_20261104` and `xlc2-unit-id_20261117`.
+- #39 needs the X-Controller rig and a Windows machine; batch them at the end of the track.
 
 ## Out of Scope
 

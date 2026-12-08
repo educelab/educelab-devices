@@ -28,6 +28,7 @@ This is a stub. The open questions below get settled, and the plan written, when
 - [ ] Drivers that can report lens information do: gphoto2 first, then GenICam bodies that expose lens features.
 - [ ] `SimulatedCamera` can present lens information, or none, so consumers can test both paths.
 - [ ] The camera contract suite covers it, `docs/guide.md` describes it, and `docs/hardware/` records what each lab camera actually reports.
+- [ ] The PR closes #40.
 
 ## Dependencies
 

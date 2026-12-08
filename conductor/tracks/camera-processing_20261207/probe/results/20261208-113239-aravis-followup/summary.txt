@@ -1,0 +1,18 @@
+01267ABD: Chameleon3 CM3-U3-31S4C, firmware 1.12.3.00, aravis, 639 nodes, formats Mono8, Mono12Packed, Mono12p, Mono16, BayerRG8, BayerRG16, YCbCr422_8_CbYCrY, YCbCr8_CbYCr, RGB8
+0135BAD4: Chameleon3 CM3-U3-50S5M, firmware 1.12.3.00, aravis, 639 nodes, formats Mono8, Mono12Packed, Mono12p, Mono16
+01267ABD: throughput limit 177.408 MB/s
+0135BAD4: throughput limit 180.864 MB/s
+01267ABD: Mono16 as found {'GammaEnabled': False, 'SharpnessAuto': 'Continuous', 'Sharpness': 1536}, exposure 0.16691845655441284
+01267ABD Mono16 sharpening on: sharpness index 0.0199, |diff| from Mono8 1.95
+01267ABD Mono16 sharpening off: sharpness index 0.0146, |diff| from Mono8 0.82
+01267ABD Mono8: sharpness index 0.0160, |diff| from Mono8 0.00
+01267ABD: exposure 1.14e-05 s in BayerRG8 -> YCbCr8_CbYCr (min 3.01e-05): setting 3.01e-05, node 30.100345611572266 us, frame 3.0100345611572266e-05
+01267ABD: ChunkModeActive after close and open: True; frame (1536, 2048, 3)
+0135BAD4: Mono16 as found {'GammaEnabled': False, 'SharpnessAuto': 'Continuous', 'Sharpness': 1143}, exposure 0.20556622743606567
+0135BAD4 Mono16 sharpening on: sharpness index 0.0365, |diff| from Mono8 1.01
+0135BAD4 Mono16 sharpening off: sharpness index 0.0324, |diff| from Mono8 0.96
+0135BAD4 Mono8: sharpness index 0.0328, |diff| from Mono8 0.00
+0135BAD4: exposure 1.34e-05 s in Mono8 -> Mono16 (min 2.51e-05): setting 2.51e-05, node 25.093555450439453 us, frame 2.5093555450439453e-05
+0135BAD4: ChunkModeActive after close and open: True; frame (2048, 2448)
+[followup: 36 s]
+results in /Users/seth/source/educelab-devices/conductor/tracks/camera-processing_20261207/probe/results/20261208-113239-aravis-followup

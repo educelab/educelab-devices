@@ -47,6 +47,7 @@ Project-level context outside this directory:
 - [Color GenICam Cameras](./tracks/_archive/color-cameras_20261119/index.md) — complete (archived)
 - [Exposure Integrity Across Capture Modes](./tracks/_archive/cm3-exposure_20261120/index.md) — complete (archived)
 - [Printers and the Brother PT-1950/1960](./tracks/_archive/label-printer_20261204/index.md) — complete (archived)
+- [On-Camera Processing, Black Level and Chunk Data](./tracks/camera-processing_20261207/index.md) — complete
 
 ## Getting Started
 

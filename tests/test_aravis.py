@@ -33,7 +33,7 @@ from fakes.aravis import (
     GLibError,
 )
 from fakes.aravis import DeviceError as ArvDeviceError
-from fakes.genicam import SCENE, FakeCamera, FakeCameraError, FrameSpec
+from fakes.genicam import SCENE, FakeCamera, FakeCameraError, FrameSpec, cm3_50s5m
 
 MONO = "4108000001"
 COLOR = "4108000002"
@@ -175,6 +175,15 @@ def test_open_turns_on_access_checks_but_not_range_checks(camera, repository):
     device = connection_of(camera)._device
     assert device.access_check == repository.Aravis.AccessCheckPolicy.ENABLE
     assert device.range_check == repository.Aravis.RangeCheckPolicy.DISABLE
+
+
+def test_an_integer_without_an_increment_steps_by_one():
+    # The CM3's Sharpness has no <Inc> through Aravis (usb3-vision.md).
+    repository = FakeRepository([cm3_50s5m(MONO)])
+    with AravisCamera(MONO, repository=repository) as camera:
+        camera.set_setting(PIXEL_FORMAT, "Mono16")
+        assert connection_of(camera).int_range("Sharpness")[2] == 1
+        assert camera.setting("Sharpness").value is not None
 
 
 def test_a_locked_node_is_not_writable(camera, sim):

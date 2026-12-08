@@ -15,7 +15,7 @@ import threading
 import time
 import weakref
 from collections import deque
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from types import ModuleType
 from typing import Any, TypeVar
 
@@ -25,6 +25,7 @@ from educelab.devices.cameras._genicam import (
     BufferStatus,
     GenICamCamera,
     pfnc_name,
+    read_chunks,
     shaped_pixels,
 )
 from educelab.devices.device import DeviceInfo
@@ -80,6 +81,7 @@ _DRAIN_LIMIT_S = 2.0
 _DRAIN_POLL_S = 0.005
 
 _DEVICE_ERROR_DOMAIN = "arv-device-error-quark"
+_GC_ERROR_DOMAIN = "arv-gc-error-quark"
 
 # Aravis is not thread safe across interfaces, and device discovery goes
 # through them (usb3-vision.md, Thread safety).
@@ -214,6 +216,7 @@ class _AravisConnection:
         self._arv = arv
         self._glib = glib
         self._camera: Any = camera
+        self._chunk_parser: Any = None
         self._device: Any = camera.get_device()
         self._stream: Any = None
         # Buffers read and not yet back in the stream, with when each may go.
@@ -247,6 +250,12 @@ class _AravisConnection:
             raise error
         finally:
             del error
+
+    def chunk_parser(self) -> Any:
+        """The camera's chunk parser, made on first use."""
+        if self._chunk_parser is None:
+            self._chunk_parser = self._do(self._camera.create_chunk_parser)
+        return self._chunk_parser
 
     def _allocate(self) -> None:
         """Give the camera a new stream with buffers sized to its payload.
@@ -313,8 +322,18 @@ class _AravisConnection:
     def int_range(self, name: str) -> tuple[int, int, int]:
         device = self._device
         low, high = self._do(lambda: device.get_integer_feature_bounds(name))
-        inc = self._do(lambda: device.get_integer_feature_increment(name))
+        inc = self._do(lambda: self._increment(name))
         return int(low), int(high), int(inc)
+
+    def _increment(self, name: str) -> int:
+        try:
+            return int(self._device.get_integer_feature_increment(name))
+        except self._glib.Error as exc:
+            # GenICam's default for a node without <Inc>; Aravis raises a
+            # GenICam error instead (the CM3's Sharpness; usb3-vision.md).
+            if exc.domain == _GC_ERROR_DOMAIN:
+                return 1
+            raise
 
     def enum_entries(self, name: str) -> tuple[str, ...]:
         device = self._device
@@ -470,7 +489,7 @@ class _AravisConnection:
         except DeviceError as exc:
             problem = f"stop acquisition: {exc}"
         # Aravis lets go of the camera when the last reference to it goes.
-        self._stream = self._device = self._camera = None
+        self._stream = self._device = self._camera = self._chunk_parser = None
         with _system_lock:
             _open_here.discard(self._key)
         if problem:
@@ -543,6 +562,20 @@ class _AravisBuffer:
             self._buffer.get_image_width(),
             self._buffer.get_image_height(),
         )
+
+    def chunks(self) -> Mapping[str, float]:
+        buffer = self._buffer
+        if not buffer.has_chunks():
+            return {}
+        parser = self._conn.chunk_parser()
+
+        def read(name: str) -> float:
+            integer = name == "Timestamp"
+            get = parser.get_integer_value if integer else parser.get_float_value
+            return get(buffer, f"Chunk{name}")
+
+        # Raises for a chunk not in this frame, or one the parser can't find.
+        return read_chunks(read, self._conn._glib.Error)
 
     def release(self) -> None:
         if self._conn._stream is not None:

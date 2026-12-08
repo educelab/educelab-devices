@@ -24,6 +24,7 @@ from educelab.devices.cameras._genicam import (
     BufferStatus,
     GenICamCamera,
     pfnc_name,
+    read_chunks,
     shaped_pixels,
 )
 from educelab.devices.device import DeviceInfo
@@ -637,6 +638,12 @@ class _PySpinBuffer:
             lambda i: (i.GetData(), i.GetWidth(), i.GetHeight())
         )
         return shaped_pixels(data, fmt, width, height)
+
+    def chunks(self) -> Mapping[str, float]:
+        if not self._read(lambda i: i.HasChunkData()):
+            return {}
+        data = self._read(lambda i: i.GetChunkData())
+        return read_chunks(lambda name: self._conn._do(getattr(data, f"Get{name}")))
 
     def release(self) -> None:
         self._read(lambda i: i.Release())

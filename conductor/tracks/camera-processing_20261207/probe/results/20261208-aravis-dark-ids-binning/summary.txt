@@ -1,0 +1,6 @@
+4110091493: U3-36PxXCP-M, firmware 3.90.27889, aravis, 478 nodes, formats Mono8, Mono10g40IDS
+4110091493 binning 2 Sum: {'BinningHorizontal': 'live', 'BinningVertical': 'live'}
+4110091493 Mono10g40IDS binning 2 Sum {'BinningHorizontal': 'live', 'BinningVertical': 'live'} 2556x1920: all 510.9/511±1.0; chunk None; None C
+4110091493 binning 1 Sum: {'BinningHorizontal': 'live', 'BinningVertical': 'live'}
+4110091493 Mono10g40IDS binning 1 Sum {'BinningHorizontal': 'live', 'BinningVertical': 'live'} 5112x3840: all 511.0/511±0.7; chunk None; None C
+results in /Users/seth/source/educelab-devices/conductor/tracks/camera-processing_20261207/probe/results/20261208-aravis-dark-ids-binning

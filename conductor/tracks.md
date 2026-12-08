@@ -15,11 +15,11 @@
 | [x] | [gphoto2-single-setting_20261102](./tracks/_archive/gphoto2-single-setting_20261102/index.md) | gphoto2 Single-Setting Reads | 2026-11-02 | 2026-11-04 |
 | [x] | [genicam-deepening_20261104](./tracks/_archive/genicam-deepening_20261104/index.md) | GenICam Deepening | 2026-11-04 | 2026-11-06 |
 | [ ] | [cli-missing-sdks_20261104](./tracks/cli-missing-sdks_20261104/index.md) | CLI Errors and Missing SDKs | 2026-11-04 | 2026-11-04 |
-| [ ] | [serial-drivers_20261104](./tracks/serial-drivers_20261104/index.md) | Lab Board Connection and GRBL Link | 2026-11-04 | 2026-11-04 |
+| [ ] | [serial-drivers_20261104](./tracks/serial-drivers_20261104/index.md) | Lab Board Connection and GRBL Link | 2026-11-04 | 2026-12-08 |
 | [ ] | [stages-second-roles_20261104](./tracks/stages-second-roles_20261104/index.md) | Second Roles and Stage Helpers | 2026-11-04 | 2026-11-04 |
 | [x] | [gentl-stall_20261109](./tracks/_archive/gentl-stall_20261109/index.md) | GenTL Stream Stall | 2026-11-09 | 2026-11-09 |
 | [x] | [xlc2-unit-id_20261117](./tracks/_archive/xlc2-unit-id_20261117/index.md) | XLC2 Unit ID and Probing | 2026-11-17 | 2026-11-18 |
-| [ ] | [camera-lens-info_20261118](./tracks/camera-lens-info_20261118/index.md) | Camera Lens Information | 2026-11-18 | 2026-11-18 |
+| [ ] | [camera-lens-info_20261118](./tracks/camera-lens-info_20261118/index.md) | Camera Lens Information | 2026-11-18 | 2026-12-08 |
 | [x] | [light-concurrency_20261119](./tracks/_archive/light-concurrency_20261119/index.md) | Light Channel Concurrency | 2026-11-19 | 2026-11-19 |
 | [x] | [color-cameras_20261119](./tracks/_archive/color-cameras_20261119/index.md) | Color GenICam Cameras | 2026-11-19 | 2026-11-20 |
 | [x] | [cm3-exposure_20261120](./tracks/_archive/cm3-exposure_20261120/index.md) | Exposure Integrity Across Capture Modes | 2026-11-20 | 2026-12-04 |

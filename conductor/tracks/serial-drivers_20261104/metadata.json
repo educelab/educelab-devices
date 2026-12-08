@@ -4,7 +4,7 @@
   "type": "refactor",
   "status": "pending",
   "created": "2026-11-04T00:00:00Z",
-  "updated": "2026-11-04T00:00:00Z",
+  "updated": "2026-12-08T00:00:00Z",
   "phases": {
     "total": 0,
     "completed": 0
@@ -15,5 +15,8 @@
   },
   "current_phase": null,
   "current_task": null,
-  "commits": []
+  "commits": [],
+  "issues": [
+    39
+  ]
 }

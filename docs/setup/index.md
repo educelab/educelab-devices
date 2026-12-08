@@ -1,0 +1,60 @@
+# Setting up a machine
+
+A backend needs more than `pip install`: vendor SDKs, system libraries, udev rules and OS permissions. When a step is missing, the failure is often silent. A camera, a hub or a turntable is simply left out of the list.
+
+1. **Read your platform's page** and follow it top to bottom:
+    - [macOS (Apple Silicon)](macos.md)
+    - [Fedora (x86_64 and Asahi arm64)](fedora.md)
+    - [Ubuntu LTS](ubuntu.md)
+    - [Windows 10/11](windows.md)
+2. **Install the package** with the extras for your devices (below).
+3. **Run `el-devices setup check`.** It reports what each backend needs that the machine lacks, and links to the section that fixes it. It never opens a device.
+
+On another Linux distribution, follow the Fedora or Ubuntu page, whichever is closer. `el-devices setup check` works anywhere.
+
+## Extras
+
+| Extra | Backend | Devices |
+|---|---|---|
+| `serial` | serial | MISHA LED panels, XLC2 lights, X-Carve gantry |
+| `foldio360` | Bluetooth | Foldio360 turntable |
+| `gphoto2` | gphoto2 | DSLRs and mirrorless cameras (Nikon Z7 II) |
+| `acroname` | BrainStem | Acroname USBHub3p |
+| `gentl` | GenTL | USB3 Vision cameras, through a vendor's GenTL producer |
+| `usb` | pyusb | Brother PT-1950/1960 label printer |
+| `viewer` | OpenCV | `el-devices preview`, a development viewer |
+| `all` | all of the above except `viewer` | |
+
+```bash
+pip install "educelab-devices[all]"
+```
+
+Spinnaker (PySpin) and Aravis (PyGObject) have no extra. They're installed by hand, as each platform page describes.
+
+## Backends by platform
+
+Each cell says whether the backend works on that platform, which Python versions it supports, and when it last worked on a lab machine. *Unchecked* means it should work but no lab machine has run it yet.
+
+| Backend | macOS arm64 | Fedora | Ubuntu LTS | Windows 10/11 |
+|---|---|---|---|---|
+| [Spinnaker](macos.md#spinnaker) | Python 3.12. 2026-11-19 | Unchecked: Teledyne packages it for Ubuntu only. Use Aravis. | Python 3.12. Unchecked | Python 3.12, Windows 11. 2026-11-09 |
+| [Aravis](macos.md#aravis) | 3.11+. 2026-12-08 | 3.11+. 2026-12-04 (Asahi) | 3.11+. Unchecked | Not supported: MSYS2 only |
+| [GenTL](macos.md#gentl) | 3.11–3.14, FLIR cameras only. 2026-11-09 | 3.11–3.14. 2026-10-22 (Asahi, IDS) | 3.11–3.14. Unchecked | 3.11–3.14. 2026-11-11 |
+| [gphoto2](macos.md#gphoto2) | 3.11+. 2026-11-10 | 3.11+. 2026-10-20 (Linux arm64; distribution not recorded) | 3.11+. Unchecked | Not supported: no libgphoto2 |
+| [Acroname](macos.md#acroname) | 3.11+. 2026-10-16 | 3.11+. 2026-10-23 (listing only) | 3.11+. Unchecked | 3.11+. Unchecked |
+| [Serial](macos.md#serial) | 3.11+. 2026-11-19 | 3.11+. 2026-11-23 (MISHA; distribution not recorded) | 3.11+. Unchecked | 3.11+. 2026-11-23 (MISHA, XLC2) |
+| [Foldio360](macos.md#foldio360) | 3.11+. 2026-10-16 | 3.11+. Unchecked | 3.11+. Unchecked | 3.11+. Unchecked |
+| [PT-1950/1960](macos.md#ptouch) | 3.11+. 2026-12-07 | 3.11+. 2026-12-07 | 3.11+. Unchecked | Not supported yet ([#60](https://github.com/educelab/educelab-devices/issues/60)) |
+| [Viewer](macos.md#viewer) | 3.11+ | 3.11+ | 3.11+ | 3.11+ |
+
+- **Spinnaker:** Python 3.12 only, because PySpin ships wheels for 3.10 and 3.12 and the package needs 3.11 or newer. A machine that runs Spinnaker with another backend uses 3.12 for both.
+- **GenTL:** Python 3.11–3.14, because genicam has no wheels beyond 3.14.
+- **Dates:** each date is the last time the backend worked on a lab machine of that platform, from the [hardware docs](../hardware/README.md). These guides haven't yet been followed end to end on a fresh machine. Each walkthrough will add its own date here.
+
+## What every machine needs
+
+- **Python 3.11 or newer** in a virtual environment: `python3 -m venv .venv`.
+- **USB 3 ports and cables for cameras.** A camera on a USB 2 link logs a warning when it opens. The IDS camera gets no frames at all over USB 2.
+- **One program per device.** Close SpinView, IDS peak Cockpit, Image Capture, pgs-scan or another `el-devices` before running.
+
+To check an install without hardware, run `el-devices simulate`. To list what the installed backends can find, run `el-devices discover`.

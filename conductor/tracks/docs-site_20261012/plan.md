@@ -114,11 +114,16 @@ Collect every setup step that exists today and settle the spec's open questions.
 
 ### Tasks
 
-- [ ] Task 4.1: Write `docs/setup/index.md`: the backend × OS matrix, which page to read, and `el-devices setup check` as the first step.
-- [ ] Task 4.2: Write the macOS arm64 guide.
-- [ ] Task 4.3: Write the Fedora guide, for x86_64 and Asahi arm64.
-- [ ] Task 4.4: Write the Ubuntu LTS guide.
-- [ ] Task 4.5: Write the Windows 10/11 guide.
+- [x] Task 4.1: Write `docs/setup/index.md`: the backend × OS matrix, which page to read, and `el-devices setup check` as the first step.
+  - The matrix dates are the last time each backend worked on a lab machine of that platform. Each walkthrough adds its own date.
+- [x] Task 4.2: Write the macOS arm64 guide.
+- [x] Task 4.3: Write the Fedora guide, for x86_64 and Asahi arm64.
+  - Spinnaker is "unchecked" on Fedora, because Teledyne's Linux installer installs Debian packages. FLIR cameras go through Aravis, as pgs-scan does.
+  - The Aravis source-build dependency list is unconfirmed.
+- [x] Task 4.4: Write the Ubuntu LTS guide.
+  - The page says plainly that nothing on it has run on a lab machine.
+- [x] Task 4.5: Write the Windows 10/11 guide.
+  - `tests/test_setup_guides.py`: every anchor `setup check` links to exists on each page.
 - [ ] Task 4.6: Take the install steps out of the hardware docs, `README.md`, `docs/guide.md` and `conductor/tech-stack.md`, and link to the guides instead. The hardware docs keep the facts and the reasons.
 - [ ] Task 4.7: Update `CLAUDE.md`: setup steps go in `docs/setup/`, and a driver change isn't done until its setup steps are there.
 

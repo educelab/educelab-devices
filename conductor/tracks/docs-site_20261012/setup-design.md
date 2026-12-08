@@ -76,23 +76,27 @@ Backend names are the ones `el-devices discover` prints: `acroname`, `aravis`, `
 ### What `check` reports
 
 ```
-spinnaker: not ready
-  ✓ Python 3.12.10
-  ✗ PySpin isn't installed
-      Fix: https://educelab.github.io/educelab-devices/setup/windows/#spinnaker
 aravis: ready
-  ✓ Aravis 0.8.36 (typelib and library load)
-  ✓ PyGObject 3.58.1
-gphoto2: not installed (pip install "educelab-devices[gphoto2]")
+  ok    PyGObject 3.58.1
+  ok    Aravis 0.8.36
+gphoto2: not installed
+        fix: pip install "educelab-devices[gphoto2]"
+spinnaker: not ready
+  ok    Python 3.12
+  FAIL  Spinnaker SDK 4.2.0.46 is installed; 4.4.0 or newer is needed
+        fix: https://educelab.github.io/educelab-devices/setup/fedora/#spinnaker
+  FAIL  needs the machine fixes below
 
 machine:
-  ✓ usbfs_memory_mb = 1000
-  ✗ 2 USB devices from known vendors can't be opened by this user:
-      FLIR 1e10:3300 at /dev/bus/usb/002/004
-      Acroname 24ff:0013 at /dev/bus/usb/001/007
-      Fix: el-devices setup install-rules
-           https://educelab.github.io/educelab-devices/setup/fedora/#machine-prep
+  ok    udev rules in /etc/udev/rules.d/70-educelab-devices.rules
+  ok    usbfs_memory_mb is 1000
+  FAIL  1 USB device(s) can't be opened by lab:
+          FLIR 1e10:3300 at /dev/bus/usb/002/004
+        fix: el-devices setup install-rules
+             https://educelab.github.io/educelab-devices/setup/fedora/#machine-prep
 ```
+
+The output is ASCII only, because Windows consoles with legacy code pages can't print ✓ and ✗. Without `--backend`, the machine section covers only installed backends.
 
 - Each backend is **ready**, **not ready**, **not installed** (its Python package is absent) or **not supported** (on this OS or Python).
 - A problem line names the exact fix: a command, or a link to a guide section. Links point to the published site, so they work from a pip install with no checkout. The base URL is one constant.

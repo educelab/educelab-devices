@@ -78,7 +78,25 @@ def run(args: argparse.Namespace) -> int:
     print("\n\n".join(sections))
     if not found:
         print("No devices found.")
+    _setup_hint()
     return 0
+
+
+def _setup_hint() -> None:
+    """Name attached devices this user can't open, which backends leave out
+    of their lists without a word (Linux only)."""
+    from educelab.devices.app._checks import unopenable_devices
+    from educelab.devices.app._machine import Machine
+
+    blocked = unopenable_devices(Machine.current())
+    if not blocked:
+        return
+    listed = ", ".join(f"{d.known.name} {d.vendor_id}:{d.product_id}" for d in blocked)
+    print(
+        f"\n{len(blocked)} attached USB device(s) can't be opened by this user "
+        f"({listed}), so the backends can't list them.\n"
+        "Run `el-devices setup check` for the fix."
+    )
 
 
 _COLUMNS = (

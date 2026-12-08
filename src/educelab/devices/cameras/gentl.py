@@ -92,10 +92,15 @@ def load_genicam() -> ModuleType:
     return genicam
 
 
-def find_producers() -> list[str]:
-    """The ``.cti`` files in the folders listed in ``GENICAM_GENTL64_PATH``."""
+def find_producers(environ: Mapping[str, str] | None = None) -> list[str]:
+    """The ``.cti`` files in the folders listed in ``GENICAM_GENTL64_PATH``.
+
+    Args:
+        environ: The environment to read, by default this process's.
+    """
     found: list[str] = []
-    for entry in os.environ.get(PRODUCER_PATH_VARIABLE, "").split(os.pathsep):
+    environ = os.environ if environ is None else environ
+    for entry in environ.get(PRODUCER_PATH_VARIABLE, "").split(os.pathsep):
         if not entry:
             continue
         path = Path(entry)

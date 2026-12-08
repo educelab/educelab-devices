@@ -2,6 +2,8 @@
 setup files the package ships."""
 
 import argparse
+from collections.abc import Sequence
+from typing import TYPE_CHECKING
 
 from educelab.devices.app._machine import Machine
 from educelab.devices.app._setup_files import (
@@ -10,6 +12,23 @@ from educelab.devices.app._setup_files import (
     USBFS_PARAMETER,
     ShippedFile,
     shipped_text,
+)
+
+if TYPE_CHECKING:
+    from educelab.devices.app import _checks
+
+# The names `el-devices discover` prints; _checks.BACKENDS has the same keys.
+BACKEND_NAMES = (
+    "acroname",
+    "aravis",
+    "foldio360",
+    "gentl",
+    "gphoto2",
+    "misha",
+    "ptouch",
+    "spinnaker",
+    "xcarve",
+    "xlc",
 )
 
 
@@ -23,6 +42,22 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     commands = parser.add_subparsers(
         title="commands", dest="setup_command", metavar="COMMAND", required=True
     )
+    check_parser = commands.add_parser(
+        "check",
+        help="report what each backend needs that this machine lacks",
+        description="Report, for each backend, what's present and what's "
+        "missing, with the command or guide section that fixes each problem. "
+        "Never opens a device. Exits 1 if an installed backend (or, with "
+        "--backend, a requested one) isn't ready.",
+    )
+    check_parser.add_argument(
+        "--backend",
+        action="append",
+        choices=BACKEND_NAMES,
+        metavar="NAME",
+        help="check only this backend (repeatable): " + ", ".join(BACKEND_NAMES),
+    )
+    check_parser.set_defaults(func=lambda args: check(Machine.current(), args.backend))
     install = commands.add_parser(
         "install-rules",
         help="install the udev rules and usbfs setting (Linux, needs root)",
@@ -31,6 +66,68 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         "command instead.",
     )
     install.set_defaults(func=lambda args: install_rules(Machine.current()))
+
+
+def check(machine: Machine, backends: Sequence[str] | None) -> int:
+    """Print what each backend needs on this machine.
+
+    Args:
+        backends: The backends to check, or None for every one.
+
+    Returns:
+        The exit status: 1 if a requested backend isn't ready, or, when none
+        was requested, if an installed backend isn't; else 0.
+    """
+    from educelab.devices.app import _checks
+
+    names = list(dict.fromkeys(backends)) if backends else list(BACKEND_NAMES)
+    reports = [_checks.check_backend(machine, name) for name in names]
+    # Machine checks for the backends asked about, or else the installed ones.
+    relevant = {r.backend for r in reports if backends or r.unavailable is None}
+    findings = [f for f in _checks.check_machine(machine) if f.affects & relevant]
+
+    failed = False
+    for report in reports:
+        state = report.state
+        blocked = report.unavailable is None and any(
+            f.ok is False and report.backend in f.affects for f in findings
+        )
+        if state is _checks.State.READY and blocked:
+            state = _checks.State.NOT_READY
+        heading = f"{report.backend}: {state.value}"
+        print(heading + (f" ({report.reason})" if report.reason else ""))
+        if report.fix:
+            _print_fix(report.fix)
+        for finding in report.findings:
+            _print_finding(finding)
+        if blocked:
+            print("  FAIL  needs the machine fixes below")
+        if backends:
+            failed |= state is not _checks.State.READY
+        else:
+            failed |= state is _checks.State.NOT_READY
+    if findings:
+        print("\nmachine:")
+        for finding in findings:
+            _print_finding(finding)
+    return 1 if failed else 0
+
+
+def _print_finding(finding: "_checks.Finding") -> None:
+    label = {True: "ok", False: "FAIL", None: "note"}[finding.ok]
+    first, *rest = finding.text.splitlines()
+    print(f"  {label:<4}  {first}")
+    for line in rest:
+        print(f"        {line}")
+    if finding.fix:
+        _print_fix(finding.fix, "see" if finding.ok is None else "fix")
+
+
+def _print_fix(fix: str, label: str = "fix") -> None:
+    first, *rest = fix.splitlines()
+    print(f"        {label}: {first}")
+    for line in rest:
+        print(f"             {line}")
 
 
 def _usbfs_is_low(machine: Machine) -> bool:

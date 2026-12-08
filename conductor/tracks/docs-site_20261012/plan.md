@@ -18,6 +18,10 @@ First the setup steps scattered through the docs are collected into one inventor
   - Then check that a FLIR camera, the Acroname hub and the PT-1950 open without root.
   - Check that `cat /sys/module/usbcore/parameters/usbfs_memory_mb` reads 1000, and still does after a reboot (the `tmpfiles.d` line).
   - Record `modinfo usbcore` (built in, or a module?) and `udevadm verify /etc/udev/rules.d/70-educelab-devices.rules`.
+- **Phase 3, the same Linux machine, before the Phase 2 run:**
+  - Run `el-devices setup check` and `el-devices discover`. Both should name the devices this user can't open.
+  - After `install-rules`, `setup check` should report nothing missing.
+  - Also check a user outside `dialout`, if there's one to try.
 
 ## Phase 1: Inventory and design
 
@@ -82,7 +86,7 @@ Collect every setup step that exists today and settle the spec's open questions.
 
 ### Tasks
 
-- [ ] Task 3.1: Write tests for each check against fakes:
+- [x] Task 3.1: Write tests for each check against fakes:
   - a fake import of each SDK, which succeeds, fails or comes with the wrong Python version;
   - Aravis typelib and library loading;
   - GenTL producers on `GENICAM_GENTL64_PATH`, including one that fails to load;
@@ -90,12 +94,21 @@ Collect every setup step that exists today and settle the spec's open questions.
   - `usbfs_memory_mb`;
   - serial group membership;
   - `ptpcamerad` running on macOS.
-- [ ] Task 3.2: Implement the checks and `setup check [--backend NAME]`, with the report and exit codes from Task 1.4.
-- [ ] Task 3.3: Write tests that `el-devices discover` mentions `setup check` when a device from a known vendor can't be opened, and stays quiet when everything is readable. Then implement it.
+  - `tests/test_setup_check.py`.
+- [x] Task 3.2: Implement the checks and `setup check [--backend NAME]`, with the report and exit codes from Task 1.4.
+  - `app/_checks.py`; `find_producers()` takes an environment now.
+  - Changes from the design:
+    - Without `--backend`, machine findings cover only installed backends (`ptpcamerad` doesn't matter without gphoto2).
+    - A GenTL producer that fails is a note, since the driver skips it. It's a problem only when none loads.
+    - Output is ASCII.
+  - Tried on the lab Mac with real pyserial, bleak and pyusb.
+- [x] Task 3.3: Write tests that `el-devices discover` mentions `setup check` when a device from a known vendor can't be opened, and stays quiet when everything is readable. Then implement it.
+  - `tests/test_setup_discover_hint.py`.
 
 ### Verification
 
-- [ ] Suite, Ruff and format pass. On the Fedora machine, `setup check` reports the missing rule before `install-rules` runs, and reports nothing missing after.
+- [x] Suite, Ruff and format pass (2026-12-08: 4028 passed).
+- [ ] On the Fedora machine, `setup check` reports the missing rule before `install-rules` runs, and reports nothing missing after. Owed (see above).
 
 ## Phase 4: Setup guides
 

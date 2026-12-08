@@ -46,6 +46,8 @@ Repository = "https://github.com/educelab/educelab-devices"
 
 [dependency-groups]
 dev = ["mypy>=1.11", "Pillow>=10", "pytest>=8", "pytest-cov>=5", "ruff>=0.6"]
+# The documentation site: `mkdocs serve` to preview, `mkdocs build --strict` as CI does.
+docs = ["mkdocs>=1.6,<2", "mkdocs-material>=9.5", "mkdocstrings[python]>=0.26"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

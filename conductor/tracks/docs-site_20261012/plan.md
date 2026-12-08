@@ -151,9 +151,12 @@ Manual, with the maintainer at each machine. Each run follows a guide end to end
 
 ### Tasks
 
-- [ ] Task 6.1: Add the `docs` dependency group.
-- [ ] Task 6.2: Write `mkdocs.yml` (Material theme, navigation with Setup, mkdocstrings) and `docs/index.md`.
-- [ ] Task 6.3: Add API reference pages for each subpackage.
+- [x] Task 6.1: Add the `docs` dependency group.
+- [x] Task 6.2: Write `mkdocs.yml` (Material theme, navigation with Setup, mkdocstrings) and `docs/index.md`.
+  - Headings get GitHub-style anchors (`pymdownx.slugs.slugify`), so the docs' existing in-page links work both on GitHub and on the site.
+  - Material for MkDocs announces end of life on 2027-05-05, with Zensical as its successor. That's fine for now; worth a backlog issue.
+- [x] Task 6.3: Add API reference pages for each subpackage.
+  - `docs/reference/`: each subpackage's `__all__`, plus the drivers it doesn't export (`SpinnakerCamera`, `GPhoto2Camera`, `MishaLight`, `XLC2`, `PTouchPrinter`).
 - [ ] Task 6.4: Fix any strict-build warnings in the existing docs.
 
 ### Verification

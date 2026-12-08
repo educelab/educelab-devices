@@ -1,0 +1,3 @@
+# Stages
+
+::: educelab.devices.stages

@@ -15,7 +15,8 @@ Collect every setup step that exists today and settle the spec's open questions.
 
 ### Tasks
 
-- [~] Task 1.1: Inventory the setup steps for each backend and OS from `README.md`, `docs/guide.md`, `conductor/tech-stack.md` and every `docs/hardware/*.md`. For each step, record what it is, why it's needed, how a missing step shows up, and whether it has been verified. Keep the inventory in the track as `setup-inventory.md`.
+- [x] Task 1.1: Inventory the setup steps for each backend and OS from `README.md`, `docs/guide.md`, `conductor/tech-stack.md` and every `docs/hardware/*.md`. For each step, record what it is, why it's needed, how a missing step shows up, and whether it has been verified. Keep the inventory in the track as `setup-inventory.md`.
+  - [setup-inventory.md](./setup-inventory.md). Nothing has run on Ubuntu, and no run is tied to Fedora x86_64. The Windows rig's Spinnaker and IDS peak installs weren't recorded.
 - [ ] Task 1.2: Draft the `docs/setup/` layout: an index with the backend × OS matrix, one page per platform, and a common shape for each backend's section.
 - [ ] Task 1.3: Decide, with the maintainer:
   - where the shipped files live in the package;

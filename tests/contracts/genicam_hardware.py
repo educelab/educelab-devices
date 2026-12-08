@@ -642,17 +642,17 @@ class GenICamHardwareTests(GenICamTimingContract):
         def signal(frame) -> float:
             return float(np.mean(frame.pixels)) - (frame.metadata["black_level"] or 0)
 
-        camera.set_setting(EXPOSURE_TIME, long)
-        reference = camera.capture_frame(not_before=self.fresh(camera))
-        if (reference.pixels >= reference.metadata["full_scale"]).mean() > 0.01:
-            pytest.skip("the scene saturates at 50 ms")
-        per_s = signal(reference) / reference.metadata[EXPOSURE_TIME]
         in_flight, ratios = 0, []
         for _ in range(12):
             camera.set_setting(EXPOSURE_TIME, short)
             camera.capture_frame(not_before=self.fresh(camera))
             camera.set_setting(EXPOSURE_TIME, long)
             frame = camera.capture_frame()  # newest, maybe from before the write
+            # A settled frame each time, so a light still warming up cancels.
+            reference = camera.capture_frame(not_before=self.fresh(camera))
+            if (reference.pixels >= reference.metadata["full_scale"]).mean() > 0.01:
+                pytest.skip("the scene saturates at 50 ms")
+            per_s = signal(reference) / reference.metadata[EXPOSURE_TIME]
             reported = frame.metadata[EXPOSURE_TIME]
             in_flight += reported < long / 2
             ratios.append(signal(frame) / (per_s * reported))

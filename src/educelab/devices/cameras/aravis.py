@@ -81,6 +81,7 @@ _DRAIN_LIMIT_S = 2.0
 _DRAIN_POLL_S = 0.005
 
 _DEVICE_ERROR_DOMAIN = "arv-device-error-quark"
+_GC_ERROR_DOMAIN = "arv-gc-error-quark"
 
 # Aravis is not thread safe across interfaces, and device discovery goes
 # through them (usb3-vision.md, Thread safety).
@@ -321,8 +322,18 @@ class _AravisConnection:
     def int_range(self, name: str) -> tuple[int, int, int]:
         device = self._device
         low, high = self._do(lambda: device.get_integer_feature_bounds(name))
-        inc = self._do(lambda: device.get_integer_feature_increment(name))
+        inc = self._do(lambda: self._increment(name))
         return int(low), int(high), int(inc)
+
+    def _increment(self, name: str) -> int:
+        try:
+            return int(self._device.get_integer_feature_increment(name))
+        except self._glib.Error as exc:
+            # GenICam's default for a node without <Inc>; Aravis raises instead
+            # (the CM3's Sharpness; usb3-vision.md).
+            if exc.domain == _GC_ERROR_DOMAIN and "<Inc> node not found" in exc.message:
+                return 1
+            raise
 
     def enum_entries(self, name: str) -> tuple[str, ...]:
         device = self._device

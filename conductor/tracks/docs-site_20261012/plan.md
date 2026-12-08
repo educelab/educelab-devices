@@ -20,12 +20,12 @@ First the setup steps scattered through the docs are collected into one inventor
   - Record `modinfo usbcore` (built in, or a module?) and `udevadm verify /etc/udev/rules.d/70-educelab-devices.rules`.
 - **Task 7.4, approve this wording** (draft, not yet in `CLAUDE.md` or `workflow.md`):
   - `CLAUDE.md`, a new bullet after "Setup guides":
-    > **Docs site:** Update the docs site once the work is done, as the last step before a track or PR closes, rather than while it's under way. Review what the change touched: the setup guides and their matrix, `docs/guide.md`, the hardware docs, `docs/reference/` for new public classes or modules, and `mkdocs.yml`'s `nav` for new pages. Then run `mkdocs build --strict`.
+    > **Docs site:** Update the docs site once the work is done, as the last step before a track or PR closes, rather than while it's under way. Review what the change touched: the setup guides and their matrix, `docs/guide.md`, the hardware docs, `docs/reference/` for new public classes or modules, and `mkdocs.yml`'s `nav` for new pages. Then run `zensical build --strict`.
   - `conductor/workflow.md`, a new step at the end of "Branches and pull requests":
     > Before the track's PR is opened, and again before it merges, review the docs site as `CLAUDE.md` ("Docs site") describes.
 - **Phase 4:** review the guides (`docs/setup/`), and the hardware docs' moved sections.
 - **Phase 5:** walk through each guide on a machine without that setup (Tasks 5.1–5.4); each run puts a date in the matrix.
-- **Phase 6:** review the site with `mkdocs serve`.
+- **Phase 6:** review the site with `zensical serve`.
 - **Task 7.2:** enable GitHub Pages with the Actions source (Settings > Pages). The README link is dead until then.
 - **Phase 3, the same Linux machine, before the Phase 2 run:**
   - Run `el-devices setup check` and `el-devices discover`. Both should name the devices this user can't open.
@@ -168,22 +168,22 @@ Manual, with the maintainer at each machine. Each run follows a guide end to end
 - [x] Task 6.1: Add the `docs` dependency group.
 - [x] Task 6.2: Write `mkdocs.yml` (Material theme, navigation with Setup, mkdocstrings) and `docs/index.md`.
   - Headings get GitHub-style anchors (`pymdownx.slugs.slugify`), so the docs' existing in-page links work both on GitHub and on the site.
-  - Material for MkDocs announces end of life on 2027-05-05, with Zensical as its successor. That's fine for now; worth a backlog issue.
+  - Material for MkDocs reaches end of life on 2027-05-05, so the site builds with Zensical 0.1.6, its successor, instead (maintainer's call, 2026-12-08). Zensical reads `mkdocs.yml` with `theme.variant: classic`; `zensical.toml` isn't needed yet. Checked: the API reference renders the same members, heading anchors are unchanged, and `--strict` exits 1 on a missing page or anchor.
 - [x] Task 6.3: Add API reference pages for each subpackage.
   - `docs/reference/`: each subpackage's `__all__`, plus the drivers it doesn't export (`SpinnakerCamera`, `GPhoto2Camera`, `MishaLight`, `XLC2`, `PTouchPrinter`).
 - [x] Task 6.4: Fix any strict-build warnings in the existing docs.
-  - Links to files outside `docs/` (source, firmware) now go to GitHub. `mkdocs build --strict` passes.
+  - Links to files outside `docs/` (source, firmware) now go to GitHub. The strict build passes.
 
 ### Verification
 
-- [ ] `mkdocs build --strict` passes locally, and the maintainer has reviewed `mkdocs serve`.
+- [ ] `zensical build --strict` passes locally, and the maintainer has reviewed `zensical serve`.
 
 ## Phase 7: Publish
 
 ### Tasks
 
 - [x] Task 7.1: Write `.github/workflows/docs.yml`: build on PRs, deploy from `main`.
-  - Uses `mkdocs build --strict` and the current Pages actions, all node24: `configure-pages@v6`, `upload-pages-artifact@v5`, `deploy-pages@v5`. Checkout and setup-python match `tests.yml`.
+  - Uses `zensical build --strict --clean` and the current Pages actions, all node24: `configure-pages@v6`, `upload-pages-artifact@v5`, `deploy-pages@v5`. Checkout and setup-python match `tests.yml`.
 - [ ] Task 7.2: The maintainer enables GitHub Pages with the Actions source.
 - [x] Task 7.3: Link the site from `README.md`, and document the docs commands in `CLAUDE.md`.
   - The README link stays dead until Pages is enabled (Task 7.2).

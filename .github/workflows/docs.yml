@@ -25,7 +25,7 @@ jobs:
       - run: python -m pip install --upgrade pip
       # mkdocstrings reads the source, so the package itself needn't import its SDKs.
       - run: pip install -e . --group docs
-      - run: mkdocs build --strict
+      - run: zensical build --strict --clean
       - if: github.event_name != 'pull_request'
         uses: actions/configure-pages@v6
       - if: github.event_name != 'pull_request'

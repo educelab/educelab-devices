@@ -35,7 +35,7 @@ Planned tracks, in order. All are registered in [tracks.md](./tracks.md).
 | 6 | Spinnaker camera | `SpinnakerSystem` + per-camera driver; fixes #83 and #90 |
 | 7 | Acroname hub | `brainstem`-based Hub |
 | 8 | USB3 Vision camera | Shared GenICam core from the Spinnaker driver; Aravis (Linux/macOS) and GenTL (Windows) backends; IDS U3-36P0XCP-M-GL first |
-| 9 | Docs site and machine setup | Setup guides per OS, shipped udev/usbfs files, `el-devices setup check`; MkDocs Material + mkdocstrings on GitHub Pages. After USB3 Vision |
+| 9 | Docs site and machine setup | Setup guides per OS, shipped udev/usbfs files, `el-devices setup check`; Zensical + mkdocstrings on GitHub Pages. After USB3 Vision |
 | 10 | gphoto2 single-setting reads | `setting()`/`set_setting()` read one widget instead of the whole config tree (2.6–2.8 s on the Z7 II); reported from pgs-scan |
 | 11 | Camera preview mode | Explicit preview state with region and size (ADR 0007); hardware ROI/binning on GenICam, live-view zoom on gphoto2; hardware discovery first |
 | 12 | GenICam deepening | Spinnaker fake onto the shared GenICam fake; per-setting read/write descriptors; public `GenICamCamera`. From the 2026-11-04 architecture review. Before preview mode's Phase 2 |

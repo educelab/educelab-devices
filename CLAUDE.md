@@ -27,10 +27,10 @@ uv run ruff check . && uv run ruff format .
 
 uv build                       # or: python -m build
 
-# docs site (MkDocs Material); CI runs the strict build on every PR
-pip install -e . --group docs  # or: uv run --group docs mkdocs ...
-mkdocs serve                   # preview at http://127.0.0.1:8000
-mkdocs build --strict          # fails on broken links and anchors
+# docs site (Zensical, configured by mkdocs.yml); CI runs the strict build on every PR
+pip install -e . --group docs  # or: uv run --group docs zensical ...
+zensical serve                 # preview at http://localhost:8000
+zensical build --strict        # fails on broken links and anchors
 ```
 
 A new page under `docs/` needs an entry in `mkdocs.yml`'s `nav`. Link to files outside `docs/` (source, firmware) with GitHub URLs, since the site has no copy of them.

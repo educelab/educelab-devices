@@ -6,9 +6,12 @@ repo_name: educelab/educelab-devices
 edit_uri: edit/main/docs/
 copyright: Copyright EduceLab, University of Kentucky. AGPL-3.0-or-later.
 
+# Built with Zensical, Material for MkDocs' successor, which reads this file.
 theme:
   name: material
+  variant: classic
   features:
+    - content.action.edit
     - navigation.sections
     - navigation.indexes
     - navigation.top
@@ -55,11 +58,10 @@ plugins:
             show_signature_annotations: true
             filters: ["!^_"]
 
+# `zensical build --strict` fails on either.
 validation:
-  omitted_files: warn
-  absolute_links: warn
-  unrecognized_links: warn
-  anchors: warn
+  invalid_links: true
+  invalid_link_anchors: true
 
 nav:
   - Home: index.md

@@ -57,8 +57,8 @@ As a lab developer or operator setting up a rig machine, I want one guide for my
 - [ ] `mkdocs.yml` with the Material theme and this navigation: Home, Setup, Guide, Hardware (index and per-device docs), Decisions (ADRs), API reference.
 - [ ] A `docs/index.md` home page, and a link from the README to the published site.
 - [ ] An API reference generated with mkdocstrings (Google-style docstrings) for the public API.
-- [ ] A `docs` dependency group (`mkdocs-material`, `mkdocstrings[python]`, `mkdocs<2`) that builds with pip, with no uv required.
-- [ ] `.github/workflows/docs.yml` builds with `mkdocs build --strict` on PRs and deploys to GitHub Pages from `main`, using current (non-Node-20) action versions.
+- [ ] A `docs` dependency group (`zensical`, `mkdocstrings-python`) that builds with pip, with no uv required. (Zensical replaced Material for MkDocs, which reaches end of life in May 2027.)
+- [ ] `.github/workflows/docs.yml` builds with `zensical build --strict` on PRs and deploys to GitHub Pages from `main`, using current (non-Node-20) action versions.
 - [ ] `CLAUDE.md` documents:
   - how to build and preview the docs;
   - that a driver change isn't done until its setup steps are in the guides;

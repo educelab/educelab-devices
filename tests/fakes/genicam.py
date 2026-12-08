@@ -208,6 +208,8 @@ def cm3_31s4c(
     options.setdefault(
         "sharpness", [f for f in CM3_31S4C_FORMATS if not f.startswith("Bayer")]
     )
+    if options.get("black_level") is True:
+        options["black_level"] = "percent"
     camera = FakeCamera(
         serial, "Chameleon3 CM3-U3-31S4C", width=width, height=height, **options
     )
@@ -226,6 +228,8 @@ def cm3_50s5m(
     options.setdefault("usb_speed", "SuperSpeed")
     options.setdefault("without", ("DeviceLinkSpeed",))
     options.setdefault("sharpness", True)
+    if options.get("black_level") is True:
+        options["black_level"] = "percent"
     return FakeCamera(
         serial, "Chameleon3 CM3-U3-50S5M", width=width, height=height, **options
     )
@@ -240,6 +244,8 @@ def ids_u3_36p(
     options.setdefault("firmware", "3.90.27889")
     options.setdefault("auto", False)
     options.setdefault("ids_nodes", True)
+    if options.get("black_level") is True:
+        options["black_level"] = "counts"
     return FakeCamera(serial, "U3-36PxXCP-M", width=width, height=height, **options)
 
 
@@ -385,6 +391,12 @@ class FakeCamera:
             ceiling in each state, cut silently as the camera does, and its
             known faults. Replaces ``rate_auto``, ``rate_caps_exposure`` and
             ``limit_shrinks``.
+        black_level: Add ``BlackLevel`` and a pedestal in scene frames, as the
+            probe measured it (spinnaker.md, ids-u3-36p0xcp.md). ``"percent"``
+            is the CM3's: a percentage of each format's range, opening at
+            5.859 %. ``"counts"`` is the IDS's: counts of the current format,
+            one value per format behind ``BlackLevelSelector``, opening at 0.
+            The model factories take True for their own.
         scene: What the sensor sees, as a fraction of full scale per second at
             unity gain: one level, or an array the size of the whole image.
             Pixels are then scene × integrated exposure × gain, clipped at
@@ -436,6 +448,7 @@ class FakeCamera:
         sharpness: bool | Iterable[str] = False,
         color_filter: str | None = None,
         white_balance: bool = False,
+        black_level: str | None = None,
         timing: "Timing | None" = None,
         scene: float | npt.NDArray[Any] | None = None,
     ) -> None:
@@ -443,6 +456,7 @@ class FakeCamera:
             raise ValueError("a timing profile replaces the made-up rate models")
         self.timing = timing
         self.scene = scene
+        self.black_level = black_level
         # Throughput limits written on the trigger since the last frame, and
         # the limit at that frame, for the CM3's round-trip fault.
         self.limit_writes: list[int] = []
@@ -712,6 +726,32 @@ class FakeCamera:
                     selector="BalanceRatioSelector",
                 ),
             ]
+        if black_level == "percent":
+            nodes.append(Node("BlackLevel", "float", 5.859375, 0.0, 12.4755859375))
+        elif black_level == "counts":
+            nodes += [
+                Node(
+                    "BlackLevelSelector",
+                    "enum",
+                    entries=("Offset8Bit", "Offset10Bit"),
+                    access="RO",
+                    compute=lambda: (
+                        "Offset8Bit"
+                        if self.get("PixelFormat") == "Mono8"
+                        else "Offset10Bit"
+                    ),
+                ),
+                Node(
+                    "BlackLevel",
+                    "float",
+                    {"Offset8Bit": 0.0, "Offset10Bit": 0.0},
+                    0.0,
+                    1023.0,
+                    selector="BlackLevelSelector",
+                ),
+            ]
+        elif black_level is not None:
+            raise ValueError(f"unknown black_level rule {black_level!r}")
         if rate_auto:
             rate = self.MAX_FRAME_RATE
             nodes.append(enum("AcquisitionFrameRateAuto", "Continuous"))
@@ -1019,7 +1059,25 @@ class FakeCamera:
             level = level.reshape(level.shape + (1,) * (len(shape) - 2))
         elif level.ndim:
             level = np.rint(level.mean())
-        return np.broadcast_to(level, shape).astype(LAYOUTS[pixel_format][0])
+        pixels = np.broadcast_to(level, shape).astype(float)
+        if self.black_level is not None:
+            pedestal = self._pedestal(pixel_format)
+            if pixel_format.startswith("YCbCr"):
+                pixels[..., 1] += pedestal  # luma only
+            else:
+                pixels += pedestal
+        return np.minimum(pixels, full).astype(LAYOUTS[pixel_format][0])
+
+    def _pedestal(self, pixel_format: str) -> int:
+        """What a dark pixel reads in this format, as the probe measured it."""
+        value = self.get("BlackLevel")
+        if self.black_level == "counts":
+            return math.floor(value)
+        codes = round(value * 4096 / 100)  # 12-bit codes
+        if pixel_format.startswith("YCbCr"):
+            return round(16 + codes * 219 / 4096)
+        bits = _genicam.bit_depth(pixel_format)
+        return codes << (bits - 12) if bits >= 12 else codes >> (12 - bits)
 
     def _fit_frame_rate(self, exposure_us: float) -> None:
         """Lower the frame rate to fit the exposure, but never raise it."""

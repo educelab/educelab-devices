@@ -140,22 +140,27 @@ Runs of 2026-12-08 in `probe/results/`, on the lab Mac. Details are in
 - **Rig:** three cameras streaming on one link overrun it even at 133 MB/s each. The
   IDS then got `size-mismatch` frames, and its room-light frames were taken alone.
 
-### Decision stop
+### Decisions (maintainer, 2026-12-08)
 
-- Where the black level comes from, its metadata form, and how BlackLevel writes are
-  handled.
-- Which processing settings are offered and under which names, and whether writing LUT
-  tables comes into scope.
-- Whether gain and black level also come from chunks.
-- Whether #47's piece for pixel-format changes is needed.
-- Models not yet measured: trust the XML unit rule, or report unknown until onboarded.
-- What the metadata says about the gain-dependent offset and the CM3 clamp at long
-  exposures.
-- Whether the driver restores processing settings and turns chunk mode off at close.
+- **Black level:** from the `BlackLevel` node, converted to the frame's counts by a
+  per-model rule (FLIR CM3: % of the format's full range; IDS: counts in the current
+  format). Source `"node"`. No model of the rise with gain; the guide warns about it
+  above about 16 dB and about the CM3 clamp at long, high-gain exposures.
+- **Models not onboarded:** `black_level` is unknown (`None`), not guessed from the XML
+  unit. Onboarding adds the model's rule. (Taken from "Yes" to the recommendation;
+  confirm if the XML-unit option was meant.)
+- **Chunks:** chunk mode with `ExposureTime`, `Gain`, `BlackLevel` and `Timestamp`, used
+  for #56. Set at open like the trigger, whatever was found; left on at close. The guide
+  lists it among what opening changes.
+- **Processing:** gamma, sharpness, saturation, hue and defect correction as settings,
+  each with its switch; values are writable only while the switch allows. LUT tables out
+  of scope. Opened as found, not restored at close.
+- **#47's piece:** not built. The driver re-reads processing settings after a
+  `pixel_format` change (covers the unisolated gamma flip).
 
 ## Phase 2: Black level
 
-- [ ] Task 2.1: Fake: model the black level the way the probe found it (nodes, chunks or
+- [x] Task 2.1: Fake: model the black level the way the probe found it (nodes, chunks or
   pixels).
 - [ ] Task 2.2: Contract: every frame has `black_level` and its source, or says it's
   unknown; `SimulatedCamera` presents both cases.

@@ -10,7 +10,9 @@ from fakes.genicam import (
     FakeCamera,
     FakeCameraError,
     cm3_31s4c,
+    cm3_50s5m,
     frame_bytes,
+    ids_u3_36p,
     payload_size,
 )
 
@@ -167,3 +169,69 @@ def test_12_bit_packings_put_the_bits_where_each_standard_says():
     assert frame_bytes(pixels, "Mono12p") == bytes([0xBC, 0x3A, 0x12])
     assert frame_bytes(pixels, "BayerGB12Packed") == bytes([0xAB, 0x3C, 0x12])
     assert frame_bytes(pixels, "BayerBG12p") == bytes([0xBC, 0x3A, 0x12])
+
+
+# --- Black level (camera-processing_20261207 probe) ---------------------------
+
+
+def dark(camera: FakeCamera, pixel_format: str) -> np.ndarray:
+    """A frame of a dark scene in this format."""
+    if camera.streaming:
+        camera.stop()
+    camera.write("PixelFormat", pixel_format)
+    camera.start()
+    taken = camera.next_frame()
+    pixels = taken.pixels.astype(int)
+    taken.release()
+    camera.stop()
+    return pixels
+
+
+def test_a_cm3s_black_level_is_a_percentage_of_the_formats_range():
+    camera = cm3_50s5m(black_level=True, auto=False, scene=0.0)
+    camera.open()
+    assert camera.get("BlackLevel") == 5.859375
+    assert camera.range("BlackLevel") == (0.0, 12.4755859375)
+    assert dark(camera, "Mono16").flat[0] == 3840
+    assert dark(camera, "Mono12p").flat[0] == 240
+    assert dark(camera, "Mono8").flat[0] == 15
+    camera.write("BlackLevel", 12.4755859375)
+    assert dark(camera, "Mono16").flat[0] == 8176
+
+
+def test_eight_bit_formats_truncate_a_cm3s_black_level():
+    camera = cm3_50s5m(black_level=True, auto=False, scene=0.0)
+    camera.open()
+    camera.write("BlackLevel", 383 / 4096 * 100)
+    assert dark(camera, "Mono8").flat[0] == 23
+
+
+def test_ycbcr_luma_carries_a_cm3s_black_level():
+    camera = cm3_31s4c(black_level=True, auto=False, scene=0.0)
+    camera.open()
+    pixels = dark(camera, "YCbCr8_CbYCr")
+    assert (pixels[..., 1] == 29).all()
+
+
+def test_the_ids_black_level_is_in_counts_per_format():
+    camera = ids_u3_36p(black_level=True, scene=0.0)
+    camera.open()
+    camera.write("PixelFormat", "Mono8")
+    assert camera.get("BlackLevelSelector") == "Offset8Bit"
+    camera.write("BlackLevel", 63.75)
+    assert dark(camera, "Mono8").flat[0] == 63
+    assert dark(camera, "Mono10g40IDS").flat[0] == 0
+    assert camera.get("BlackLevelSelector") == "Offset10Bit"
+
+
+def test_the_pedestal_adds_to_the_scene_and_clips_at_full_scale():
+    camera = cm3_50s5m(black_level=True, auto=False, scene=1000.0)
+    camera.open()
+    assert dark(camera, "Mono16").max() == 65504
+
+
+def test_a_fake_has_no_black_level_unless_asked():
+    camera = cm3_50s5m(auto=False, scene=0.0)
+    camera.open()
+    assert not camera.has("BlackLevel")
+    assert dark(camera, "Mono16").flat[0] == 0

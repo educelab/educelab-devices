@@ -60,7 +60,43 @@ What the driver reaches, and what's missing. Verified with `arv-tool-0.8 -n <id>
 
 Other nodes worth knowing: `TLParamsLocked` (see [Hazards](#hazards)), `TransferControlMode` (read-only, `Automatic`), `DeviceClockFrequency` (171,666,666 Hz, `DeviceClockSelector = Sensor`), and `TestPattern` (`Off`, `ColorBar`, `White`). Event timestamps exist only for errors, dropped events, a test event and the UART, not for exposure or frame start. There is no chunk data.
 
-**No on-camera processing.** Of the camera's 193 nodes, none is sharpening, gamma, a lookup table, denoising or edge enhancement, so frames come off the sensor without them (unlike the CM3-U3-50S5M, which sharpens `Mono16`; spinnaker.md, On-camera processing). The processing-related nodes it has: `BlackLevel` 0.0, writable, with `BlackLevelAuto` fixed at `ContinuousWithOffset` (its only entry) and `BlackLevelSelector` read-only at `Offset8Bit`; `DeviceOpticalFilterType` `GL`, which describes the glass lid; and `PixelColorFilter` `None`. Read from its GenICam XML through Aravis (`4110091493`, 2026-11-16); through IDS peak's producer it should be the same description, unchecked. Verified.
+**No on-camera processing.** Of the camera's 193 nodes, none is sharpening, gamma, a lookup table, denoising or edge enhancement, so frames come off the sensor without them (unlike the CM3-U3-50S5M, which sharpens `Mono16`; spinnaker.md, On-camera processing). The processing-related nodes it has: `BlackLevel` 0.0, writable, with `BlackLevelAuto` fixed at `ContinuousWithOffset` (its only entry) and `BlackLevelSelector` read-only (see [Black level](#black-level)); `DeviceOpticalFilterType` `GL`, which describes the glass lid; and `PixelColorFilter` `None`. Read from its GenICam XML through Aravis (`4110091493`, 2026-11-16); through IDS peak's producer it should be the same description, unchecked. Verified.
+
+## Black level
+
+`BlackLevel` is in counts of the current pixel format (its XML unit is `DN`), and
+`BlackLevelSelector` follows the format: `Offset8Bit` in Mono8 (0 to 255.75 in steps of
+0.25) and `Offset10Bit` in `Mono10g40IDS` (0 to 1023 in steps of 1).
+
+- **Dark frames** (lens capped, shortest exposure, gain 1): the median is `BlackLevel`
+  rounded down. In Mono8, 63.75 read 63 and 255.75 read 255; in Mono10, 63 and 255
+  read 63 and 255.
+- **At 0 frames clip:** Mono8 reads 0 and Mono10 reads 1, from 38 µs to 100 ms. At gain
+  8 (18 dB) the means were 0.2 and 2.2.
+- **It doesn't follow gain or exposure.** In `Mono10g40IDS` at 511.5 the median stayed
+  511 from 0 to 18 dB and from 100 ms to 1.5 s; only the spread grew (±0.8 to ±9.9). In
+  Mono8 at 127.875 it read 127–128 at every gain.
+- **Binning doesn't sum it:** 2 × 2 binned, the median was still 511.
+- **There's no clamp node.** `BlackLevelAuto` reads `ContinuousWithOffset` and isn't
+  writable, even with acquisition stopped; `BlackLevel` stays writable.
+- **No masked pixels:** a room-light frame at the shortest exposure has no edge rows or
+  columns that differ from the rest.
+- **No chunk data** through Aravis. So the driver leaves chunk mode alone, frames
+  report the settings, and a frame in flight at an exposure change is dated by the
+  driver's guess ([exposure.md](../exposure.md)).
+
+**The driver** reports it as frame metadata `black_level` (source `"node"`): the
+`BlackLevel` node for the current format, rounded down.
+
+Verified 2026-12-08 (`4110091493`, Aravis, lens capped, alone on the link; probe
+`camera-processing_20261207`).
+
+**Binning through Aravis needs acquisition stopped.** `BinningHorizontal` and
+`BinningVertical` are writable while acquiring, but after such a write every frame is
+`size-mismatch`. Written with acquisition stopped, 2 × 2 binning streamed cleanly at 108,
+136 and 162 MB/s in both formats. `BinningHorizontalMode` and `BinningVerticalMode` offer
+only `Sum`, and writing `Sum` to them is refused (`write_memory error`). Verified
+2026-12-08.
 
 ## Pixel formats
 

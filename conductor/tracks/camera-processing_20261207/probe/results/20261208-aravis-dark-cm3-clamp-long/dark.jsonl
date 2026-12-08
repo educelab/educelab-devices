@@ -1,0 +1,32 @@
+{"t": 1796744055.207577, "check": "dark", "kind": "reading", "camera": "0135BAD4", "part": "clamp-long", "clamp": true, "exposure": 0.5, "medians": [6032.0, 6032.0, 6032.0, 6032.0]}
+{"t": 1796744055.207829, "check": "dark", "kind": "say", "text": "0135BAD4 48 dB clamp True 0.5 s: [6032.0, 6032.0, 6032.0, 6032.0]"}
+{"t": 1796744058.708967, "check": "dark", "kind": "reading", "camera": "0135BAD4", "part": "clamp-long", "clamp": true, "exposure": 1.0, "medians": [6032.0, 8432.0, 8432.0, 8416.0]}
+{"t": 1796744058.709166, "check": "dark", "kind": "say", "text": "0135BAD4 48 dB clamp True 1.0 s: [6032.0, 8432.0, 8432.0, 8416.0]"}
+{"t": 1796744064.2252831, "check": "dark", "kind": "reading", "camera": "0135BAD4", "part": "clamp-long", "clamp": true, "exposure": 1.5, "medians": [8416.0, 2752.0, 2736.0, 2736.0]}
+{"t": 1796744064.2257988, "check": "dark", "kind": "say", "text": "0135BAD4 48 dB clamp True 1.5 s: [8416.0, 2752.0, 2736.0, 2736.0]"}
+{"t": 1796744071.707841, "check": "dark", "kind": "reading", "camera": "0135BAD4", "part": "clamp-long", "clamp": true, "exposure": 2.0, "medians": [2736.0, 4928.0, 4928.0, 4896.0]}
+{"t": 1796744071.708214, "check": "dark", "kind": "say", "text": "0135BAD4 48 dB clamp True 2.0 s: [2736.0, 4928.0, 4928.0, 4896.0]"}
+{"t": 1796744075.217647, "check": "dark", "kind": "reading", "camera": "0135BAD4", "part": "clamp-long", "clamp": false, "exposure": 0.5, "medians": [12656.0, 5328.0, 5328.0, 5328.0]}
+{"t": 1796744075.218134, "check": "dark", "kind": "say", "text": "0135BAD4 48 dB clamp False 0.5 s: [12656.0, 5328.0, 5328.0, 5328.0]"}
+{"t": 1796744078.722216, "check": "dark", "kind": "reading", "camera": "0135BAD4", "part": "clamp-long", "clamp": false, "exposure": 1.0, "medians": [5328.0, 7728.0, 7744.0, 7728.0]}
+{"t": 1796744078.722686, "check": "dark", "kind": "say", "text": "0135BAD4 48 dB clamp False 1.0 s: [5328.0, 7728.0, 7744.0, 7728.0]"}
+{"t": 1796744084.230797, "check": "dark", "kind": "reading", "camera": "0135BAD4", "part": "clamp-long", "clamp": false, "exposure": 1.5, "medians": [7728.0, 10160.0, 10176.0, 10160.0]}
+{"t": 1796744084.231231, "check": "dark", "kind": "say", "text": "0135BAD4 48 dB clamp False 1.5 s: [7728.0, 10160.0, 10176.0, 10160.0]"}
+{"t": 1796744091.733073, "check": "dark", "kind": "reading", "camera": "0135BAD4", "part": "clamp-long", "clamp": false, "exposure": 2.0, "medians": [10160.0, 12624.0, 12608.0, 12608.0]}
+{"t": 1796744091.733582, "check": "dark", "kind": "say", "text": "0135BAD4 48 dB clamp False 2.0 s: [10160.0, 12624.0, 12608.0, 12608.0]"}
+{"t": 1796744093.6412642, "check": "dark", "kind": "reading", "camera": "01267ABD", "part": "clamp-long", "clamp": true, "exposure": 0.5, "medians": [4224.0, 6144.0, 6144.0, 6128.0]}
+{"t": 1796744093.641811, "check": "dark", "kind": "say", "text": "01267ABD 48 dB clamp True 0.5 s: [4224.0, 6144.0, 6144.0, 6128.0]"}
+{"t": 1796744097.1493278, "check": "dark", "kind": "reading", "camera": "01267ABD", "part": "clamp-long", "clamp": true, "exposure": 1.0, "medians": [6096.0, 8464.0, 8480.0, 8464.0]}
+{"t": 1796744097.149793, "check": "dark", "kind": "say", "text": "01267ABD 48 dB clamp True 1.0 s: [6096.0, 8464.0, 8480.0, 8464.0]"}
+{"t": 1796744102.653226, "check": "dark", "kind": "reading", "camera": "01267ABD", "part": "clamp-long", "clamp": true, "exposure": 1.5, "medians": [8464.0, 10848.0, 3248.0, 3232.0]}
+{"t": 1796744102.6537678, "check": "dark", "kind": "say", "text": "01267ABD 48 dB clamp True 1.5 s: [8464.0, 10848.0, 3248.0, 3232.0]"}
+{"t": 1796744110.151776, "check": "dark", "kind": "reading", "camera": "01267ABD", "part": "clamp-long", "clamp": true, "exposure": 2.0, "medians": [3216.0, 5296.0, 5296.0, 5296.0]}
+{"t": 1796744110.152287, "check": "dark", "kind": "say", "text": "01267ABD 48 dB clamp True 2.0 s: [3216.0, 5296.0, 5296.0, 5296.0]"}
+{"t": 1796744113.655256, "check": "dark", "kind": "reading", "camera": "01267ABD", "part": "clamp-long", "clamp": false, "exposure": 0.5, "medians": [12704.0, 5616.0, 5616.0, 5616.0]}
+{"t": 1796744113.6555488, "check": "dark", "kind": "say", "text": "01267ABD 48 dB clamp False 0.5 s: [12704.0, 5616.0, 5616.0, 5616.0]"}
+{"t": 1796744117.147826, "check": "dark", "kind": "reading", "camera": "01267ABD", "part": "clamp-long", "clamp": false, "exposure": 1.0, "medians": [5616.0, 7968.0, 7968.0, 7936.0]}
+{"t": 1796744117.148154, "check": "dark", "kind": "say", "text": "01267ABD 48 dB clamp False 1.0 s: [5616.0, 7968.0, 7968.0, 7936.0]"}
+{"t": 1796744122.64719, "check": "dark", "kind": "reading", "camera": "01267ABD", "part": "clamp-long", "clamp": false, "exposure": 1.5, "medians": [7952.0, 10288.0, 10304.0, 10288.0]}
+{"t": 1796744122.647733, "check": "dark", "kind": "say", "text": "01267ABD 48 dB clamp False 1.5 s: [7952.0, 10288.0, 10304.0, 10288.0]"}
+{"t": 1796744130.150366, "check": "dark", "kind": "reading", "camera": "01267ABD", "part": "clamp-long", "clamp": false, "exposure": 2.0, "medians": [10288.0, 12640.0, 12624.0, 12624.0]}
+{"t": 1796744130.1509461, "check": "dark", "kind": "say", "text": "01267ABD 48 dB clamp False 2.0 s: [10288.0, 12640.0, 12624.0, 12624.0]"}

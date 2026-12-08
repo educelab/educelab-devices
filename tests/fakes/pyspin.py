@@ -100,9 +100,17 @@ _STREAM_BUFFER_MODES = (
 NODE_MAP_ONLY = frozenset(
     {
         "AcquisitionFrameRateAuto",
+        "ChunkSelector",
+        "GammaEnabled",
+        "HueEnabled",
+        "Hue",
+        "SaturationEnabled",
+        "SharpnessAuto",
         "SharpnessEnabled",
+        "Sharpness",
         "TransmitFailureCount",
         "USB3LinkRecoveryCount",
+        "pgrDefectPixelCorrectionEnable",
     }
 )
 # Enum entry constants PySpin defines, e.g. PySpin.TriggerMode_On.
@@ -572,6 +580,33 @@ class Image:
         return name.removeprefix("SPINNAKER_IMAGE_STATUS_").replace("_", " ").lower()
 
 
+class FakeChunkData:
+    """A ``PySpin.ChunkData``: one getter per chunk, raising for one the
+    frame lacks."""
+
+    def __init__(self, chunks: dict[str, Any]) -> None:
+        self._chunks = chunks
+
+    def _get(self, name: str) -> Any:
+        if name not in self._chunks:
+            raise SpinnakerException(
+                f"Chunk{name} is not available", SPINNAKER_ERR_ACCESS_DENIED
+            )
+        return self._chunks[name]
+
+    def GetExposureTime(self) -> float:
+        return float(self._get("ExposureTime"))
+
+    def GetGain(self) -> float:
+        return float(self._get("Gain"))
+
+    def GetBlackLevel(self) -> float:
+        return float(self._get("BlackLevel"))
+
+    def GetTimestamp(self) -> int:
+        return int(self._get("Timestamp"))
+
+
 class FakeImage:
     """A grabbed buffer. It stays held until ``Release()``."""
 
@@ -607,6 +642,12 @@ class FakeImage:
 
     def GetTLPixelFormat(self) -> int:
         return PFNC[self._held().pixel_format]
+
+    def HasChunkData(self) -> bool:
+        return bool(self._held().chunks)
+
+    def GetChunkData(self) -> "FakeChunkData":
+        return FakeChunkData(self._held().chunks)
 
     def GetTimeStamp(self) -> int:
         return self._held().timestamp_ns

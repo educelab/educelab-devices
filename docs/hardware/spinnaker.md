@@ -324,6 +324,9 @@ exposure checked by signal, 2026-11-23; the CM3-U3-31S4C agrees except where not
   | Free, `Off` and `AcquisitionFrameRateEnabled` false | 32 s, frames as long as the exposure | 32 s | 32 s |
   | Software trigger, any rate mode or limit | 32 s | 32 s | 32 s |
 
+- **The 31S4C flattens near the top.** In `Mono16` at 0 dB, four times the exposure
+  read 4.02–4.09 times the signal up to about 80 % of full scale, and 3.28–3.80 between 80
+  and 90 %, at 12.5 to 500 ms. Compare levels below 75 % (2026-12-08, `01267ABD`).
 - **Under trigger, the rate nodes go away.** `AcquisitionFrameRate` and
   `AcquisitionFrameRateEnabled` become unavailable, `AcquisitionFrameRateAuto` reads
   `Off`, and `SensorShutterMode` goes from `Rolling` to `Global`. Back at `"Off"`, the
@@ -337,8 +340,8 @@ exposure checked by signal, 2026-11-23; the CM3-U3-31S4C agrees except where not
   after it moved nothing.
 - **The driver holds the exposure and `frame_rate`** on the CM3s (cm3-exposure_20261120;
   [exposure.md](../exposure.md)). Verified through Aravis on five CM3-U3-50S5Ms by the
-  timing contract and a hands-on preview check (2026-11-24 to 2026-12-03); the 31S4C
-  not yet. It turns `AcquisitionFrameRateAuto` `Off` and sets
+  timing contract and a hands-on preview check (2026-11-24 to 2026-12-03), and on the
+  31S4C by the timing contract in `Mono16` and `RGB8` (2026-12-08, #53). It turns `AcquisitionFrameRateAuto` `Off` and sets
   `AcquisitionFrameRate` itself: for `frame_rate = AUTO`, the fastest rate the
   exposure allows (it measures the gap between the period and the longest exposure,
   and never writes a faster rate first, which would cut the exposure), or
@@ -588,12 +591,126 @@ except sharpening: `SaturationEnabled` on at 100, `GammaEnabled` and `HueEnabled
   - `Hue` 30: colors rotated (2.06). `Hue` is writable only while `HueEnabled` is on.
   - `Sharpness` 4095 with `SharpnessAuto=Off` doubled the residual (2.83); `Sharpness` 0
     or `SharpnessEnabled` off was within the noise of auto, so auto sharpening is mild.
-  - Turning `SaturationEnabled` off and back on left `Saturation` at 85.94 (raw 880 of
-    1024), not the 100 it had.
-- **The driver opens a camera as found,** and exposes only `SharpnessEnabled` of these
-  ([#42](https://github.com/educelab/educelab-devices/issues/42)). A camera left processed
-  by another program (e.g. SpinView) sends processed `RGB8` and YCbCr; raw Bayer is the
-  only output it can't change.
+  - Turning `SaturationEnabled` off and back on once left `Saturation` at 85.94 (raw
+    880 of 1024), not the 100 it had. On 2026-12-08 it happened once in 27 toggles: through
+    GenTL, the third toggle at the as-found `Sharpness` left 125. Through Aravis and
+    Spinnaker, every toggle left 100.
+  - `Mono8` isn't sharpened like `Mono16`. Against a `Mono8` frame, `Mono16` with
+    sharpening off came closer than with it on (sharpness index 0.0324 against 0.0365 on
+    the 50S5M, Mono8 0.0328).
+- **The driver opens a camera as found** and offers these as settings under their node
+  names: the switches, `Gamma`, `SharpnessAuto`, `Sharpness`, `Hue`, `Saturation`,
+  `LUTEnable` and `pgrDefectPixelCorrectionEnable`. Frames record each switch, and each
+  value while its switch is on; the processing is read on the first capture after a
+  setting write, and `Sharpness` on every capture while `SharpnessAuto` is choosing it.
+  A camera left processed by another program (e.g. SpinView) sends processed `RGB8` and
+  YCbCr; raw Bayer is the only output it can't change.
+- **Which format offers which node** (31S4C and 50S5M, firmware 1.12.3.00, through
+  Aravis, 2026-12-08):
+  - Bayer formats offer only defect correction.
+  - `Hue` and `Saturation` exist only in `RGB8` and YCbCr.
+  - The 50S5M's `Mono8` has no gamma or sharpening nodes, and it has no LUT in any
+    format. The 31S4C's `LUTEnable` is in `Mono8`, `RGB8` and YCbCr.
+- **Each value is writable only while its switch allows it:**
+  - `Gamma` needs `GammaEnabled` on, `Hue` needs `HueEnabled`, and `Saturation` needs
+    `SaturationEnabled`.
+  - `Sharpness` needs `SharpnessEnabled` on and `SharpnessAuto` `Off`.
+  - `pgrDefectPixelCorrectionTestMode` exists only while
+    `pgrDefectPixelCorrectionEnable` is on. `pgrDefectPixelCorrectionType` is read-only
+    and set by the camera.
+  - `SaturationAuto` and `HueAuto` offer only `Off`.
+- **A pixel format change usually resets none of them.** With `SharpnessAuto`
+  `Continuous`, the camera picks `Sharpness` again after each change. One exception wasn't
+  isolated: through Spinnaker and GenTL, with every processing node written away from its
+  value, a trip `RGB8` → `Mono8` → `RGB8` on the 31S4C turned `GammaEnabled` off. Through
+  Aravis, and with gamma alone written, it stayed on. Reading a processing node takes about
+  0.5 ms through Aravis (79 in 36–40 ms).
+- **Don't write their raw registers** (`SharpnessCtrl_Reg`, `HueCtrl_Reg`,
+  `PixelDefectCtrl_Reg` and the like). In Bayer formats the camera reports the
+  sharpening enable bit as off, and writing that value back turned sharpening off in
+  every format, along with `SharpnessAuto`. A value write while a feature is off is
+  accepted and ignored. Writing `PixelDefectCtrl_Reg` switched the correction type from
+  `FPGACorrection` to `SensorCorrection`, with a 126-entry defect table instead of 13.
+  `UserSetLoad` of `Default` put sharpening, hue and saturation back, but not defect
+  correction; writing its register back with acquisition stopped did. Each camera
+  powers on from `Default`.
+
+### Black level
+
+The CM3s add a pedestal set by `BlackLevel`, whose XML unit is `%`. The percentage is of
+the output format's own full range. With the lens capped, the dark median was
+BlackLevel / 100 × 2^bits on the 31S4C and the 50S5M, in every format: at the opening
+5.859 %, 15 in 8-bit, 240 in 12-bit and 3840 in 16-bit (the 16-bit formats carry 12-bit
+codes × 16).
+
+- **Range:** 0 to 12.48 % (0–511 12-bit codes), in steps of one code (1/4096). 8-bit
+  formats truncate: 9.35 % (383 codes) reads 23.
+- **Processed formats:** `RGB8` and Bayer read the same as `Mono8`. YCbCr luma reads
+  16 + BlackLevel / 100 × 219 (29 at 5.859 %).
+- **Up to about 16 dB it doesn't follow gain; above that it rises.** At the shortest
+  exposure in `Mono16`, the dark median was 3840 from 0 to 16 dB, 3856–3904 at 24 dB,
+  3920–4112 at 40 dB and 3984–4544 at 48 dB, varying between runs and units. `Mono12p`
+  moved the same way in 12-bit codes (240 to 281 at 48 dB); `Mono8` stayed at 14–16.
+- **At 0 dB it doesn't follow exposure:** 3808–3872 from 100 ms to 3 s.
+- **At high gain and long exposure, the clamp makes it unpredictable.**
+  `BlackLevelClampingEnable` is on as found. With it on, the dark level climbs with
+  exposure, then drops by 5,700–8,000 `Mono16` counts between consecutive frames at the
+  same settings, then climbs again. The 31S4C dropped after 1.5–2 s at 48 dB and 2–3 s at
+  24 dB; the 50S5M after 1–1.5 s at both. With the clamp off, the dark level rose steadily
+  with exposure, about 4,800 counts a second at 48 dB.
+- **At the shortest exposure the clamp matters only at high gain.** At 48 dB, clamp off
+  gave 3184 and 2864 against 4096 and 4544 on (at 5.859 %), and 432 and 272 against 976
+  and 784 (at 0 %). At 0 dB clamp on and off read the same. Aravis writes
+  `BlackLevelClampingEnable` while acquiring; through Spinnaker the probe found no writable
+  node.
+- **Binning doesn't sum it:** 2 × 2 binned, the dark median was 8128–8144 against 8176
+  unbinned, at 12.48 %.
+- **`BlackLevelAuto` offers only `Off`.**
+- **At 0 % frames clip at 0,** apart from about one 12-bit code of the sensor's own
+  offset (Mono16 median 16 on the 50S5M, 0 on the 31S4C).
+- **Nothing else reports it.** Chunk `BlackLevel` equals the node on every frame, and the
+  raw `BlackLevelCtrl_Reg` holds the same codes. Room-light frames at the shortest
+  exposure show no masked rows or columns.
+
+**The driver** reports the pedestal as frame metadata `black_level`: the percentage rule
+above, applied to the frame's `BlackLevel` chunk (source `"chunk"`), or to the
+`BlackLevel` node where the frame has none (`"node"`), for the 50S5M and the 31S4C only.
+It reports `None` while gamma or a LUT is on. It doesn't model the rise with gain or the
+clamp.
+
+Verified 2026-12-08 (`19299005`, `20298452`, with lens caps, at 44–46 °C; probe
+`camera-processing_20261207`). An earlier note that 12 % gave 7552 doesn't fit: 12.48 % gave 8176 on both.
+
+### Chunk data
+
+The CM3s send chunks for `CRC`, `FrameCounter`, `OffsetX`/`OffsetY`, `Width`/`Height`,
+`ExposureTime`, `Gain`, `BlackLevel`, `PixelFormat`, `DynamicPixelRangeMin`/`Max` and
+`Timestamp`.
+
+- **Through PySpin,** `image.GetChunkData()` reads them.
+- **Writing `ChunkModeActive`:** it is read-only while acquiring, so it needs
+  acquisition stopped. Through Aravis it writes while acquiring (see
+  [usb3-vision.md](usb3-vision.md#chunk-data)).
+- **It outlives a close.** Turned on, closed and reopened, `ChunkModeActive` was still on.
+- **Cost:** `ExposureTime`, `Gain`, `BlackLevel` and `Timestamp` add 60 bytes to a frame,
+  with no measurable change in frame rate.
+- **The chunk `Timestamp`** equals `image.GetTimeStamp()`.
+- **#56:** after an exposure increase from 2 to 200 ms, the first frame's metadata gave
+  the new exposure and its chunk the old one, in 4–5 of 12 trials. Those frames had been
+  exposed 0.23–0.28 s before the write. A frame that began after the write was never
+  misdated, and decreases never were.
+- **What the driver does:** opening turns chunk mode on with those four chunks, before
+  acquisition starts, and leaves the other chunks as found. It isn't turned off at
+  close. Frames take their exposure, gain and black level from the chunks, and fall back
+  to the nodes for a chunk that's missing.
+- **A frame can begin after a write and integrate the old exposure.** Through Aravis on
+  `0135BAD4` at 1 Hz, raising the exposure from the minimum to 0.25 s, the next frame's
+  chunk said the minimum and it began after the write; it read black. The old guess
+  had dated it by the new exposure and so dropped it as stale by luck. Under
+  `not_before` with a held exposure, the driver now drops any frame whose chunk
+  exposure differs from it by more than 1 % (2026-12-08).
+
+Verified 2026-12-08.
 
 ### Timestamps
 
@@ -678,9 +795,9 @@ for 10–74% of the frame. With it on, as it opens in `Mono16`, sharpening's ove
 lifts some to 65520 at low gain (about one in 5 to 15 at 0–6 dB; none from 12 dB). So
 the driver lists the model's `Mono16` `full_scale` as 65504, and clipping is
 `pixels >= full_scale`; other models are taken to reach 65535 (assumed). The top
-doesn't follow `BlackLevel` either: from 0 to 12 % (the camera's range; it opens at
-5.86) the black end rose from 16 to 7552 counts while saturated pixels stayed at
-65504. Mono8 clips at 255. The datasheet gives a 12-bit ADC but no saturation level,
+doesn't follow `BlackLevel` either: across its range (0 to 12.48 %; it opens at
+5.86) the black end rose from 16 counts while saturated pixels stayed at 65504 (see
+[Black level](#black-level)). Mono8 clips at 255. The datasheet gives a 12-bit ADC but no saturation level,
 and `PixelDynamicRangeMin` and `PixelDynamicRangeMax` both read 0 with no
 `AdcBitDepth`, so no node says it. Why the top code is 4094 rather than 4095 is
 **unknown**; `VideoMode` other than Mode0 wasn't tried. **verified**
@@ -799,13 +916,13 @@ them.
   `TriggerActivation`, `TriggerOverlap`, `TriggerDelay`, and other selectors. `open()`
   sets `TriggerMode=Off`.
 - Image geometry: setting `Width` and `Height`, offsets, and binning.
-- On-camera processing: black level, saturation, gamma, hue, `SharpnessAuto` and
-  `Sharpness`, the LUT, and defect pixel correction
-  ([#42](https://github.com/educelab/educelab-devices/issues/42)); PySpin's
+- On-camera processing: writing `BlackLevel` and `BlackLevelClampingEnable`, the LUT's
+  table, `pgrDefectPixelCorrectionTestMode`, and `HueAuto` and `SaturationAuto` (which
+  offer only `Off`); PySpin's
   `ImageProcessor` conversions; and `YCbCr411_8_CbYYCrYY`
   ([#43](https://github.com/educelab/educelab-devices/issues/43)).
 - Buffer handling other than newest-only, single-frame or multi-frame acquisition,
-  chunk data, user sets, events and callbacks, and GigE settings.
+  chunks other than `ExposureTime`, `Gain`, `BlackLevel` and `Timestamp`, user sets, events and callbacks, and GigE settings.
 - Raw timestamps on demand (`TimestampLatch`); only the offset is exposed, as
   `timestamp_offset` and `measure_timestamp_offset()`.
 

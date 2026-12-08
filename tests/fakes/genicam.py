@@ -16,7 +16,7 @@ pixels are overwritten, so arrays used without a copy show garbage.
 import math
 import time
 from collections import deque
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Literal
 
@@ -55,6 +55,22 @@ Kind = Literal["float", "int", "string", "enum", "command", "bool"]
 Access = Literal["RW", "RO", "WO", "NA"]
 ErrorKind = Literal["not_found", "access", "range", "timeout", "state", "busy"]
 
+# The CM3's ChunkSelector entries (usb3-vision.md, Chunk data).
+CHUNK_ENTRIES = (
+    "Image",
+    "CRC",
+    "FrameCounter",
+    "OffsetX",
+    "OffsetY",
+    "Width",
+    "Height",
+    "ExposureTime",
+    "Gain",
+    "BlackLevel",
+    "PixelFormat",
+    "Timestamp",
+)
+
 ENUMS = {
     "ExposureAuto": ("Off", "Once", "Continuous"),
     "GainAuto": ("Off", "Once", "Continuous"),
@@ -67,6 +83,8 @@ ENUMS = {
     "AcquisitionFrameRateAuto": ("Off", "Continuous"),
     "BalanceWhiteAuto": ("Off", "Once", "Continuous"),
     "BalanceRatioSelector": ("Red", "Blue"),
+    "SharpnessAuto": ("Off", "Once", "Continuous"),
+    "ChunkSelector": CHUNK_ENTRIES,
     "PixelColorFilter": ("None", "BayerRG", "BayerGB", "BayerGR", "BayerBG"),
     "U3VCurrentSpeed": ("LowSpeed", "FullSpeed", "HighSpeed", "SuperSpeed"),
 }
@@ -140,6 +158,7 @@ def log_scene(width: int, height: int) -> npt.NDArray[np.float64]:
 # The CM3-U3-50S5M's PixelFormat entries (spinnaker.md).
 CM3_50S5M_FORMATS = ("Mono8", "Mono12Packed", "Mono12p", "Mono16")
 
+
 # The CM3-U3-31S4C's PixelFormat entries, in its order (spinnaker.md).
 CM3_31S4C_FORMATS = (
     "Mono8",
@@ -205,9 +224,21 @@ def cm3_31s4c(
     options.setdefault("without", ("DeviceLinkSpeed",))
     options.setdefault("color_filter", "BayerRG")
     options.setdefault("white_balance", True)
+    processed = [f for f in CM3_31S4C_FORMATS if not f.startswith("Bayer")]
+    options.setdefault("sharpness", processed)
+    options.setdefault("chunks", True)
     options.setdefault(
-        "sharpness", [f for f in CM3_31S4C_FORMATS if not f.startswith("Bayer")]
+        "processing",
+        {
+            "gamma": processed,
+            "sharpness": processed,
+            "color": [f for f in processed if not f.startswith("Mono")],
+            "lut": [f for f in processed if f == "Mono8" or not f.startswith("Mono")],
+            "defect": CM3_31S4C_FORMATS,
+        },
     )
+    if options.get("black_level") is True:
+        options["black_level"] = "percent"
     camera = FakeCamera(
         serial, "Chameleon3 CM3-U3-31S4C", width=width, height=height, **options
     )
@@ -225,7 +256,15 @@ def cm3_50s5m(
     options.setdefault("firmware", "1.12.3.00")
     options.setdefault("usb_speed", "SuperSpeed")
     options.setdefault("without", ("DeviceLinkSpeed",))
-    options.setdefault("sharpness", True)
+    deeper = ("Mono12Packed", "Mono12p", "Mono16")
+    options.setdefault("sharpness", deeper)
+    options.setdefault("chunks", True)
+    options.setdefault(
+        "processing",
+        {"gamma": deeper, "sharpness": deeper, "defect": CM3_50S5M_FORMATS},
+    )
+    if options.get("black_level") is True:
+        options["black_level"] = "percent"
     return FakeCamera(
         serial, "Chameleon3 CM3-U3-50S5M", width=width, height=height, **options
     )
@@ -240,6 +279,8 @@ def ids_u3_36p(
     options.setdefault("firmware", "3.90.27889")
     options.setdefault("auto", False)
     options.setdefault("ids_nodes", True)
+    if options.get("black_level") is True:
+        options["black_level"] = "counts"
     return FakeCamera(serial, "U3-36PxXCP-M", width=width, height=height, **options)
 
 
@@ -260,7 +301,8 @@ class Node:
     value: Any = None
     minimum: float | None = None
     maximum: float | None = None
-    inc: int = 1
+    # None for an XML without <Inc>: GenICam's default of 1, but Aravis raises.
+    inc: int | None = 1
     entries: tuple[str, ...] = ()
     access: Access | Callable[[], Access] = "RW"
     action: Callable[[], None] | None = None
@@ -281,10 +323,15 @@ class FrameSpec:
         timestamp_ns: The device timestamp, or None to stamp it as a fresh
             frame (end of exposure, now or at the pending trigger).
         status: Whether the frame arrived whole.
+        exposure_us: The exposure the frame integrated, e.g. the one before a
+            write for a frame in flight at it (#56); None for the node's.
+        missing_chunks: Chunks left out of the frame, though enabled.
     """
 
     timestamp_ns: int | None = None
     status: BufferStatus = BufferStatus.COMPLETE
+    exposure_us: float | None = None
+    missing_chunks: tuple[str, ...] = ()
 
 
 @dataclass(eq=False)
@@ -301,6 +348,9 @@ class FakeFrame:
     # The exposure the sensor integrated, which a known fault can make differ
     # from the node.
     exposure_us: float = 0.0
+    # Chunk values by ChunkSelector entry, in the nodes' units; empty outside
+    # chunk mode.
+    chunks: dict[str, Any] = field(default_factory=dict)
     released: bool = False
 
     # Written over a buffer's pixels when it is released.
@@ -385,6 +435,26 @@ class FakeCamera:
             ceiling in each state, cut silently as the camera does, and its
             known faults. Replaces ``rate_auto``, ``rate_caps_exposure`` and
             ``limit_shrinks``.
+        chunks: Add the CM3's chunk nodes (``ChunkModeActive``, off and
+            writable only while stopped, and ``ChunkEnable`` behind
+            ``ChunkSelector``). In chunk mode each frame carries its enabled
+            ``ExposureTime``, ``Gain``, ``BlackLevel`` and ``Timestamp``
+            chunks. The CM3 factories add them.
+        processing: The CM3's processing nodes, by group, each with the formats
+            that offer it (spinnaker.md, Color): ``"gamma"`` (``GammaEnabled``,
+            off, and ``Gamma``), ``"sharpness"`` (``SharpnessAuto``, on
+            ``Continuous``, and ``Sharpness``; ``sharpness`` adds the switch),
+            ``"color"`` (``HueEnabled``, off, ``SaturationEnabled``, on, and
+            their values), ``"lut"`` (``LUTEnable``, off) and ``"defect"``
+            (``pgrDefectPixelCorrectionEnable``, off). A value is writable only
+            while its switches allow; a format change resets nothing, but auto
+            sharpness picks again. The model factories add their own.
+        black_level: Add ``BlackLevel`` and a pedestal in scene frames, as the
+            probe measured it (spinnaker.md, ids-u3-36p0xcp.md). ``"percent"``
+            is the CM3's: a percentage of each format's range, opening at
+            5.859 %. ``"counts"`` is the IDS's: counts of the current format,
+            one value per format behind ``BlackLevelSelector``, opening at 0.
+            The model factories take True for their own.
         scene: What the sensor sees, as a fraction of full scale per second at
             unity gain: one level, or an array the size of the whole image.
             Pixels are then scene × integrated exposure × gain, clipped at
@@ -436,6 +506,9 @@ class FakeCamera:
         sharpness: bool | Iterable[str] = False,
         color_filter: str | None = None,
         white_balance: bool = False,
+        processing: Mapping[str, Iterable[str]] | None = None,
+        chunks: bool = False,
+        black_level: str | None = None,
         timing: "Timing | None" = None,
         scene: float | npt.NDArray[Any] | None = None,
     ) -> None:
@@ -443,6 +516,7 @@ class FakeCamera:
             raise ValueError("a timing profile replaces the made-up rate models")
         self.timing = timing
         self.scene = scene
+        self.black_level = black_level
         # Throughput limits written on the trigger since the last frame, and
         # the limit at that frame, for the CM3's round-trip fault.
         self.limit_writes: list[int] = []
@@ -712,6 +786,47 @@ class FakeCamera:
                     selector="BalanceRatioSelector",
                 ),
             ]
+        if chunks:
+            nodes += [
+                Node("ChunkModeActive", "bool", False, access=unless_streaming),
+                enum("ChunkSelector", "Image"),
+                Node(
+                    "ChunkEnable",
+                    "bool",
+                    {e: e == "Image" for e in CHUNK_ENTRIES},
+                    selector="ChunkSelector",
+                ),
+            ]
+        if processing:
+            nodes += self._processing_nodes(
+                {group: frozenset(fmts) for group, fmts in processing.items()}
+            )
+        if black_level == "percent":
+            nodes.append(Node("BlackLevel", "float", 5.859375, 0.0, 12.4755859375))
+        elif black_level == "counts":
+            nodes += [
+                Node(
+                    "BlackLevelSelector",
+                    "enum",
+                    entries=("Offset8Bit", "Offset10Bit"),
+                    access="RO",
+                    compute=lambda: (
+                        "Offset8Bit"
+                        if self.get("PixelFormat") == "Mono8"
+                        else "Offset10Bit"
+                    ),
+                ),
+                Node(
+                    "BlackLevel",
+                    "float",
+                    {"Offset8Bit": 0.0, "Offset10Bit": 0.0},
+                    0.0,
+                    1023.0,
+                    selector="BlackLevelSelector",
+                ),
+            ]
+        elif black_level is not None:
+            raise ValueError(f"unknown black_level rule {black_level!r}")
         if rate_auto:
             rate = self.MAX_FRAME_RATE
             nodes.append(enum("AcquisitionFrameRateAuto", "Continuous"))
@@ -738,6 +853,88 @@ class FakeCamera:
 
     def __repr__(self) -> str:
         return f"<FakeCamera {self.serial}>"
+
+    def _processing_nodes(self, groups: Mapping[str, frozenset[str]]) -> list[Node]:
+        def gated(group: str, *switches: tuple[str, Any]) -> Callable[[], Access]:
+            def found() -> Access:
+                if self.get("PixelFormat") not in groups[group]:
+                    return "NA"
+                on = all(self.get(name) == want for name, want in switches)
+                return "RW" if on else "RO"
+
+            return found
+
+        nodes: list[Node] = []
+        if "gamma" in groups:
+            nodes += [
+                Node("GammaEnabled", "bool", False, access=gated("gamma")),
+                Node(
+                    "Gamma",
+                    "float",
+                    1.0,
+                    0.5,
+                    3.9990234375,
+                    access=gated("gamma", ("GammaEnabled", True)),
+                ),
+            ]
+        if "sharpness" in groups:
+            switches = (("SharpnessEnabled", True), ("SharpnessAuto", "Off"))
+            nodes += [
+                Node(
+                    "SharpnessAuto",
+                    "enum",
+                    "Continuous",
+                    entries=("Off", "Once", "Continuous"),
+                    access=gated("sharpness", ("SharpnessEnabled", True)),
+                ),
+                Node(
+                    "Sharpness",
+                    "int",
+                    self._picked_sharpness(),
+                    0,
+                    4095,
+                    None,  # the CM3's XML has no <Inc> (2026-12-08)
+                    access=gated("sharpness", *switches),
+                ),
+            ]
+        if "color" in groups:
+            nodes += [
+                Node("HueEnabled", "bool", False, access=gated("color")),
+                Node(
+                    "Hue",
+                    "float",
+                    0.0,
+                    -180.0,
+                    180.0,
+                    access=gated("color", ("HueEnabled", True)),
+                ),
+                Node("SaturationEnabled", "bool", True, access=gated("color")),
+                Node(
+                    "Saturation",
+                    "float",
+                    100.0,
+                    0.0,
+                    399.90234375,
+                    access=gated("color", ("SaturationEnabled", True)),
+                ),
+            ]
+        if "lut" in groups:
+            nodes.append(Node("LUTEnable", "bool", False, access=gated("lut")))
+        if "defect" in groups:
+            nodes.append(
+                Node(
+                    "pgrDefectPixelCorrectionEnable",
+                    "bool",
+                    False,
+                    access=gated("defect"),
+                )
+            )
+        return nodes
+
+    def _picked_sharpness(self) -> int:
+        """What auto sharpness settles on in the current format (made up)."""
+        fmt = self.nodes["PixelFormat"].value if hasattr(self, "nodes") else ""
+        return 1024 if fmt.endswith("16") else 1449
 
     @property
     def width(self) -> int:
@@ -767,7 +964,7 @@ class FakeCamera:
     def range(self, name: str) -> tuple[Any, ...]:
         node = self._node(name)
         if node.kind == "int":
-            return (node.minimum, node.maximum, node.inc)
+            return (node.minimum, node.maximum, node.inc or 1)
         return (node.minimum, node.maximum)
 
     def entries(self, name: str) -> tuple[str, ...]:
@@ -844,7 +1041,7 @@ class FakeCamera:
                     "range",
                     f"{name} {value} is outside {node.minimum}..{node.maximum}",
                 )
-            if node.kind == "int" and (value - node.minimum) % node.inc:
+            if node.kind == "int" and (value - node.minimum) % (node.inc or 1):
                 raise FakeCameraError("range", f"{name} {value} is off its increment")
         if name == "Gain" and self.ids_nodes:
             step = 2.0 ** (math.floor(math.log2(value)) - 4)
@@ -859,6 +1056,12 @@ class FakeCamera:
             self._decimate(name, value)
         if name in ("Width", "Height", "OffsetX", "OffsetY") or name.startswith("Dec"):
             self._fit_geometry()
+        if (
+            name == "PixelFormat"
+            and self.has("SharpnessAuto")
+            and self.get("SharpnessAuto") == "Continuous"
+        ):
+            self.nodes["Sharpness"].value = self._picked_sharpness()
         if name == "PixelFormat" and self.limit_shrinks:
             limit = self.nodes["DeviceLinkThroughputLimit"]
             limit.maximum = limit.value = self.THROUGHPUT_MAX
@@ -930,6 +1133,9 @@ class FakeCamera:
         exposure_us = (
             self.get(self.exposure_node) if self.has(self.exposure_node) else 0
         )
+        if spec.exposure_us is not None:
+            exposure_us = spec.exposure_us
+        set_exposure_us = exposure_us
         exposure_us *= self._round_trip_factor()
         if timestamp is None:
             timestamp = fresh + round(exposure_us * 1000)
@@ -955,12 +1161,32 @@ class FakeCamera:
             pixels,
             arrival_ns,
             exposure_us,
+            self._chunks(set_exposure_us, timestamp, spec.missing_chunks),
         )
         self.held.append(frame)
         self.frame_handed_out_at = time.perf_counter()
         return frame
 
     # --- Internals ----------------------------------------------------------------
+
+    def _chunks(
+        self, exposure_us: float, timestamp: int, missing: tuple[str, ...]
+    ) -> dict[str, Any]:
+        """The chunks a frame carries: those enabled, in chunk mode."""
+        if not (self.has("ChunkModeActive") and self.get("ChunkModeActive")):
+            return {}
+        values = {
+            "ExposureTime": exposure_us,
+            "Gain": self.get("Gain") if self.has("Gain") else None,
+            "BlackLevel": self.get("BlackLevel") if self.has("BlackLevel") else None,
+            "Timestamp": timestamp,
+        }
+        enabled = self.nodes["ChunkEnable"].value
+        return {
+            name: value
+            for name, value in values.items()
+            if enabled.get(name) and name not in missing and value is not None
+        }
 
     def _node(self, name: str) -> Node:
         try:
@@ -1019,7 +1245,25 @@ class FakeCamera:
             level = level.reshape(level.shape + (1,) * (len(shape) - 2))
         elif level.ndim:
             level = np.rint(level.mean())
-        return np.broadcast_to(level, shape).astype(LAYOUTS[pixel_format][0])
+        pixels = np.broadcast_to(level, shape).astype(float)
+        if self.black_level is not None:
+            pedestal = self._pedestal(pixel_format)
+            if pixel_format.startswith("YCbCr"):
+                pixels[..., 1] += pedestal  # luma only
+            else:
+                pixels += pedestal
+        return np.minimum(pixels, full).astype(LAYOUTS[pixel_format][0])
+
+    def _pedestal(self, pixel_format: str) -> int:
+        """What a dark pixel reads in this format, as the probe measured it."""
+        value = self.get("BlackLevel")
+        if self.black_level == "counts":
+            return math.floor(value)
+        codes = round(value * 4096 / 100)  # 12-bit codes
+        if pixel_format.startswith("YCbCr"):
+            return round(16 + codes * 219 / 4096)
+        bits = _genicam.bit_depth(pixel_format)
+        return codes << (bits - 12) if bits >= 12 else codes >> (12 - bits)
 
     def _fit_frame_rate(self, exposure_us: float) -> None:
         """Lower the frame rate to fit the exposure, but never raise it."""
@@ -1143,6 +1387,10 @@ class FakeBuffer:
 
     def pixels(self) -> npt.NDArray[Any]:
         return self._held().pixels.copy()
+
+    def chunks(self) -> Mapping[str, float]:
+        found = self._held().chunks
+        return {name: found[name] for name in _genicam.CHUNKS if name in found}
 
     def release(self) -> None:
         try:

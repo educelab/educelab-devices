@@ -19,7 +19,7 @@ import sys
 import tempfile
 import threading
 import zipfile
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
 from types import ModuleType
 from typing import Any, TypeVar
@@ -31,6 +31,7 @@ from educelab.devices.cameras._genicam import (
     BufferStatus,
     GenICamCamera,
     pfnc_name,
+    read_chunks,
     shaped_pixels,
 )
 from educelab.devices.device import DeviceInfo
@@ -614,6 +615,7 @@ class _GenTLConnection(_Features):
         self._stream: Any = None
         self._ports: list[Any] = []
         self._buffers: list[Any] = []
+        self._chunk_adapter: Any = None
         self._acquiring = False
         try:
             nodes = _node_map(genicam, device.remote_port, self._ports)
@@ -783,7 +785,7 @@ class _GenTLConnection(_Features):
                 self._do(module.close)
             except DeviceError as exc:
                 problems.append(f"close: {exc}")
-        self._stream = self._device = None
+        self._stream = self._device = self._chunk_adapter = None
         producer, self._producer = self._producer, None
         producer.open_serials.discard(self._serial)
         try:
@@ -792,6 +794,13 @@ class _GenTLConnection(_Features):
             problems.append(str(exc))
         if problems:
             raise DeviceError("; ".join(problems))
+
+    def chunk_adapter(self) -> Any:
+        """A chunk adapter over the camera's node map, made on first use."""
+        if self._chunk_adapter is None:
+            adapter = self._genicam.genapi.ChunkAdapterU3V
+            self._chunk_adapter = self._do(lambda: adapter(self._nodes))
+        return self._chunk_adapter
 
 
 class _GenTLBuffer:
@@ -836,6 +845,22 @@ class _GenTLBuffer:
         fmt = self.pixel_format()
         width, height = self._read(lambda b: (b.width, b.height))
         return shaped_pixels(self._read(lambda b: b.raw_buffer), fmt, width, height)
+
+    def chunks(self) -> Mapping[str, float]:
+        try:
+            if not self._read(lambda b: b.is_containing_chunk_data):
+                return {}
+        except DeviceError:
+            return {}  # the producer can't say
+        conn = self._conn
+        adapter = conn.chunk_adapter()
+        raw, size = self._read(lambda b: (b.raw_buffer, b.size_filled))
+        # The adapter points the node map's Chunk* nodes at this buffer.
+        conn._do(lambda: adapter.attach_buffer(raw, size))
+        try:
+            return read_chunks(lambda name: conn._get(f"Chunk{name}"))
+        finally:
+            conn._do(adapter.detach_buffer)
 
     def release(self) -> None:
         self._conn._do(lambda: self._stream.queue_buffer(self._buffer))

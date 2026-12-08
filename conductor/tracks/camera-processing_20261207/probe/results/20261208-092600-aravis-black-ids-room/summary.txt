@@ -1,0 +1,6 @@
+4110091493: U3-36PxXCP-M, firmware 3.90.27889, aravis, 478 nodes, formats Mono8, Mono10g40IDS
+4110091493 Mono8 room light, shortest exposure: all 0.0/0±0.0
+    edges {'interior_median': 0.0, 'top': 1.2169003115264797e-05, 'bottom': 0.0, 'left': 3.241701244813278e-05, 'right': 1.620850622406639e-05}
+4110091493 Mono10g40IDS room light, shortest exposure: all 1.0/1±0.2
+    edges {'interior_median': 1.0, 'top': 1.0428713979750779, 'bottom': 1.0318341121495327, 'left': 1.0484796421161826, 'right': 1.043228086099585}
+results in /Users/seth/source/educelab-devices/conductor/tracks/camera-processing_20261207/probe/results/20261208-092600-aravis-black-ids-room

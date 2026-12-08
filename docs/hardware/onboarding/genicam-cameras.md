@@ -37,6 +37,18 @@ exposure and gain off. `el-devices genicam` captures and reports; the probe in t
    two kinds of rate: SFNC's automatic mode with an enable switch (the CM3s), and a
    rate the camera lowers itself and never raises (IDS cameras); a model with neither
    needs driver work first.
-7. **The hardware tests.** Run `pytest -m hardware` for each backend the model is used
+7. **Black level.** Cap the lens and capture dark frames in each format at 0 dB, then
+   at a high gain and a long exposure. Done when the rule from the `BlackLevel` node to
+   a dark pixel's counts is recorded per format (the CM3's is a % of 4096 codes, the
+   IDS's counts), with how it moves with gain, exposure and binning, and whether gamma
+   or a LUT moves it. Only then add the model to `_BLACK_LEVEL_RULES`
+   (`cameras/_genicam.py`); until then frames report `black_level` as `None`.
+8. **Chunk data.** Open the camera and capture: the driver turns chunk mode on where
+   the camera has it. Done when it's recorded whether each backend reads the
+   `ExposureTime`, `Gain`, `BlackLevel` and `Timestamp` chunks (frames report
+   `black_level_source` `"chunk"`), whether `ChunkModeActive` writes while acquiring,
+   and what it costs in frame rate. A model without chunks keeps the driver's guess at
+   a frame in flight at an exposure change ([exposure.md](../../exposure.md)).
+9. **The hardware tests.** Run `pytest -m hardware` for each backend the model is used
    through, with the timing contract (`tests/contracts/genicam_timing.py`). Done when
    every test passes, or each failure is explained in the doc and filed as an issue.

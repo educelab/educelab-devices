@@ -1,0 +1,23 @@
+{
+  "id": "camera-processing_20261207",
+  "title": "On-Camera Processing, Black Level and Chunk Data",
+  "type": "feature",
+  "status": "complete",
+  "created": "2026-12-07T00:00:00Z",
+  "updated": "2026-12-08T20:00:00Z",
+  "current_phase": 5,
+  "current_task": null,
+  "phases": {
+    "total": 5,
+    "completed": 5
+  },
+  "tasks": {
+    "total": 15,
+    "completed": 15
+  },
+  "issues": [
+    42,
+    56,
+    53
+  ]
+}

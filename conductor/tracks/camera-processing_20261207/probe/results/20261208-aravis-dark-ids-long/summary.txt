@@ -1,0 +1,14 @@
+4110091493: U3-36PxXCP-M, firmware 3.90.27889, aravis, 478 nodes, formats Mono8, Mono10g40IDS
+4110091493 Mono10g40IDS 100 ms gain 0.00: all 511.0/511±0.8; chunk None; None C
+4110091493 Mono10g40IDS 500 ms gain 0.00: all 511.0/511±0.8; chunk None; None C
+4110091493 Mono10g40IDS 1000 ms gain 0.00: all 511.0/511±0.7; chunk None; None C
+4110091493 Mono10g40IDS 1500 ms gain 0.00: all 511.0/511±0.8; chunk None; None C
+4110091493 Mono10g40IDS 100 ms gain 9.54: all 510.9/511±1.5; chunk None; None C
+4110091493 Mono10g40IDS 500 ms gain 9.54: all 510.9/511±1.5; chunk None; None C
+4110091493 Mono10g40IDS 1000 ms gain 9.54: all 510.9/511±1.5; chunk None; None C
+4110091493 Mono10g40IDS 1500 ms gain 9.54: all 511.0/511±1.6; chunk None; None C
+4110091493 Mono10g40IDS 100 ms gain 18.06: all 512.9/511±9.7; chunk None; None C
+4110091493 Mono10g40IDS 500 ms gain 18.06: all 512.8/511±9.8; chunk None; None C
+4110091493 Mono10g40IDS 1000 ms gain 18.06: all 513.1/511±9.9; chunk None; None C
+4110091493 Mono10g40IDS 1500 ms gain 18.06: all 513.0/511±9.9; chunk None; None C
+results in /Users/seth/source/educelab-devices/conductor/tracks/camera-processing_20261207/probe/results/20261208-aravis-dark-ids-long

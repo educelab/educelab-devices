@@ -40,6 +40,8 @@ SIGNAL_TOLERANCE = 0.03
 # Sensors aren't quite linear: the IDS reads 3.77-3.86 at every level and
 # exposure tried (2026-11-24). A cut shows as far more (0.66 s of 2 s reads 1.3).
 LINEARITY_TOLERANCE = 0.07
+# The highest level, as a fraction of full scale, signal ratios compare.
+MID_SCALE_CEILING = 0.75
 # Frames auto exposure gets to settle, and the first ones it may not have
 # reacted in yet (6 sufficed on a CM3, 2026-12-04).
 AUTO_SETTLE_FRAMES = 40
@@ -82,7 +84,9 @@ def signal_ratio(reference: Frame, frame: Frame, black: Frame) -> float:
         return f.pixels.astype(float) / f.metadata["full_scale"]
 
     a, b, k = scaled(reference), scaled(frame), scaled(black)
-    lit = (np.minimum(a, b) - k > 0.02) & (np.maximum(a, b) < 0.9)
+    # The 31S4C compresses above about 80 % of full scale: 4x read 3.28-3.80 there,
+    # 4.02-4.09 below (2026-12-08).
+    lit = (np.minimum(a, b) - k > 0.02) & (np.maximum(a, b) < MID_SCALE_CEILING)
     assert lit.any(), "no pixel is mid-scale in both frames: dim the scene"
     return float((b - k)[lit].mean() / (a - k)[lit].mean())
 

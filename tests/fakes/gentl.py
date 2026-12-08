@@ -30,6 +30,7 @@ from types import SimpleNamespace
 from typing import Any
 
 from fakes.genicam import (
+    CHUNK_ENTRIES,
     PFNC,
     FakeCamera,
     FakeCameraError,
@@ -255,6 +256,8 @@ class NodeMap:
     def __init__(self) -> None:
         self._source: Any = None
         self.connected_port: Any = None
+        # The frame a chunk adapter has attached, whose chunks the Chunk* nodes read.
+        self.attached: FakeFrame | None = None
 
     def load_xml_from_string(self, xml: str) -> None:
         source = _XML_SOURCES.get(xml.strip())
@@ -265,13 +268,53 @@ class NodeMap:
     def connect(self, port: Any, name: str) -> None:
         self.connected_port = (port, name)
 
-    def has_node(self, name: str) -> bool:
-        return self._source.has(name)
+    def _is_chunk(self, name: str) -> bool:
+        entry = name.removeprefix("Chunk")
+        return (
+            name != entry
+            and entry in CHUNK_ENTRIES
+            and self._source.has("ChunkModeActive")
+        )
 
-    def get_node(self, name: str) -> _Node:
+    def has_node(self, name: str) -> bool:
+        return self._is_chunk(name) or self._source.has(name)
+
+    def get_node(self, name: str) -> Any:
+        if self._is_chunk(name):
+            return _ChunkNode(self, name.removeprefix("Chunk"))
         if not self._source.has(name):
             raise LogicalErrorException("Node not existing")
         return _NODE_TYPES[self._source.kind(name)](self._source, name)
+
+
+class _ChunkNode:
+    """A ``Chunk*`` node: readable only while its buffer is attached."""
+
+    def __init__(self, nodes: NodeMap, entry: str) -> None:
+        self._nodes = nodes
+        self._entry = entry
+
+    @property
+    def value(self) -> Any:
+        frame = self._nodes.attached
+        if frame is None or self._entry not in frame.chunks:
+            raise AccessException(f"Chunk{self._entry} is not available")
+        return frame.chunks[self._entry]
+
+
+class ChunkAdapterU3V:
+    """``genapi.ChunkAdapterU3V``: points a node map's chunk nodes at a buffer."""
+
+    def __init__(self, node_map: NodeMap) -> None:
+        self._nodes = node_map
+
+    def attach_buffer(self, buffer: Any, effective_size: int) -> None:
+        if not isinstance(buffer, _Memory) or buffer.owner.frame is None:
+            raise LogicalErrorException("no chunk data in the buffer")
+        self._nodes.attached = buffer.owner.frame
+
+    def detach_buffer(self) -> None:
+        self._nodes.attached = None
 
 
 class AbstractPort:
@@ -342,12 +385,19 @@ class Port:
         return size, self._data[start : start + size]
 
 
+class _Memory(bytearray):
+    """A buffer's memory, which knows its buffer so a chunk adapter can find it."""
+
+    owner: "FakeGenTLBuffer"
+
+
 class FakeGenTLBuffer:
     """A ``gentl.Buffer``: memory the driver announced, filled with a frame."""
 
     def __init__(self, token: "BufferToken") -> None:
         # The producer writes into the token's memory; the fake keeps its own.
-        self.raw_buffer = bytearray(len(token.raw_buffer))
+        self.raw_buffer = _Memory(len(token.raw_buffer))
+        self.raw_buffer.owner = self
         self.context = token.context
         self.frame: FakeFrame | None = None
         self._complete = False
@@ -380,6 +430,10 @@ class FakeGenTLBuffer:
     @property
     def pixel_format(self) -> int:
         return PFNC[self._filled().pixel_format]
+
+    @property
+    def is_containing_chunk_data(self) -> bool:
+        return bool(self._filled().chunks)
 
     @property
     def size_filled(self) -> int:
@@ -772,6 +826,7 @@ class FakeGenicam:
             TimeoutException=GenApiTimeoutException,
             LogicalErrorException=LogicalErrorException,
             AccessException=AccessException,
+            ChunkAdapterU3V=ChunkAdapterU3V,
         )
 
     def streams(self) -> list[FakeDataStream]:

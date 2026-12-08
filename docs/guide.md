@@ -245,6 +245,17 @@ it is clipped. They differ where the camera saturates below the format's top: a 
 12-bit format runs from 0 to 1023 or 4095, but the CM3's `Mono16` holds 12 bits at the
 top and saturates at 65504.
 
+`frame.metadata["black_level"]` is what a dark pixel reads in the frame's format, and
+`black_level_source` where that came from; both are `None` when the camera doesn't know.
+Subtract it before comparing signal: `pixels - black_level` is proportional to exposure
+and gain. GenICam cameras read it from their `BlackLevel` node through a rule measured
+for each model (`"chunk"` from the frame's chunk data, else `"node"`), so a model that
+hasn't been through onboarding reports `None`.
+It's the pedestal the camera adds, not a dark frame: the measured cameras add more at
+high gain (a CM3 at 48 dB adds up to about 700 counts in `Mono16`), and a CM3's black
+clamp makes long exposures at high gain unpredictable (see
+[spinnaker.md](hardware/spinnaker.md#black-level)). YCbCr frames give the luma's.
+
 Frames come in the camera's layout; the library never converts color:
 
 - Mono and Bayer formats are `(height, width)`. A Bayer frame is the raw mosaic, and
@@ -277,8 +288,9 @@ camera.stop_preview()
 - **Images are not converted.** `PreviewFrame.pixels` is at the camera's resolution
   and in its current pixel format, so a Mono16 camera previews in 16 bits. Scaling for
   a screen, zoom, pan, histograms and focus scores are the caller's.
-  `frame.bit_depth` is the format's depth, and `frame.full_scale` the value a
-  saturated pixel reads, as in a capture's metadata.
+  `frame.bit_depth` is the format's depth, `frame.full_scale` the value a saturated
+  pixel reads, and `frame.black_level` and `frame.black_level_source` what a dark pixel
+  reads and where that came from, as in a capture's metadata.
 - **Zoom and pan on the host when you can.** A full-resolution preview of the whole
   sensor never touches the camera's geometry, so cropping it yourself is instant.
 - **Ask for less to move less data.** `start_preview(region, max_size, min_size=...)`
@@ -347,8 +359,7 @@ canonical settings they offer `TRIGGER` (`"Off"` or `"Software"`, where each cap
 fires a software trigger), `THROUGHPUT_LIMIT` in MB/s (`None` while the camera's limit is
 off), `FRAME_RATE` in Hz or `AUTO` on the models whose rate behavior was verified
 ([exposure.md](exposure.md)), the camera's auto modes by their native names (`ExposureAuto`, `GainAuto`), the
-camera's on-board sharpening as `SharpnessEnabled` (`True` or `False`, while the camera
-offers it, which can depend on the pixel format), white balance on color cameras as
+camera's on-board processing under its native names (below), white balance on color cameras as
 `BalanceWhiteAuto` (`Off` or `Continuous`) with `balance_ratio_red` and
 `balance_ratio_blue` (gains relative to green, writable while `BalanceWhiteAuto` is
 `Off`), and
@@ -361,12 +372,30 @@ record the white balance in their metadata, under the same names. The sensor's m
 is `camera.color_filter` in any format, or `None` on a mono sensor; a frame's
 `color_filter` names it only when the frame is in a Bayer format.
 
+On-camera processing is offered where the camera has it, under the node names, each
+only in the pixel formats that offer it: `GammaEnabled` and `Gamma`, `SharpnessEnabled`,
+`SharpnessAuto` and `Sharpness`, `HueEnabled` and `Hue` (degrees), `SaturationEnabled`
+and `Saturation` (%), `LUTEnable`, and `pgrDefectPixelCorrectionEnable`. A value is
+read-only until its switch allows a write: `Gamma` needs `GammaEnabled`, `Hue` and
+`Saturation` theirs, and `Sharpness` needs `SharpnessEnabled` on and `SharpnessAuto`
+`Off`. Frames record each switch, and each value while its switch is on. A
+`pixel_format` change doesn't reset them on the measured CM3s, but settings are read
+from the camera each time, so read them again after one. While gamma or a LUT is on,
+`black_level` is `None`. The LUT's table can't be set through the driver.
+
 Cameras open as they're found: the driver changes only what it must to stream (the
-trigger and the region of interest, and a pixel format it can't shape), and leaves
-everything else, including a color camera's on-camera processing, as the last program
+trigger and the region of interest, and a pixel format it can't shape) and turns on
+chunk mode where the camera has it, and leaves everything else, including a color camera's on-camera processing, as the last program
 set it. The `RGB8` and YCbCr formats are processed on the camera (sharpening, and
 saturation, gamma or hue where they're on); only Bayer formats are what the sensor saw.
 See [spinnaker.md](hardware/spinnaker.md#color).
+
+In chunk mode each frame carries the exposure, gain and black level it was taken with,
+and its metadata reports those rather than the settings. So the frame in flight when
+`exposure_time` changes says what it really integrated, and is dated by it. Chunk mode
+stays on after `close()`, like the trigger. Cameras without it (the IDS) report the
+settings, and the driver guesses the in-flight frame's exposure
+([exposure.md](exposure.md)).
 
 `diagnostics()` returns counters for diagnosing a stream that stops sending, where the
 camera and backend have them: the camera's `transmit_failures` and `link_recoveries`,
@@ -454,9 +483,12 @@ A frame's `metadata` holds:
 
 | Key | Meaning |
 |---|---|
-| `exposure_time`, `gain` | The settings when the frame was taken, in seconds and dB; `None` if the camera has no such node |
+| `exposure_time`, `gain` | What the frame was taken with, in seconds and dB: from its chunk data where the camera sends it, else the settings; `None` if the camera has no such node |
 | `bit_depth` | Bits per pixel value in the pixel format |
 | `full_scale` | The value saturated pixels read, so clipping is `pixels >= full_scale`: `2**bit_depth - 1`, or less where the camera saturates lower (65504 for the CM3's `Mono16`) |
+| `black_level` | What a dark pixel reads in the frame's format (3840 for a CM3's `Mono16` as it opens), or `None` if the camera doesn't know |
+| `GammaEnabled`, `Gamma`, `SharpnessEnabled`, `SharpnessAuto`, `Sharpness`, `HueEnabled`, `Hue`, `SaturationEnabled`, `Saturation`, `LUTEnable`, `pgrDefectPixelCorrectionEnable` | On-camera processing, where the camera offers it in the frame's format: each switch, and each value while its switch is on |
+| `black_level_source` | Where `black_level` came from: `"chunk"` (the frame's `BlackLevel` chunk) or `"node"` (the camera's `BlackLevel` setting), each through a rule measured for its model; `"simulated"`; or `None` |
 | `device_timestamp_ns` | The camera's own timestamp counter, which marks the end of exposure; `frame.timestamp` is the start, in host time |
 | `frame_id` | The camera's frame counter |
 | `timestamp_source` | How `frame.timestamp` was found: `"latch"` (the camera's timestamp latch), `"arrival"` (when frames reach the host, about a millisecond less exact), `"trigger"` (the software trigger that exposed it), or `None` |

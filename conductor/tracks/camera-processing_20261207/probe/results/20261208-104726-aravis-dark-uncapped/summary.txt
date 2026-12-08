@@ -1,0 +1,190 @@
+0135BAEF: Chameleon3 CM3-U3-50S5M, firmware 1.12.3.00, aravis, 639 nodes, formats Mono8, Mono12Packed, Mono12p, Mono16
+0135D4D9: Chameleon3 CM3-U3-50S5M, firmware 1.12.3.00, aravis, 639 nodes, formats Mono8, Mono12Packed, Mono12p, Mono16
+0135D4DA: Chameleon3 CM3-U3-50S5M, firmware 1.12.3.00, aravis, 639 nodes, formats Mono8, Mono12Packed, Mono12p, Mono16
+0135D4E2: Chameleon3 CM3-U3-50S5M, firmware 1.12.3.00, aravis, 33 nodes, formats Mono8, Mono12Packed, Mono12p, Mono16
+0135BAEF: throughput limit 100.48 MB/s
+0135D4D9: throughput limit 100.48 MB/s
+0135D4DA: throughput limit 100.48 MB/s
+0135D4E2: throughput limit 100.48 MB/s
+0135BAEF Mono16 BlackLevel 5.859375 gain 0.00: all 3850.7/3856±19.1; chunk 5.859375; 37.349999999999966 C
+0135BAEF Mono16 BlackLevel 5.859375 gain 8.00: all 3858.3/3856±35.1; chunk 5.859375; 37.64999999999998 C
+0135BAEF Mono16 BlackLevel 5.859375 gain 16.00: all 3859.0/3856±61.5; chunk 5.859375; 37.74999999999994 C
+0135BAEF Mono16 BlackLevel 5.859375 gain 24.00: all 3881.8/3888±78.6; chunk 5.859375; 37.849999999999966 C
+0135BAEF Mono16 BlackLevel 5.859375 gain 32.00: all 3953.0/3952±192.7; chunk 5.859375; 38.349999999999966 C
+0135BAEF Mono16 BlackLevel 5.859375 gain 40.00: all 4057.6/4064±475.7; chunk 5.859375; 38.349999999999966 C
+0135BAEF Mono16 BlackLevel 5.859375 gain 47.99: all 4523.0/4512±1149.7; chunk 5.859375; 38.549999999999955 C
+0135BAEF Mono16 BlackLevel 12.4755859375 gain 0.00: all 8186.8/8192±19.2; chunk 12.4755859375; 38.74999999999994 C
+0135BAEF Mono16 BlackLevel 12.4755859375 gain 8.00: all 8178.5/8176±35.3; chunk 12.4755859375; 38.049999999999955 C
+0135BAEF Mono16 BlackLevel 12.4755859375 gain 16.00: all 8195.3/8192±61.7; chunk 12.4755859375; 39.049999999999955 C
+0135BAEF Mono16 BlackLevel 12.4755859375 gain 24.00: all 8219.4/8224±78.9; chunk 12.4755859375; 39.049999999999955 C
+0135BAEF Mono16 BlackLevel 12.4755859375 gain 32.00: all 8316.7/8336±193.8; chunk 12.4755859375; 39.24999999999994 C
+0135BAEF Mono16 BlackLevel 12.4755859375 gain 40.00: all 8378.0/8384±481.3; chunk 12.4755859375; 39.24999999999994 C
+0135BAEF Mono16 BlackLevel 12.4755859375 gain 47.99: all 8637.7/8624±1184.0; chunk 12.4755859375; 39.349999999999966 C
+0135BAEF Mono16 100 ms gain 0.00: all 4653.2/4528±572.6; chunk 5.859375; 39.349999999999966 C
+0135BAEF Mono16 500 ms gain 0.00: all 7912.8/7296±2857.4; chunk 5.859375; 39.64999999999998 C
+0135BAEF Mono16 1000 ms gain 0.00: all 12016.7/10800±5726.8; chunk 5.859375; 40.14999999999998 C
+0135BAEF Mono16 1500 ms gain 0.00: all 16121.7/14320±8579.9; chunk 5.859375; 40.64999999999998 C
+0135BAEF Mono16 2000 ms gain 0.00: all 20197.5/17824±11406.6; chunk 5.859375; 41.349999999999966 C
+0135BAEF Mono16 3000 ms gain 0.00: all 28193.6/24880±16661.1; chunk 5.859375; 42.849999999999966 C
+0135BAEF Mono16 100 ms gain 24.00: all 16591.9/14704±8922.3; chunk 5.859375; 42.349999999999966 C
+0135BAEF Mono16 500 ms gain 24.00: all 48515.6/58816±19370.0; chunk 5.859375; 42.549999999999955 C
+0135BAEF Mono16 1000 ms gain 24.00: all 57834.7/65504±14083.6; chunk 5.859375; 42.549999999999955 C
+0135BAEF Mono16 1500 ms gain 24.00: all 61487.2/65504±10055.1; chunk 5.859375; 42.549999999999955 C
+0135BAEF Mono16 2000 ms gain 24.00: all 63365.9/65504±7430.3; chunk 5.859375; 42.349999999999966 C
+0135BAEF Mono16 3000 ms gain 24.00: all 64643.0/65504±4346.9; chunk 5.859375; 42.549999999999955 C
+0135BAEF Mono16 100 ms gain 47.99: all 61562.5/65504±9901.1; chunk 5.859375; 42.64999999999998 C
+0135BAEF Mono16 500 ms gain 47.99: all 65496.7/65504±198.1; chunk 5.859375; 42.74999999999994 C
+0135BAEF Mono16 1000 ms gain 47.99: all 65504.0/65504±0.0; chunk 5.859375; 42.549999999999955 C
+0135BAEF Mono16 1500 ms gain 47.99: all 65504.0/65504±0.0; chunk 5.859375; 42.64999999999998 C
+0135BAEF Mono16 2000 ms gain 47.99: all 65504.0/65504±0.0; chunk 5.859375; 42.74999999999994 C
+0135BAEF Mono16 3000 ms gain 47.99: all 65504.0/65504±0.0; chunk 5.859375; 42.849999999999966 C
+0135BAEF Mono16 clamp False (live) BlackLevel 0.0 gain 0.00: all 19.0/16±9.4; chunk 0.0; None C
+0135BAEF Mono16 clamp False (live) BlackLevel 0.0 gain 47.99: all 568.6/384±619.5; chunk 0.0; None C
+0135BAEF Mono16 clamp False (live) BlackLevel 5.859375 gain 0.00: all 3850.7/3856±19.5; chunk 5.859375; None C
+0135BAEF Mono16 clamp False (live) BlackLevel 5.859375 gain 47.99: all 3269.1/3232±1116.1; chunk 5.859375; None C
+0135BAEF Mono16 clamp True (live) BlackLevel 0.0 gain 0.00: all 18.8/16±9.3; chunk 0.0; None C
+0135BAEF Mono16 clamp True (live) BlackLevel 0.0 gain 47.99: all 1264.4/1056±846.5; chunk 0.0; None C
+0135BAEF Mono16 clamp True (live) BlackLevel 5.859375 gain 0.00: all 3850.3/3856±19.4; chunk 5.859375; None C
+0135BAEF Mono16 clamp True (live) BlackLevel 5.859375 gain 47.99: all 4517.8/4512±1168.7; chunk 5.859375; None C
+0135BAEF Mono16 BlackLevelAuto Off (live): 3856 node 5.859375 Off; 3856 node 5.859375 Off; 3856 node 5.859375 Off; 3856 node 5.859375 Off; 3856 node 5.859375 Off; 3856 node 5.859375 Off; 3856 node 5.859375 Off; 3856 node 5.859375 Off
+0135BAEF binning 2 None: {'BinningVertical': 'live'}
+0135BAEF Mono16 binning 2 None {'BinningVertical': 'live'} 1224x1024: all 8154.4/8144±27.5; chunk 12.4755859375; None C
+0135BAEF binning 1 None: {'BinningVertical': 'live'}
+0135BAEF Mono16 binning 1 None {'BinningVertical': 'live'} 2448x2048: all 8187.0/8192±19.6; chunk 12.4755859375; None C
+0135D4D9 Mono16 BlackLevel 5.859375 gain 0.00: all 3852.0/3856±19.8; chunk 5.859375; 43.049999999999955 C
+0135D4D9 Mono16 BlackLevel 5.859375 gain 8.00: all 3861.6/3856±36.2; chunk 5.859375; 43.049999999999955 C
+0135D4D9 Mono16 BlackLevel 5.859375 gain 16.00: all 3852.1/3856±64.0; chunk 5.859375; 43.849999999999966 C
+0135D4D9 Mono16 BlackLevel 5.859375 gain 24.00: all 3904.8/3904±85.5; chunk 5.859375; 42.14999999999998 C
+0135D4D9 Mono16 BlackLevel 5.859375 gain 32.00: all 3986.8/3984±209.2; chunk 5.859375; 43.049999999999955 C
+0135D4D9 Mono16 BlackLevel 5.859375 gain 40.00: all 4323.9/4304±515.3; chunk 5.859375; 43.14999999999998 C
+0135D4D9 Mono16 BlackLevel 5.859375 gain 47.99: all 4828.5/4784±1233.2; chunk 5.859375; 43.14999999999998 C
+0135D4D9 Mono16 BlackLevel 12.4755859375 gain 0.00: all 8188.4/8192±19.8; chunk 12.4755859375; 43.049999999999955 C
+0135D4D9 Mono16 BlackLevel 12.4755859375 gain 8.00: all 8198.2/8192±36.3; chunk 12.4755859375; 43.049999999999955 C
+0135D4D9 Mono16 BlackLevel 12.4755859375 gain 16.00: all 8189.6/8192±64.0; chunk 12.4755859375; 43.14999999999998 C
+0135D4D9 Mono16 BlackLevel 12.4755859375 gain 24.00: all 8244.5/8240±85.1; chunk 12.4755859375; 43.24999999999994 C
+0135D4D9 Mono16 BlackLevel 12.4755859375 gain 32.00: all 8340.5/8352±206.6; chunk 12.4755859375; 43.24999999999994 C
+0135D4D9 Mono16 BlackLevel 12.4755859375 gain 40.00: all 8498.0/8480±516.9; chunk 12.4755859375; 43.24999999999994 C
+0135D4D9 Mono16 BlackLevel 12.4755859375 gain 47.99: all 9084.0/9056±1261.6; chunk 12.4755859375; 43.14999999999998 C
+0135D4D9 Mono16 100 ms gain 0.00: all 5947.7/5536±2934.8; chunk 5.859375; 43.14999999999998 C
+0135D4D9 Mono16 500 ms gain 0.00: all 13777.9/12448±9320.4; chunk 5.859375; 43.14999999999998 C
+0135D4D9 Mono16 1000 ms gain 0.00: all 22829.8/21168±14741.3; chunk 5.859375; 43.24999999999994 C
+0135D4D9 Mono16 1500 ms gain 0.00: all 30731.4/29904±18520.7; chunk 5.859375; 43.549999999999955 C
+0135D4D9 Mono16 2000 ms gain 0.00: all 37333.6/38576±20986.0; chunk 5.859375; 43.64999999999998 C
+0135D4D9 Mono16 3000 ms gain 0.00: all 45190.8/55584±21963.2; chunk 5.859375; 43.849999999999966 C
+0135D4D9 Mono16 100 ms gain 24.00: all 31638.4/30848±18947.1; chunk 5.859375; 44.849999999999966 C
+0135D4D9 Mono16 500 ms gain 24.00: all 56369.6/65504±16498.4; chunk 5.859375; 43.849999999999966 C
+0135D4D9 Mono16 1000 ms gain 24.00: all 61663.7/65504±10594.4; chunk 5.859375; 43.849999999999966 C
+0135D4D9 Mono16 1500 ms gain 24.00: all 63579.9/65504±7775.7; chunk 5.859375; 43.74999999999994 C
+0135D4D9 Mono16 2000 ms gain 24.00: all 64284.5/65504±6125.1; chunk 5.859375; 43.64999999999998 C
+0135D4D9 Mono16 3000 ms gain 24.00: all 64815.7/65504±4455.6; chunk 5.859375; 43.64999999999998 C
+0135D4D9 Mono16 100 ms gain 47.99: all 62987.2/65504±8385.4; chunk 5.859375; 43.64999999999998 C
+0135D4D9 Mono16 500 ms gain 47.99: all 65439.1/65504±1072.5; chunk 5.859375; 43.64999999999998 C
+0135D4D9 Mono16 1000 ms gain 47.99: all 65503.2/65504±53.3; chunk 5.859375; 43.74999999999994 C
+0135D4D9 Mono16 1500 ms gain 47.99: all 65504.0/65504±0.0; chunk 5.859375; 43.64999999999998 C
+0135D4D9 Mono16 2000 ms gain 47.99: all 65504.0/65504±0.0; chunk 5.859375; 43.64999999999998 C
+0135D4D9 Mono16 3000 ms gain 47.99: all 65504.0/65504±0.0; chunk 5.859375; 43.64999999999998 C
+0135D4D9 Mono16 clamp False (live) BlackLevel 0.0 gain 0.00: all 19.3/16±10.1; chunk 0.0; None C
+0135D4D9 Mono16 clamp False (live) BlackLevel 0.0 gain 47.99: all 737.4/496±752.8; chunk 0.0; None C
+0135D4D9 Mono16 clamp False (live) BlackLevel 5.859375 gain 0.00: all 3851.9/3856±19.9; chunk 5.859375; None C
+0135D4D9 Mono16 clamp False (live) BlackLevel 5.859375 gain 47.99: all 3677.1/3616±1217.2; chunk 5.859375; None C
+0135D4D9 Mono16 clamp True (live) BlackLevel 0.0 gain 0.00: all 19.3/16±10.1; chunk 0.0; None C
+0135D4D9 Mono16 clamp True (live) BlackLevel 0.0 gain 47.99: all 1468.0/1264±969.1; chunk 0.0; None C
+0135D4D9 Mono16 clamp True (live) BlackLevel 5.859375 gain 0.00: all 3851.8/3856±19.8; chunk 5.859375; None C
+0135D4D9 Mono16 clamp True (live) BlackLevel 5.859375 gain 47.99: all 4872.6/4832±1252.4; chunk 5.859375; None C
+0135D4D9 Mono16 BlackLevelAuto Off (live): 3856 node 5.859375 Off; 3856 node 5.859375 Off; 3856 node 5.859375 Off; 3856 node 5.859375 Off; 3856 node 5.859375 Off; 3856 node 5.859375 Off; 3856 node 5.859375 Off; 3856 node 5.859375 Off
+0135D4D9 binning 2 None: {'BinningVertical': 'live'}
+0135D4D9 Mono16 binning 2 None {'BinningVertical': 'live'} 1224x1024: all 8172.6/8160±28.7; chunk 12.4755859375; None C
+0135D4D9 binning 1 None: {'BinningVertical': 'live'}
+0135D4D9 Mono16 binning 1 None {'BinningVertical': 'live'} 2448x2048: all 8188.5/8192±19.9; chunk 12.4755859375; None C
+0135D4DA Mono16 BlackLevel 5.859375 gain 0.00: all 3839.4/3840±22.1; chunk 5.859375; 44.049999999999955 C
+0135D4DA Mono16 BlackLevel 5.859375 gain 8.00: all 3870.4/3872±43.9; chunk 5.859375; 44.14999999999998 C
+0135D4DA Mono16 BlackLevel 5.859375 gain 16.00: all 3904.2/3904±82.4; chunk 5.859375; 44.14999999999998 C
+0135D4DA Mono16 BlackLevel 5.859375 gain 24.00: all 3976.0/3952±130.9; chunk 5.859375; 44.14999999999998 C
+0135D4DA Mono16 BlackLevel 5.859375 gain 32.00: all 4140.1/4080±325.0; chunk 5.859375; 44.049999999999955 C
+0135D4DA Mono16 BlackLevel 5.859375 gain 40.00: all 4600.7/4496±784.6; chunk 5.859375; 44.049999999999955 C
+0135D4DA Mono16 BlackLevel 5.859375 gain 47.99: all 5851.1/5584±1991.9; chunk 5.859375; 44.049999999999955 C
+0135D4DA Mono16 BlackLevel 12.4755859375 gain 0.00: all 8191.7/8192±22.3; chunk 12.4755859375; 44.049999999999955 C
+0135D4DA Mono16 BlackLevel 12.4755859375 gain 8.00: all 8206.1/8208±43.2; chunk 12.4755859375; 44.049999999999955 C
+0135D4DA Mono16 BlackLevel 12.4755859375 gain 16.00: all 8242.5/8240±82.4; chunk 12.4755859375; 43.849999999999966 C
+0135D4DA Mono16 BlackLevel 12.4755859375 gain 24.00: all 8311.8/8304±131.9; chunk 12.4755859375; 43.849999999999966 C
+0135D4DA Mono16 BlackLevel 12.4755859375 gain 32.00: all 8497.1/8464±329.5; chunk 12.4755859375; 43.049999999999955 C
+0135D4DA Mono16 BlackLevel 12.4755859375 gain 40.00: all 9061.1/8960±808.2; chunk 12.4755859375; 44.849999999999966 C
+0135D4DA Mono16 BlackLevel 12.4755859375 gain 47.99: all 10152.1/9920±2029.2; chunk 12.4755859375; 43.849999999999966 C
+0135D4DA Mono16 100 ms gain 0.00: all 13826.7/10944±9179.8; chunk 5.859375; 43.849999999999966 C
+0135D4DA Mono16 500 ms gain 0.00: all 38564.4/39712±24833.9; chunk 5.859375; 44.049999999999955 C
+0135D4DA Mono16 1000 ms gain 0.00: all 45944.1/65504±22741.9; chunk 5.859375; 44.049999999999955 C
+0135D4DA Mono16 1500 ms gain 0.00: all 50508.5/65504±21023.8; chunk 5.859375; 44.14999999999998 C
+0135D4DA Mono16 2000 ms gain 0.00: all 53535.4/65504±19884.3; chunk 5.859375; 44.14999999999998 C
+0135D4DA Mono16 3000 ms gain 0.00: all 56254.8/65504±17317.7; chunk 5.859375; 44.24999999999994 C
+0135D4DA Mono16 100 ms gain 24.00: all 51140.1/65504±20911.3; chunk 5.859375; 44.24999999999994 C
+0135D4DA Mono16 500 ms gain 24.00: all 61851.8/65504±10279.4; chunk 5.859375; 44.24999999999994 C
+0135D4DA Mono16 1000 ms gain 24.00: all 64583.6/65504±4332.2; chunk 5.859375; 44.24999999999994 C
+0135D4DA Mono16 1500 ms gain 24.00: all 65351.6/65504±1670.8; chunk 5.859375; 44.14999999999998 C
+0135D4DA Mono16 2000 ms gain 24.00: all 65454.4/65504±947.2; chunk 5.859375; 43.849999999999966 C
+0135D4DA Mono16 3000 ms gain 24.00: all 65500.4/65504±145.1; chunk 5.859375; 43.849999999999966 C
+0135D4DA Mono16 100 ms gain 47.99: all 65318.0/65504±1703.2; chunk 5.859375; 43.74999999999994 C
+0135D4DA Mono16 500 ms gain 47.99: all 65504.0/65504±0.0; chunk 5.859375; 43.74999999999994 C
+0135D4DA Mono16 1000 ms gain 47.99: all 65504.0/65504±0.0; chunk 5.859375; 43.849999999999966 C
+0135D4DA Mono16 1500 ms gain 47.99: all 65504.0/65504±0.0; chunk 5.859375; 43.74999999999994 C
+0135D4DA Mono16 2000 ms gain 47.99: all 65504.0/65504±0.0; chunk 5.859375; 43.74999999999994 C
+0135D4DA Mono16 3000 ms gain 47.99: all 65504.0/65504±0.0; chunk 5.859375; 43.74999999999994 C
+0135D4DA Mono16 clamp False (live) BlackLevel 0.0 gain 0.00: all 21.7/16±13.0; chunk 0.0; None C
+0135D4DA Mono16 clamp False (live) BlackLevel 0.0 gain 47.99: all 1473.0/976±1434.8; chunk 0.0; None C
+0135D4DA Mono16 clamp False (live) BlackLevel 5.859375 gain 0.00: all 3855.3/3856±22.0; chunk 5.859375; None C
+0135D4DA Mono16 clamp False (live) BlackLevel 5.859375 gain 47.99: all 4498.7/4240±1973.8; chunk 5.859375; None C
+0135D4DA Mono16 clamp True (live) BlackLevel 0.0 gain 0.00: all 21.9/16±13.7; chunk 0.0; None C
+0135D4DA Mono16 clamp True (live) BlackLevel 0.0 gain 47.99: all 2160.8/1712±1653.7; chunk 0.0; None C
+0135D4DA Mono16 clamp True (live) BlackLevel 5.859375 gain 0.00: all 3855.5/3856±22.3; chunk 5.859375; None C
+0135D4DA Mono16 clamp True (live) BlackLevel 5.859375 gain 47.99: all 5643.3/5328±1913.8; chunk 5.859375; None C
+0135D4DA Mono16 BlackLevelAuto Off (live): 3856 node 5.859375 Off; 3856 node 5.859375 Off; 3856 node 5.859375 Off; 3856 node 5.859375 Off; 3856 node 5.859375 Off; 3856 node 5.859375 Off; 3856 node 5.859375 Off; 3856 node 5.859375 Off
+0135D4DA binning 2 None: {'BinningVertical': 'live'}
+0135D4DA Mono16 binning 2 None {'BinningVertical': 'live'} 1224x1024: all 8180.4/8176±36.7; chunk 12.4755859375; None C
+0135D4DA binning 1 None: {'BinningVertical': 'live'}
+0135D4DA Mono16 binning 1 None {'BinningVertical': 'live'} 2448x2048: all 8191.7/8192±22.3; chunk 12.4755859375; None C
+0135D4E2 Mono16 BlackLevel 5.859375 gain 0.00: all 3835.8/3840±19.7; chunk 5.859375; error: arv-device-error-quark: [DeviceTemperature:ArvGcFloatNode] Not a ArvGcBoolean (0) C
+0135D4E2 Mono16 BlackLevel 5.859375 gain 8.00: all 3862.1/3856±36.5; chunk 5.859375; error: arv-device-error-quark: [DeviceTemperature:ArvGcFloatNode] Not a ArvGcBoolean (0) C
+0135D4E2 Mono16 BlackLevel 5.859375 gain 16.00: all 3869.1/3872±64.6; chunk 5.859375; error: arv-device-error-quark: [DeviceTemperature:ArvGcFloatNode] Not a ArvGcBoolean (0) C
+0135D4E2 Mono16 BlackLevel 5.859375 gain 24.00: all 3908.7/3904±84.1; chunk 5.859375; error: arv-device-error-quark: [DeviceTemperature:ArvGcFloatNode] Not a ArvGcBoolean (0) C
+0135D4E2 Mono16 BlackLevel 5.859375 gain 32.00: all 3979.2/3968±205.0; chunk 5.859375; error: arv-device-error-quark: [DeviceTemperature:ArvGcFloatNode] Not a ArvGcBoolean (0) C
+0135D4E2 Mono16 BlackLevel 5.859375 gain 40.00: all 4323.2/4336±498.9; chunk 5.859375; error: arv-device-error-quark: [DeviceTemperature:ArvGcFloatNode] Not a ArvGcBoolean (0) C
+0135D4E2 Mono16 BlackLevel 5.859375 gain 47.99: all 4995.0/4992±1206.9; chunk 5.859375; error: arv-device-error-quark: [DeviceTemperature:ArvGcFloatNode] Not a ArvGcBoolean (0) C
+0135D4E2 Mono16 BlackLevel 12.4755859375 gain 0.00: all 8188.2/8192±19.7; chunk 12.4755859375; error: arv-device-error-quark: [DeviceTemperature:ArvGcFloatNode] Not a ArvGcBoolean (0) C
+0135D4E2 Mono16 BlackLevel 12.4755859375 gain 8.00: all 8183.2/8176±36.5; chunk 12.4755859375; error: arv-device-error-quark: [DeviceTemperature:ArvGcFloatNode] Not a ArvGcBoolean (0) C
+0135D4E2 Mono16 BlackLevel 12.4755859375 gain 16.00: all 8207.3/8208±64.6; chunk 12.4755859375; error: arv-device-error-quark: [DeviceTemperature:ArvGcFloatNode] Not a ArvGcBoolean (0) C
+0135D4E2 Mono16 BlackLevel 12.4755859375 gain 24.00: all 8248.2/8240±84.7; chunk 12.4755859375; error: arv-device-error-quark: [DeviceTemperature:ArvGcFloatNode] Not a ArvGcBoolean (0) C
+0135D4E2 Mono16 BlackLevel 12.4755859375 gain 32.00: all 8324.3/8304±203.8; chunk 12.4755859375; error: arv-device-error-quark: [DeviceTemperature:ArvGcFloatNode] Not a ArvGcBoolean (0) C
+0135D4E2 Mono16 BlackLevel 12.4755859375 gain 40.00: all 8566.2/8544±500.8; chunk 12.4755859375; error: arv-device-error-quark: [DeviceTemperature:ArvGcFloatNode] Not a ArvGcBoolean (0) C
+0135D4E2 Mono16 BlackLevel 12.4755859375 gain 47.99: all 9593.5/9600±1225.6; chunk 12.4755859375; error: arv-device-error-quark: [DeviceTemperature:ArvGcFloatNode] Not a ArvGcBoolean (0) C
+0135D4E2 Mono16 100 ms gain 0.00: all 6067.2/5440±1703.1; chunk 5.859375; error: arv-device-error-quark: [DeviceTemperature:ArvGcFloatNode] Not a ArvGcBoolean (0) C
+0135D4E2 Mono16 500 ms gain 0.00: all 15083.3/11904±8613.0; chunk 5.859375; error: arv-device-error-quark: [DeviceTemperature:ArvGcFloatNode] Not a ArvGcBoolean (0) C
+0135D4E2 Mono16 1000 ms gain 0.00: all 26269.9/20048±16912.7; chunk 5.859375; error: arv-device-error-quark: [DeviceTemperature:ArvGcFloatNode] Not a ArvGcBoolean (0) C
+0135D4E2 Mono16 1500 ms gain 0.00: all 34841.2/28176±20980.3; chunk 5.859375; error: arv-device-error-quark: [DeviceTemperature:ArvGcFloatNode] Not a ArvGcBoolean (0) C
+0135D4E2 Mono16 2000 ms gain 0.00: all 39890.3/36336±20937.3; chunk 5.859375; error: arv-device-error-quark: [DeviceTemperature:ArvGcFloatNode] Not a ArvGcBoolean (0) C
+0135D4E2 Mono16 3000 ms gain 0.00: all 46866.8/52352±19303.5; chunk 5.859375; error: arv-device-error-quark: [DeviceTemperature:ArvGcFloatNode] Not a ArvGcBoolean (0) C
+0135D4E2 Mono16 100 ms gain 24.00: all 35565.0/29104±21096.2; chunk 5.859375; error: arv-device-error-quark: [DeviceTemperature:ArvGcFloatNode] Not a ArvGcBoolean (0) C
+0135D4E2 Mono16 500 ms gain 24.00: all 60390.2/65504±11263.6; chunk 5.859375; error: arv-device-error-quark: [DeviceTemperature:ArvGcFloatNode] Not a ArvGcBoolean (0) C
+0135D4E2 Mono16 1000 ms gain 24.00: all 64398.4/65504±5488.6; chunk 5.859375; error: arv-device-error-quark: [DeviceTemperature:ArvGcFloatNode] Not a ArvGcBoolean (0) C
+0135D4E2 Mono16 1500 ms gain 24.00: all 65048.8/65504±3113.5; chunk 5.859375; error: arv-device-error-quark: [DeviceTemperature:ArvGcFloatNode] Not a ArvGcBoolean (0) C
+0135D4E2 Mono16 2000 ms gain 24.00: all 65309.5/65504±1691.3; chunk 5.859375; error: arv-device-error-quark: [DeviceTemperature:ArvGcFloatNode] Not a ArvGcBoolean (0) C
+0135D4E2 Mono16 3000 ms gain 24.00: all 65490.3/65504±314.4; chunk 5.859375; error: arv-device-error-quark: [DeviceTemperature:ArvGcFloatNode] Not a ArvGcBoolean (0) C
+0135D4E2 Mono16 100 ms gain 47.99: all 65067.3/65504±2992.3; chunk 5.859375; error: arv-device-error-quark: [DeviceTemperature:ArvGcFloatNode] Not a ArvGcBoolean (0) C
+0135D4E2 Mono16 500 ms gain 47.99: all 65504.0/65504±0.0; chunk 5.859375; error: arv-device-error-quark: [DeviceTemperature:ArvGcFloatNode] Not a ArvGcBoolean (0) C
+0135D4E2 Mono16 1000 ms gain 47.99: all 65504.0/65504±0.0; chunk 5.859375; error: arv-device-error-quark: [DeviceTemperature:ArvGcFloatNode] Not a ArvGcBoolean (0) C
+0135D4E2 Mono16 1500 ms gain 47.99: all 65504.0/65504±0.0; chunk 5.859375; error: arv-device-error-quark: [DeviceTemperature:ArvGcFloatNode] Not a ArvGcBoolean (0) C
+0135D4E2 Mono16 2000 ms gain 47.99: all 65504.0/65504±0.0; chunk 5.859375; error: arv-device-error-quark: [DeviceTemperature:ArvGcFloatNode] Not a ArvGcBoolean (0) C
+0135D4E2 Mono16 3000 ms gain 47.99: all 65504.0/65504±0.0; chunk 5.859375; error: arv-device-error-quark: [DeviceTemperature:ArvGcFloatNode] Not a ArvGcBoolean (0) C
+0135D4E2 Mono16 clamp False (live) BlackLevel 0.0 gain 0.00: all 19.1/16±10.2; chunk 0.0; None C
+0135D4E2 Mono16 clamp False (live) BlackLevel 0.0 gain 47.99: all 766.3/528±705.0; chunk 0.0; None C
+0135D4E2 Mono16 clamp False (live) BlackLevel 5.859375 gain 0.00: all 3851.6/3856±19.6; chunk 5.859375; None C
+0135D4E2 Mono16 clamp False (live) BlackLevel 5.859375 gain 47.99: all 3739.4/3696±1168.3; chunk 5.859375; None C
+0135D4E2 Mono16 clamp True (live) BlackLevel 0.0 gain 0.00: all 19.1/16±10.2; chunk 0.0; None C
+0135D4E2 Mono16 clamp True (live) BlackLevel 0.0 gain 47.99: all 1614.1/1456±948.9; chunk 0.0; None C
+0135D4E2 Mono16 clamp True (live) BlackLevel 5.859375 gain 0.00: all 3851.6/3856±19.7; chunk 5.859375; None C
+0135D4E2 Mono16 clamp True (live) BlackLevel 5.859375 gain 47.99: all 5109.1/5072±1207.5; chunk 5.859375; None C
+0135D4E2 Mono16 BlackLevelAuto Off (live): 3856 node 5.859375 Off; 3856 node 5.859375 Off; 3856 node 5.859375 Off; 3856 node 5.859375 Off; 3856 node 5.859375 Off; 3856 node 5.859375 Off; 3856 node 5.859375 Off; 3856 node 5.859375 Off
+0135D4E2 binning 2 None: {'BinningVertical': 'live'}
+0135D4E2 Mono16 binning 2 None {'BinningVertical': 'live'} 1224x1024: all 8171.6/8176±28.4; chunk 12.4755859375; None C
+0135D4E2 binning 1 None: {'BinningVertical': 'live'}
+0135D4E2 Mono16 binning 1 None {'BinningVertical': 'live'} 2448x2048: all 8188.1/8192±19.8; chunk 12.4755859375; None C
+[dark: 1335 s]
+results in /Users/seth/source/educelab-devices/conductor/tracks/camera-processing_20261207/probe/results/20261208-104726-aravis-dark

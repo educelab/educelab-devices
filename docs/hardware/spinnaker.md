@@ -694,6 +694,10 @@ The CM3s send chunks for `CRC`, `FrameCounter`, `OffsetX`/`OffsetY`, `Width`/`He
   the new exposure and its chunk the old one, in 4–5 of 12 trials. Those frames had been
   exposed 0.23–0.28 s before the write. A frame that began after the write was never
   misdated, and decreases never were.
+- **What the driver does:** opening turns chunk mode on with those four chunks, before
+  acquisition starts, and leaves the other chunks as found. It isn't turned off at
+  close. Frames take their exposure, gain and black level from the chunks, and fall back
+  to the nodes for a chunk that's missing.
 
 Verified 2026-12-08.
 
@@ -907,7 +911,7 @@ them.
   `ImageProcessor` conversions; and `YCbCr411_8_CbYYCrYY`
   ([#43](https://github.com/educelab/educelab-devices/issues/43)).
 - Buffer handling other than newest-only, single-frame or multi-frame acquisition,
-  chunk data, user sets, events and callbacks, and GigE settings.
+  chunks other than `ExposureTime`, `Gain`, `BlackLevel` and `Timestamp`, user sets, events and callbacks, and GigE settings.
 - Raw timestamps on demand (`TimestampLatch`); only the offset is exposed, as
   `timestamp_offset` and `measure_timestamp_offset()`.
 

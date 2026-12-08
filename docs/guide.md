@@ -249,7 +249,8 @@ top and saturates at 65504.
 `black_level_source` where that came from; both are `None` when the camera doesn't know.
 Subtract it before comparing signal: `pixels - black_level` is proportional to exposure
 and gain. GenICam cameras read it from their `BlackLevel` node through a rule measured
-for each model (`"node"`), so a model that hasn't been through onboarding reports `None`.
+for each model (`"chunk"` from the frame's chunk data, else `"node"`), so a model that
+hasn't been through onboarding reports `None`.
 It's the pedestal the camera adds, not a dark frame: the measured cameras add more at
 high gain (a CM3 at 48 dB adds up to about 700 counts in `Mono16`), and a CM3's black
 clamp makes long exposures at high gain unpredictable (see
@@ -383,11 +384,18 @@ from the camera each time, so read them again after one. While gamma or a LUT is
 `black_level` is `None`. The LUT's table can't be set through the driver.
 
 Cameras open as they're found: the driver changes only what it must to stream (the
-trigger and the region of interest, and a pixel format it can't shape), and leaves
-everything else, including a color camera's on-camera processing, as the last program
+trigger and the region of interest, and a pixel format it can't shape) and turns on
+chunk mode where the camera has it, and leaves everything else, including a color camera's on-camera processing, as the last program
 set it. The `RGB8` and YCbCr formats are processed on the camera (sharpening, and
 saturation, gamma or hue where they're on); only Bayer formats are what the sensor saw.
 See [spinnaker.md](hardware/spinnaker.md#color).
+
+In chunk mode each frame carries the exposure, gain and black level it was taken with,
+and its metadata reports those rather than the settings. So the frame in flight when
+`exposure_time` changes says what it really integrated, and is dated by it. Chunk mode
+stays on after `close()`, like the trigger. Cameras without it (the IDS) report the
+settings, and the driver guesses the in-flight frame's exposure
+([exposure.md](exposure.md)).
 
 `diagnostics()` returns counters for diagnosing a stream that stops sending, where the
 camera and backend have them: the camera's `transmit_failures` and `link_recoveries`,
@@ -475,12 +483,12 @@ A frame's `metadata` holds:
 
 | Key | Meaning |
 |---|---|
-| `exposure_time`, `gain` | The settings when the frame was taken, in seconds and dB; `None` if the camera has no such node |
+| `exposure_time`, `gain` | What the frame was taken with, in seconds and dB: from its chunk data where the camera sends it, else the settings; `None` if the camera has no such node |
 | `bit_depth` | Bits per pixel value in the pixel format |
 | `full_scale` | The value saturated pixels read, so clipping is `pixels >= full_scale`: `2**bit_depth - 1`, or less where the camera saturates lower (65504 for the CM3's `Mono16`) |
 | `black_level` | What a dark pixel reads in the frame's format (3840 for a CM3's `Mono16` as it opens), or `None` if the camera doesn't know |
 | `GammaEnabled`, `Gamma`, `SharpnessEnabled`, `SharpnessAuto`, `Sharpness`, `HueEnabled`, `Hue`, `SaturationEnabled`, `Saturation`, `LUTEnable`, `pgrDefectPixelCorrectionEnable` | On-camera processing, where the camera offers it in the frame's format: each switch, and each value while its switch is on |
-| `black_level_source` | Where `black_level` came from: `"node"` (the camera's `BlackLevel` setting, through a rule measured for its model), `"simulated"`, or `None` |
+| `black_level_source` | Where `black_level` came from: `"chunk"` (the frame's `BlackLevel` chunk) or `"node"` (the camera's `BlackLevel` setting), each through a rule measured for its model; `"simulated"`; or `None` |
 | `device_timestamp_ns` | The camera's own timestamp counter, which marks the end of exposure; `frame.timestamp` is the start, in host time |
 | `frame_id` | The camera's frame counter |
 | `timestamp_source` | How `frame.timestamp` was found: `"latch"` (the camera's timestamp latch), `"arrival"` (when frames reach the host, about a millisecond less exact), `"trigger"` (the software trigger that exposed it), or `None` |

@@ -17,6 +17,7 @@ import numpy.typing as npt
 
 from educelab.devices.cameras._genicam import (
     _PACKED_12,
+    CHUNKS,
     RETRIES_BEFORE_REMEASURE,
     THROUGHPUT_LIMIT,
     TIMESTAMP_SAMPLES,
@@ -637,6 +638,19 @@ class _PySpinBuffer:
             lambda i: (i.GetData(), i.GetWidth(), i.GetHeight())
         )
         return shaped_pixels(data, fmt, width, height)
+
+    def chunks(self) -> Mapping[str, float]:
+        if not self._read(lambda i: i.HasChunkData()):
+            return {}
+        data = self._read(lambda i: i.GetChunkData())
+        found: dict[str, float] = {}
+        for name in CHUNKS:
+            getter = getattr(data, f"Get{name}")
+            try:
+                found[name] = self._conn._do(getter)
+            except DeviceError:
+                continue  # not in this frame
+        return found
 
     def release(self) -> None:
         self._read(lambda i: i.Release())

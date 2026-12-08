@@ -130,5 +130,9 @@ ended:
 
 When timestamp accuracy matters after a large cut, wait one old exposure plus a frame
 period before taking `not_before`. Preview and other uses that only need frames can
-pull them at once. Reading each frame's exposure from the camera's chunk data would remove
-the guess: #56.
+pull them at once.
+
+Cameras that send chunk data (the CM3s) don't need the guess: each frame's
+`ExposureTime` chunk says what it integrated, and dates it (#56). The window above
+applies only to cameras without chunks, such as the IDS, and to a frame whose chunk is
+missing.

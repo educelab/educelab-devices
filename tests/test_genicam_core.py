@@ -1521,8 +1521,12 @@ def black_level_frames(fake, pixel_format):
 @pytest.mark.parametrize(
     ("fake", "pixel_format", "level"),
     [
-        (cm3_50s5m(black_level=True, auto=False, scene=0.0), "Mono16", 3840),
-        (cm3_50s5m(black_level=True, auto=False, scene=0.0), "Mono8", 15),
+        (
+            cm3_50s5m(black_level=True, auto=False, scene=0.0, chunks=False),
+            "Mono16",
+            3840,
+        ),
+        (cm3_50s5m(black_level=True, auto=False, scene=0.0, chunks=False), "Mono8", 15),
         (ids_u3_36p(black_level=True, scene=0.0), "Mono10g40IDS", 0),
     ],
 )

@@ -211,6 +211,37 @@ class BackendContract:
         finally:
             buffer.release()
 
+    def test_a_buffer_carries_the_chunks_its_frame_was_sent_with(self, make_backend):
+        sim = FakeCamera(SERIAL, "Chameleon3 CM3-U3-50S5M", chunks=True)
+        conn = make_backend([sim]).open(SERIAL)
+        try:
+            sim.set("ChunkModeActive", True)
+            for name in ("ExposureTime", "Gain", "Timestamp"):
+                sim.set("ChunkSelector", name)
+                sim.set("ChunkEnable", True)
+            sim.queue_frames(
+                FrameSpec(exposure_us=2000.0), FrameSpec(missing_chunks=("Gain",))
+            )
+            conn.start_acquisition()
+            first = conn.grab(1.0)
+            chunks = dict(first.chunks())
+            assert chunks == {
+                "ExposureTime": 2000.0,
+                "Gain": sim.get("Gain"),
+                "Timestamp": first.device_timestamp_ns(),
+            }
+            first.release()
+            second = conn.grab(1.0)
+            assert set(second.chunks()) == {"ExposureTime", "Timestamp"}
+            second.release()
+        finally:
+            conn.close()
+
+    def test_a_buffer_without_chunk_data_has_no_chunks(self, streaming):
+        buffer = streaming.grab(1.0)
+        assert dict(buffer.chunks()) == {}
+        buffer.release()
+
     def test_buffers_carry_arrival_times_if_and_only_if_promised(self, streaming):
         buffer = streaming.grab(1.0)
         try:

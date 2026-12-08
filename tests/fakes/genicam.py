@@ -1390,6 +1390,10 @@ class FakeBuffer:
     def pixels(self) -> npt.NDArray[Any]:
         return self._held().pixels.copy()
 
+    def chunks(self) -> Mapping[str, float]:
+        found = self._held().chunks
+        return {name: found[name] for name in _genicam.CHUNKS if name in found}
+
     def release(self) -> None:
         try:
             self._frame.release()

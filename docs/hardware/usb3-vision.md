@@ -130,6 +130,10 @@ Aravis. What the chunks carry, and what they showed about #56, is in
   length.
 - **Cost:** chunk mode with `ExposureTime`, `Gain`, `BlackLevel` and `Timestamp` adds 60
   bytes to a frame, with no measurable change in frame rate, through every backend.
+- **The driver** turns chunk mode on at open, before acquisition starts, so it works
+  through every backend. Through GenTL it makes one `ChunkAdapterU3V` per connection and
+  attaches each buffer with `size_filled`, detaching it once the chunks are read; that
+  path is checked only against the fake until the Phase 5 hardware runs.
 - **Aravis's `get_genicam_xml()` sometimes returns bytes past the document's end:** one
   time in a few opens, it gave the CM3's 315 kB XML with non-UTF-8 bytes after the
   closing `</RegisterDescription>`. Cut it there before parsing. When PyGObject returns

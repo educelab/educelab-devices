@@ -190,12 +190,32 @@ class FakeArvBuffer:
     def get_timestamp(self) -> int:
         return self._filled().timestamp_ns
 
+    def has_chunks(self) -> bool:
+        return bool(self._filled().chunks)
+
     def get_system_timestamp(self) -> int:
         # Host time as the leader arrives; Aravis always reports it.
         frame = self._filled()
         if frame.arrival_ns is not None:
             return frame.arrival_ns
         return round((frame.camera.device_epoch + frame.timestamp_ns / 1e9) * 1e9)
+
+
+class FakeArvChunkParser:
+    """An ``Aravis.ChunkParser``: reads a buffer's chunks by node name."""
+
+    def _value(self, buffer: FakeArvBuffer, name: str) -> Any:
+        chunks = buffer._filled().chunks
+        entry = name.removeprefix("Chunk")
+        if entry not in chunks:
+            raise GLibError(f"[{name}] Not found", GC_DOMAIN, GcError.NODE_NOT_FOUND)
+        return chunks[entry]
+
+    def get_float_value(self, buffer: FakeArvBuffer, name: str) -> float:
+        return float(self._value(buffer, name))
+
+    def get_integer_value(self, buffer: FakeArvBuffer, name: str) -> int:
+        return int(self._value(buffer, name))
 
 
 class FakeArvStream:
@@ -461,6 +481,9 @@ class FakeArvCamera:
 
     def uv_set_usb_mode(self, mode: UvUsbMode) -> None:
         self.usb_mode = mode
+
+    def create_chunk_parser(self) -> FakeArvChunkParser:
+        return FakeArvChunkParser()
 
     def get_device(self) -> FakeArvDevice:
         return self.device

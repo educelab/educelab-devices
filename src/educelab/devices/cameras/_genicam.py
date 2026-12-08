@@ -126,6 +126,12 @@ class Buffer(Protocol):
         """A copy of the image, shaped ``(height, width)`` or ``(height, width, 3)``."""
         ...
 
+    def chunks(self) -> Mapping[str, float]:
+        """The frame's chunks among `CHUNKS`, by ``ChunkSelector`` entry, in
+        their nodes' units; empty for a frame sent without chunk data. A chunk
+        the frame lacks or the library can't read is left out."""
+        ...
+
     def release(self) -> None:
         """Give the buffer back to the stream."""
         ...
@@ -376,6 +382,9 @@ _BLACK_LEVEL_RULES = {
     "Chameleon3 CM3-U3-31S4C": "percent",
     "U3-36PxXCP-M": "counts",
 }
+# The chunks the core turns on and reads, by ChunkSelector entry; Timestamp
+# is an integer, the rest floats (usb3-vision.md, Chunk data).
+CHUNKS = ("ExposureTime", "Gain", "BlackLevel", "Timestamp")
 # Switches that remap levels, so the black level can't be known from the node.
 _REMAPPING = ("GammaEnabled", "LUTEnable")
 _US_PER_S = 1e6
@@ -541,6 +550,8 @@ class GenICamCamera(FrameCamera):
         # setting changes.
         self._remapped: bool | None = None
         self._processing: dict[str, SettingValue] | None = None
+        # Whether opening turned chunk mode on, so frames carry their chunks.
+        self._chunk_mode = False
         self._descriptors: dict[str, _Descriptor] = {}
         self._timestamp_offset: float | None = None
         self._timestamp_source: str | None = None
@@ -735,6 +746,7 @@ class GenICamCamera(FrameCamera):
         self._descriptors = {}
         self._fixed_balance = None
         self._remapped = self._processing = None
+        self._chunk_mode = False
         if conn is not None:
             try:
                 conn.close(exposure)
@@ -781,11 +793,36 @@ class GenICamCamera(FrameCamera):
         self._self_slowing = self._vendor in _SELF_SLOWING_VENDORS
         self._color_filter = self._read_color_filter()
         self._setup_geometry()
+        self._chunk_mode = self._enable_chunks()
         self._timing = Timing(self, self_slowing=self._self_slowing)
         self._descriptors = self._describe_settings()
         # Takes the exposure and rate as found; another program may have left
         # the camera slowed down.
         self._timing.open()
+
+    def _enable_chunks(self) -> bool:
+        """Turn chunk mode on with `CHUNKS`, leaving the other chunks as found.
+
+        Left on at close, like the trigger mode. Spinnaker and GenTL only take
+        it while stopped (usb3-vision.md, Chunk data). False without it.
+        """
+        conn = self._connection
+        if not conn.is_writable("ChunkModeActive"):
+            return False
+        try:
+            self._call(
+                "turn chunk mode on", lambda: conn.set_bool("ChunkModeActive", True)
+            )
+            for name in self._enum_choices("ChunkSelector", CHUNKS):
+                self._set_enum("ChunkSelector", name)
+                self._call(
+                    f"enable the {name} chunk",
+                    lambda: conn.set_bool("ChunkEnable", True),
+                )
+        except DeviceError as exc:
+            logger.warning("%r: frames won't carry chunk data: %s", self, exc)
+            return False
+        return True
 
     def _read_color_filter(self) -> str | None:
         conn, node = self._connection, "PixelColorFilter"
@@ -1129,6 +1166,13 @@ class GenICamCamera(FrameCamera):
         """The gain in dB, or None if the camera has no ``Gain`` node."""
         gain = self._descriptors.get(GAIN)
         return None if gain is None else gain.current(self)
+
+    def _frame_gain(self, chunk: float | None) -> float | None:
+        """A frame's gain in dB: its ``Gain`` chunk, else the node."""
+        gain = self._descriptors.get(GAIN)
+        if chunk is None or gain is None:
+            return self._gain()
+        return gain.from_native(chunk)
 
     def _read_gain_steps(self) -> dict[float, float]:
         """On a linear-gain camera, the dB of each factor it keeps, to that factor."""
@@ -1573,9 +1617,17 @@ class GenICamCamera(FrameCamera):
             finally:
                 self._call("release a frame", buffer.release)
             if isinstance(taken, _Taken):
+                chunks = taken.chunks
+                level, level_source = self._black_level(
+                    taken.pixel_format, chunks.get("BlackLevel")
+                )
                 metadata = {
-                    EXPOSURE_TIME: exposure_time,
-                    GAIN: self._gain(),
+                    EXPOSURE_TIME: (
+                        chunks["ExposureTime"] / _US_PER_S
+                        if "ExposureTime" in chunks
+                        else exposure_time
+                    ),
+                    GAIN: self._frame_gain(chunks.get("Gain")),
                     "device_timestamp_ns": taken.device_timestamp_ns,
                     "frame_id": taken.frame_id,
                     "retries": stale + incomplete,
@@ -1587,8 +1639,8 @@ class GenICamCamera(FrameCamera):
                     "timestamp_source": taken.timestamp_source,
                     "bit_depth": bit_depth(taken.pixel_format),
                     "full_scale": full_scale(taken.pixel_format, self._model),
-                    "black_level": (level := self._black_level(taken.pixel_format)),
-                    "black_level_source": None if level is None else "node",
+                    "black_level": level,
+                    "black_level_source": level_source,
                     "color_filter": mosaic(taken.pixel_format),
                     **(self._recorded_settings() if record else {}),
                 }
@@ -1689,6 +1741,7 @@ class GenICamCamera(FrameCamera):
             return "incomplete"
         # Accepted as complete, as in pgs-scan dev (assumed; spinnaker.md).
         missing_trailer = status is BufferStatus.MISSING_TRAILER
+        chunks = self._chunks(buffer)
         device_ns = buffer.device_timestamp_ns()
         source = self._timestamp_source
         triggered_at = None
@@ -1705,7 +1758,12 @@ class GenICamCamera(FrameCamera):
                 if self._timestamp_offset is None
                 else self._timestamp_offset + device_ns / 1e9
             )
-            frame_time = end - self._exposure_of(end, exposure)
+            # The chunk is what this frame integrated; without it, a guess.
+            frame_time = end - (
+                chunks["ExposureTime"] / _US_PER_S
+                if "ExposureTime" in chunks
+                else self._exposure_of(end, exposure)
+            )
         timestamp = datetime.fromtimestamp(frame_time, UTC)
         if not_before is not None and timestamp < not_before:
             logger.debug("%r: dropping a frame from %s", self, timestamp)
@@ -1718,7 +1776,18 @@ class GenICamCamera(FrameCamera):
             frame_id=buffer.frame_id(),
             missing_trailer=missing_trailer,
             timestamp_source=source,
+            chunks=chunks,
         )
+
+    def _chunks(self, buffer: Buffer) -> Mapping[str, float]:
+        """The frame's chunks, or none outside chunk mode or if they won't decode."""
+        if not self._chunk_mode:
+            return {}
+        try:
+            return buffer.chunks()
+        except DeviceError as exc:
+            logger.debug("%r: no chunks from a frame: %s", self, exc)
+            return {}
 
     def _exposure_of(self, end: float, exposure: float) -> float:
         """How long a frame ending at ``end`` exposed for, at most: a free-running
@@ -1769,13 +1838,20 @@ class GenICamCamera(FrameCamera):
         conn = self._connection
         return self._call(f"read {name}", lambda: conn.get_float(name))
 
-    def _black_level(self, pixel_format: str) -> int | None:
-        """What a dark pixel reads in this format, from the ``BlackLevel``
-        node, or None for a model without a measured rule or the node."""
+    def _black_level(
+        self, pixel_format: str, chunk: float | None = None
+    ) -> tuple[int | None, str | None]:
+        """What a dark pixel reads in this format and where that came from:
+        the frame's ``BlackLevel`` chunk, else the node. None for a model
+        without a measured rule, or with neither."""
         if self._model not in _BLACK_LEVEL_RULES or self._levels_remapped():
-            return None
+            return None, None
+        if chunk is not None:
+            return black_level(pixel_format, self._model, chunk), "chunk"
         node = self._read_optional_float("BlackLevel")
-        return None if node is None else black_level(pixel_format, self._model, node)
+        if node is None:
+            return None, None
+        return black_level(pixel_format, self._model, node), "node"
 
     def _levels_remapped(self) -> bool:
         """Whether gamma or a LUT is on in the current format, which moves
@@ -1908,6 +1984,10 @@ class _Descriptor:
         """Just the value, for frame metadata (exposure and gain only)."""
         return None
 
+    def from_native(self, native: float) -> float | None:
+        """A node value (e.g. from a chunk) as `current` gives it."""
+        return None
+
     def recorded(self, camera: GenICamCamera) -> SettingValue | None:
         """The value, if frame metadata records it under the setting's name."""
         return None
@@ -1965,6 +2045,9 @@ class _Float(_Descriptor):
     def current(self, camera: GenICamCamera) -> float | None:
         native = camera._read_optional_float(self.node)
         return None if native is None else self._from_native(native)
+
+    def from_native(self, native: float) -> float | None:
+        return self._from_native(native)
 
     def _from_native(self, native: float) -> float:
         return native / self.scale
@@ -2060,6 +2143,9 @@ class _GainSteps(_Descriptor):
     def current(self, camera: GenICamCamera) -> float | None:
         factor = camera._read_optional_float("Gain")
         return None if factor is None else self._db(factor)
+
+    def from_native(self, native: float) -> float | None:
+        return self._db(native)
 
     def _db(self, factor: float) -> float:
         return min(self.steps, key=lambda db: abs(self.steps[db] - factor))
@@ -2480,6 +2566,7 @@ class _Taken:
     frame_id: int
     missing_trailer: bool
     timestamp_source: str | None
+    chunks: Mapping[str, float]
 
 
 def _times(buffer: Buffer) -> tuple[BufferStatus, int | None, int]:

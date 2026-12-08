@@ -192,10 +192,20 @@ Phase 3 notes:
 ## Phase 4: Chunk data (#56)
 
 - [x] Task 4.1: Fake: chunks, including frames with a chunk missing.
-- [ ] Task 4.2: Contract: a frame's exposure and start time come from chunks where
+- [x] Task 4.2: Contract: a frame's exposure and start time come from chunks where
   offered. The existing guess stays for cameras without them.
-- [ ] Task 4.3: Core and backends: turn chunk mode on and read the chunks, per the
+- [x] Task 4.3: Core and backends: turn chunk mode on and read the chunks, per the
   probe's results for each backend.
+
+Phase 4 notes:
+- `Buffer.chunks()` on every backend, in the backend contract. Chunk mode goes on in
+  `_configure`, before acquisition starts, with only `CHUNKS` enabled; a refusal is
+  logged and the camera opens without it.
+- Frames take `exposure_time` (and their start time), `gain` and `black_level` (source
+  `"chunk"`) from their chunks, falling back to the nodes for any that's missing.
+  `tests/test_genicam_chunks.py` runs this through all four backends' fakes.
+- GenTL attaches each buffer with `size_filled`; checked only against the fake. Phase 5
+  checks it, and the in-flight dating, on hardware.
 
 ## Phase 5: Hardware and docs
 

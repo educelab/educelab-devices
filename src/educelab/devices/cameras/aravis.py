@@ -15,13 +15,14 @@ import threading
 import time
 import weakref
 from collections import deque
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from types import ModuleType
 from typing import Any, TypeVar
 
 import numpy.typing as npt
 
 from educelab.devices.cameras._genicam import (
+    CHUNKS,
     BufferStatus,
     GenICamCamera,
     pfnc_name,
@@ -214,6 +215,7 @@ class _AravisConnection:
         self._arv = arv
         self._glib = glib
         self._camera: Any = camera
+        self._chunk_parser: Any = None
         self._device: Any = camera.get_device()
         self._stream: Any = None
         # Buffers read and not yet back in the stream, with when each may go.
@@ -247,6 +249,12 @@ class _AravisConnection:
             raise error
         finally:
             del error
+
+    def chunk_parser(self) -> Any:
+        """The camera's chunk parser, made on first use."""
+        if self._chunk_parser is None:
+            self._chunk_parser = self._do(self._camera.create_chunk_parser)
+        return self._chunk_parser
 
     def _allocate(self) -> None:
         """Give the camera a new stream with buffers sized to its payload.
@@ -470,7 +478,7 @@ class _AravisConnection:
         except DeviceError as exc:
             problem = f"stop acquisition: {exc}"
         # Aravis lets go of the camera when the last reference to it goes.
-        self._stream = self._device = self._camera = None
+        self._stream = self._device = self._camera = self._chunk_parser = None
         with _system_lock:
             _open_here.discard(self._key)
         if problem:
@@ -543,6 +551,21 @@ class _AravisBuffer:
             self._buffer.get_image_width(),
             self._buffer.get_image_height(),
         )
+
+    def chunks(self) -> Mapping[str, float]:
+        buffer = self._buffer
+        if not buffer.has_chunks():
+            return {}
+        parser = self._conn.chunk_parser()
+        found: dict[str, float] = {}
+        for name in CHUNKS:
+            integer = name == "Timestamp"
+            read = parser.get_integer_value if integer else parser.get_float_value
+            try:
+                found[name] = read(buffer, f"Chunk{name}")
+            except self._conn._glib.Error:
+                continue  # not in this frame, or the parser can't find it
+        return found
 
     def release(self) -> None:
         if self._conn._stream is not None:

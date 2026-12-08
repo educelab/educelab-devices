@@ -2,7 +2,7 @@
 
 A lab-built LED controller for the `pgs-scan` gantry rigs: an Arduino-class board on
 USB serial that drives a white DotStar pixel strip and the XL4 940 nm infrared array
-(the "XMount" LEDs). Its firmware lives in [`firmware/xlc2/`](../../firmware/xlc2/). It
+(the "XMount" LEDs). Its firmware lives in [`firmware/xlc2/`](https://github.com/educelab/educelab-devices/tree/main/firmware/xlc2). It
 was copied from `pgs-scan` `dev` at `aed0b5e` (2022-11-01) and updated to 2.0.0 and
 2.1.0 here (see [Version history](#version-history)).
 

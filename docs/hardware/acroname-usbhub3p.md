@@ -11,7 +11,8 @@ Facts below come from the BrainStem SDK 2.12.5 source and docstrings, and from
 `pgs-scan`'s `utils/usb_hub3p_config.py` and `utils/usb_hub3p_reset.py` (branch `dev`),
 unless marked **verified**. Verified facts come from hardware test runs and read-only
 checks of one unit, serial `0x1A43352C`, firmware 2.9.20, on macOS on 2026-10-16 (see
-[Manual check](#manual-check)).
+[Manual check](#manual-check)), and from listing a hub on Fedora on 2026-10-23 (see
+[Linux permissions](#linux-permissions)).
 
 ## Identity
 
@@ -42,8 +43,8 @@ checks of one unit, serial `0x1A43352C`, firmware 2.9.20, on macOS on 2026-10-16
 
 ## Transport
 
-- **SDK**: `brainstem` from PyPI, installed with
-  `pip install 'educelab-devices[acroname]'`. Written against 2.12.5.
+- **SDK**: `brainstem` from PyPI, through the `[acroname]` extra. Written against
+  2.12.5.
 - **Discovery**: `brainstem.discover.findAllModules(Spec.USB)` lists every BrainStem
   module on USB. The driver keeps those whose model is `MODEL_USBHUB_3P`. Discovery
   doesn't connect.
@@ -67,9 +68,7 @@ time if it can't:
 - **Windows**: the library needs the Microsoft Visual C++ 2015 (or later)
   redistributable for the matching architecture. Without it, the import raises
   `OSError`, and the driver re-raises it as an `ImportError` that points here.
-  Download it from Microsoft
-  (<https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist>); a
-  restart is usually needed afterwards.
+  Setup steps: [Windows](../setup/windows.md#acroname).
 - **macOS**: one universal library. **Verified** with Python 3.13.15 and brainstem
   2.12.5, controlling `0x1A43352C`, 2026-10-16.
 
@@ -80,15 +79,16 @@ first `discover()` or `open()`, so these failures only affect this backend.
 
 ### Linux permissions
 
-Without a udev rule, only root can open the hub. Acroname's SDK download ships a
-rule like the one below (**assumed**; the PyPI wheel doesn't include it). The rule
-below works (**verified** on Fedora, 2026-10-23). Save it as
-`/etc/udev/rules.d/99-brainstem.rules`, then run
-`sudo udevadm control --reload-rules && sudo udevadm trigger` and replug the hub:
+Without a udev rule, only root can open the hub. The package's rules, installed by
+`el-devices setup install-rules`, cover vendor `24ff`, and the driver's permission
+error points to that command and this section. Setup steps:
+[Fedora](../setup/fedora.md#acroname), [Ubuntu](../setup/ubuntu.md#acroname).
 
-```
-SUBSYSTEM=="usb", ATTRS{idVendor}=="24ff", MODE="0666"
-```
+Acroname's SDK download ships a rule of its own (**assumed**; the PyPI wheel doesn't
+include it). The rule checked on Fedora, 2026-10-23, was
+`SUBSYSTEM=="usb", ATTRS{idVendor}=="24ff", MODE="0666"` (**verified**). The shipped
+rule matches `ATTR`, not `ATTRS`, so it covers the hub's own USB devices but not the
+devices plugged into it; it hasn't been run with the hub yet.
 
 A missing rule hides the hub silently: without it, `el-devices hub list` printed
 "No USBHub3p hubs found." and gave no permission error. With the rule, the hub

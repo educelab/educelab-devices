@@ -37,7 +37,7 @@ Every USB backend needs this once per machine. Without it, only root can open th
     ```bash
     sudo usermod -aG dialout $USER
     ```
-    Logging out may not be enough. Check with `id`.
+    Logging out may not be enough, because a systemd user session or a tmux server keeps the old groups. Check with `id`, not `getent group dialout`, which shows the group file rather than this login's groups.
 4. **Remove brltty**, which claims the MISHA's and X-Controller's USB-serial bridges as braille displays, so their ports vanish right after they appear:
     ```bash
     sudo apt remove brltty
@@ -64,6 +64,7 @@ Devices: FLIR (Teledyne) cameras. See [spinnaker.md](../hardware/spinnaker.md).
     ```
     - Accept its udev rule (`40-flir-spinnaker.rules`, which adds a `flirimaging` group) and its usbfs setting.
     - Both overlap the [machine prep](#machine-prep), and they don't conflict with it.
+    - The installer adds you to `flirimaging`. Log out and back in (or reboot) before opening a camera.
 4. Install the PySpin wheel from **the same SDK release** (cp312, your architecture):
     ```bash
     pip install ./spinnaker_python-4.4.0.*-cp312-cp312-linux_*.whl
@@ -131,8 +132,13 @@ Devices: IDS cameras through IDS peak's producer, or FLIR cameras through Spinna
 1. `pip install "educelab-devices[gentl]"`. genicam has wheels for Python 3.11–3.14, on x86_64 and arm64.
 2. Install a vendor's producer.
     - **IDS cameras:** install IDS peak, from IDS's apt repository or its archive.
-        - The apt route needs your IDS webstore credentials in `/etc/apt/auth.conf.d/`, then `sudo apt install ids-peak`.
-        - Find the producer with `find / -name ids_u3vgentl.cti 2>/dev/null`.
+        - The apt route needs IDS's key in `/etc/apt/keyrings/ids-archive-keyring.gpg`, this source, and your IDS webstore credentials in `/etc/apt/auth.conf.d/`:
+          ```
+          deb [signed-by=/etc/apt/keyrings/ids-archive-keyring.gpg] https://repo.ids-imaging.com/ubuntu noble main
+          ```
+          Then `sudo apt install ids-peak`.
+        - Find the producer with `dpkg -L ids-peak-u3v-gentl | grep cti`, or `find / -name ids_u3vgentl.cti 2>/dev/null` for the archive.
+        - IDS's `ids_install_udev_rule.sh` and `ids_set_usb_mem_size.sh` do what the machine prep does; you need one or the other.
     - **FLIR cameras:** the Spinnaker SDK installs FLIR's producer ([Spinnaker](#spinnaker)). Where it goes on Linux hasn't been recorded.
 3. Point `GENICAM_GENTL64_PATH` at the producer. For IDS, name **`ids_u3vgentl.cti` itself**, not its folder, which also holds a proxy producer that loads the camera twice:
     ```bash
@@ -223,7 +229,7 @@ Devices: the Brother PT-1950/1960 label printer. See [pt-1950.md](../hardware/pt
 2. Do the [machine prep](#machine-prep). The rules cover the PT-1950/1960 (`04f9:2019`) only.
 3. If CUPS added a queue for the printer, it can hold the printer. List queues with `lpstat -v`, and remove one with `sudo lpadmin -x QUEUE`.
 
-The driver detaches the kernel's `usblp` driver when it opens the printer. Replug the printer to give it back.
+The driver detaches the kernel's `usblp` driver when it opens the printer. Replug the printer to give it back. To keep `usblp` off for good, put `blacklist usblp` in a file in `/etc/modprobe.d/` (untried). That stops every USB printer from using `usblp`.
 
 ### Check
 

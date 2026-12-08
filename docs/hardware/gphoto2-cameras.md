@@ -34,9 +34,11 @@ drives over PTP.
 
 ## Transport
 
-- **SDK**: python-gphoto2 (`pip install 'educelab-devices[gphoto2]'`), whose wheels bundle
-  libgphoto2 on macOS and Linux. There is no Windows build, so the extra installs nothing
-  there and the driver raises `ImportError` on first use.
+- **SDK**: python-gphoto2 (the `[gphoto2]` extra), whose wheels bundle libgphoto2 on
+  macOS and Linux. There is no Windows build, so the extra installs only Pillow there
+  and the driver raises `ImportError` on first use. Setup steps:
+  [macOS](../setup/macos.md#gphoto2), [Fedora](../setup/fedora.md#gphoto2),
+  [Ubuntu](../setup/ubuntu.md#gphoto2).
 - **Logging**: libgphoto2's own log goes to the Python logger
   `educelab.devices.cameras.gphoto2.libgphoto2` (its errors as warnings, its verbose and
   debug output as info and debug). It matters: libgphoto2 often reports a failure to the
@@ -90,10 +92,11 @@ Z7 II fails with `-53` and the driver's hint. **verified** on macOS, 2026-10-20
 (`z7-1-info.log`, `z7-3-tests.log`). The daemon runs as the user and ignores `SIGTERM`;
 `launchd` restarts it on demand. **assumed**.
 
-Workaround: quit apps that use the camera (Image Capture, Photos), run
-`killall -9 ptpcamerad`, then open the camera straight away. Once libgphoto2 holds the
-interface, the daemon can't take it back until the session closes. **assumed**: the
-prototype did this automatically, once per connect.
+The workaround is to kill the daemon once and open the camera straight away; the steps
+are in the [macOS setup guide](../setup/macos.md#gphoto2). It worked for the identity
+reads on 2026-10-29 ([Identity](#identity)). **verified**. The prototype did the same
+automatically, once per connect. That the daemon can't take the interface back until
+the session closes, once libgphoto2 holds it, is **assumed**.
 
 Kill it once, then wait rather than looping. The prototype found that killing the
 daemon repeatedly while it held a session wedged the port, after which every claim
@@ -103,9 +106,10 @@ prototype's notes.
 ### Linux: gvfs-gphoto2-volume-monitor
 
 Desktops running GVFS (GNOME and others) mount cameras as they appear, through
-`gvfs-gphoto2-volume-monitor`, which holds the interface. Unmount the camera in the file
-manager, or stop the monitor for the session. **assumed**, from the gphoto2 FAQ. The lab's
-Linux bench machine never returned `-53`.
+`gvfs-gphoto2-volume-monitor`, which holds the interface. Unmounting the camera, or
+stopping the monitor, frees it. **assumed**, from the gphoto2 FAQ. The lab's Linux bench
+machine never returned `-53`. Setup steps: [Fedora](../setup/fedora.md#gphoto2),
+[Ubuntu](../setup/ubuntu.md#gphoto2).
 
 ## Capturing
 

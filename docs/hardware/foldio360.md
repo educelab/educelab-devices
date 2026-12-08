@@ -78,7 +78,7 @@ Measured with the original standalone client:
 - **On macOS an empty scan is ambiguous.** A missing Bluetooth permission (System Settings
   > Privacy & Security > Bluetooth) and a switched-off turntable both return no devices,
   with no error. `scan_lines()` lists every advertiser, and `EMPTY_SCAN_NOTE` says this in
-  one place for front ends to show.
+  one place for front ends to show. Setup steps: [macOS](../setup/macos.md#foldio360).
 
 ### Framing
 

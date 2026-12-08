@@ -18,6 +18,15 @@ First the setup steps scattered through the docs are collected into one inventor
   - Then check that a FLIR camera, the Acroname hub and the PT-1950 open without root.
   - Check that `cat /sys/module/usbcore/parameters/usbfs_memory_mb` reads 1000, and still does after a reboot (the `tmpfiles.d` line).
   - Record `modinfo usbcore` (built in, or a module?) and `udevadm verify /etc/udev/rules.d/70-educelab-devices.rules`.
+- **Task 7.4, approve this wording** (draft, not yet in `CLAUDE.md` or `workflow.md`):
+  - `CLAUDE.md`, a new bullet after "Setup guides":
+    > **Docs site:** Update the docs site once the work is done, as the last step before a track or PR closes, rather than while it's under way. Review what the change touched: the setup guides and their matrix, `docs/guide.md`, the hardware docs, `docs/reference/` for new public classes or modules, and `mkdocs.yml`'s `nav` for new pages. Then run `mkdocs build --strict`.
+  - `conductor/workflow.md`, a new step at the end of "Branches and pull requests":
+    > Before the track's PR is opened, and again before it merges, review the docs site as `CLAUDE.md` ("Docs site") describes.
+- **Phase 4:** review the guides (`docs/setup/`), and the hardware docs' moved sections.
+- **Phase 5:** walk through each guide on a machine without that setup (Tasks 5.1–5.4); each run puts a date in the matrix.
+- **Phase 6:** review the site with `mkdocs serve`.
+- **Task 7.2:** enable GitHub Pages with the Actions source (Settings > Pages). The README link is dead until then.
 - **Phase 3, the same Linux machine, before the Phase 2 run:**
   - Run `el-devices setup check` and `el-devices discover`. Both should name the devices this user can't open.
   - After `install-rules`, `setup check` should report nothing missing.
@@ -124,7 +133,12 @@ Collect every setup step that exists today and settle the spec's open questions.
   - The page says plainly that nothing on it has run on a lab machine.
 - [x] Task 4.5: Write the Windows 10/11 guide.
   - `tests/test_setup_guides.py`: every anchor `setup check` links to exists on each page.
-- [ ] Task 4.6: Take the install steps out of the hardware docs, `README.md`, `docs/guide.md` and `conductor/tech-stack.md`, and link to the guides instead. The hardware docs keep the facts and the reasons.
+- [x] Task 4.6: Take the install steps out of the hardware docs, `README.md`, `docs/guide.md` and `conductor/tech-stack.md`, and link to the guides instead. The hardware docs keep the facts and the reasons.
+  - Done by two agents (cameras; serial, USB and the rest), then reviewed. Hardware docs keep version checks and verified runs as facts, and link the guides' sections.
+  - Steps they found only in the hardware docs went into the guides: `blacklist usblp`, Arch's `uucp` group, the `flirimaging` relogin, IDS's apt source, the macOS Aravis alternatives, the Silicon Labs download link.
+  - Stale claims fixed on the way: Windows Spinnaker and GenTL are verified on the rig; usbfs at 1000 is verified on Fedora; Aravis on Linux works in async mode; a `GENICAM_GENTL64_PATH` entry can be a `.cti` file.
+  - The drivers' install hints (Spinnaker, Aravis, GenTL, Acroname) now point at the setup guides or `el-devices setup install-rules`.
+  - The Acroname and PT-1950 matrix dates come from hand-written `ATTRS` rules. The shipped `ATTR` rules are untested with either device (in the Phase 2 run).
 - [x] Task 4.7: Update `CLAUDE.md`: setup steps go in `docs/setup/`, and a driver change isn't done until its setup steps are there.
   - A new "Setup guides" bullet. It also requires the backend to be covered by `setup check` and any Linux USB device by `_usb.py` and the rules.
 
@@ -157,7 +171,8 @@ Manual, with the maintainer at each machine. Each run follows a guide end to end
   - Material for MkDocs announces end of life on 2027-05-05, with Zensical as its successor. That's fine for now; worth a backlog issue.
 - [x] Task 6.3: Add API reference pages for each subpackage.
   - `docs/reference/`: each subpackage's `__all__`, plus the drivers it doesn't export (`SpinnakerCamera`, `GPhoto2Camera`, `MishaLight`, `XLC2`, `PTouchPrinter`).
-- [ ] Task 6.4: Fix any strict-build warnings in the existing docs.
+- [x] Task 6.4: Fix any strict-build warnings in the existing docs.
+  - Links to files outside `docs/` (source, firmware) now go to GitHub. `mkdocs build --strict` passes.
 
 ### Verification
 

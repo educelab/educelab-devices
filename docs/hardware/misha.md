@@ -3,7 +3,7 @@
 Sixteen-band LED panels used for spectral imaging, controlled over USB serial. The
 board design (Carlos Barrios, RIT, schematic rev 1.1, 2021) and the original firmware
 (Reed Terdal, 2021) come from outside the lab; the lab owns its units and maintains
-the firmware in [`firmware/misha/`](../../firmware/misha/README.md). Because the design
+the firmware in [`firmware/misha/`](https://github.com/educelab/educelab-devices/blob/main/firmware/misha/README.md). Because the design
 is external, units may differ in parts such as the USB-serial bridge. Record what each
 unit has.
 
@@ -21,7 +21,7 @@ Driver: `educelab.devices.lights.misha.MishaLight`. Manual check: `el-devices mi
   so it's only as accurate as whoever last edited the firmware.
 - **Firmware versions**: `1.0.0` (from `usb-dslr-capture-demo`) and `2.0.0` (this
   repository). The driver needs 2.0.0 or newer. See the
-  [version history](../../firmware/misha/README.md#version-history). **Verified**:
+  [version history](https://github.com/educelab/educelab-devices/blob/main/firmware/misha/README.md#version-history). **Verified**:
   `MISHA-2108d7a8` and `MISHA-e6a00ad8` both report firmware 2.0.0, hardware 1.1,
   2026-10-20; so does `MISHA_5d5bbef1`, 2026-11-23.
 - **USB-serial bridge**: Silicon Labs CP2102N, VID:PID `10C4:EA60`, with a factory
@@ -65,18 +65,19 @@ COM port number (**assumed**, from how Windows names CP210x ports).
 **Linux needs the user in the serial group.** The kernel's `cp210x` driver handles
 the bridge, so no vendor driver is needed, but the port belongs to `root` and the
 `dialout` group (`uucp` on Arch). Opening it without that group fails with
-permission denied. Run `sudo usermod -aG dialout $USER`, then **reboot**: logging
-out may not be enough, because a running systemd user session, tmux server or IDE
-remote server keeps the old groups. Check with `id`, not `getent group dialout`,
-which reads the database rather than what your session has. **Verified** 2026-11-23:
-`id` lacked `dialout` until a reboot. On Ubuntu, `brltty` may claim `10C4:EA60` as a
-braille display, making the port disappear right after it appears; remove it with
-`sudo apt remove brltty` (**assumed**, from reports about CP210x devices).
+permission denied. Joining the group takes a reboot: logging out may not be enough,
+because a running systemd user session, tmux server or IDE remote server keeps the
+old groups. `id` shows what your session has; `getent group dialout` reads the
+database instead. **Verified** 2026-11-23: `id` lacked `dialout` until a reboot. On
+Ubuntu, `brltty` may claim `10C4:EA60` as a braille display, making the port
+disappear right after it appears (**assumed**, from reports about CP210x devices).
+Setup steps: [Fedora](../setup/fedora.md#machine-prep),
+[Ubuntu](../setup/ubuntu.md#machine-prep).
 
 **Windows needs Silicon Labs' CP210x driver.** Without it the panel sits under
-Device Manager's Other devices and gets no COM port. Install the CP210x Universal
-Windows Driver from silabs.com (Simplicity Studio 5 also installs it) and replug.
-The port's description is then the driver's name (`Silicon Labs CP210x USB to UART
+Device Manager's Other devices and gets no COM port. Simplicity Studio 5 also
+installs it. Setup steps: [Windows](../setup/windows.md#serial). With the driver, the
+port's description is the driver's name (`Silicon Labs CP210x USB to UART
 Bridge (COM<n>)`), not the product string; discovery doesn't use the description.
 **Verified** 2026-11-23.
 

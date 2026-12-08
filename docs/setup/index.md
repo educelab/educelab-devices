@@ -10,7 +10,7 @@ A backend needs more than `pip install`: vendor SDKs, system libraries, udev rul
 2. **Install the package** with the extras for your devices (below).
 3. **Run `el-devices setup check`.** It reports what each backend needs that the machine lacks, and links to the section that fixes it. It never opens a device.
 
-On another Linux distribution, follow the Fedora or Ubuntu page, whichever is closer. `el-devices setup check` works anywhere.
+On another Linux distribution, follow the Fedora or Ubuntu page, whichever is closer. Arch uses the `uucp` group for serial ports where these pages say `dialout`. `el-devices setup check` works anywhere.
 
 ## Extras
 

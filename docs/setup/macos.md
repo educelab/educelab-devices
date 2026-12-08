@@ -83,6 +83,11 @@ Devices: any USB3 Vision camera, including the IDS U3-36P0XCP, which has no othe
 
 No `GI_TYPELIB_PATH` is needed: Homebrew's GObject introspection already searches Homebrew's typelibs.
 
+Two alternatives, neither the lab's usual route:
+
+- With Homebrew's own Python (`python@3.14`), `brew install pygobject3` and make the venv with `--system-site-packages`. Nothing builds.
+- Instead of `brew install pkgconf`, `pip install pkgconf` and set `PKG_CONFIG_PATH` to Homebrew's `lib/pkgconfig` folders.
+
 ### Check
 
 ```bash

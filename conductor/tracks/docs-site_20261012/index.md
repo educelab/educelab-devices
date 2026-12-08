@@ -10,8 +10,8 @@
 
 ## Progress
 
-- Phases: 0/7 complete
-- Tasks: 4/30 complete
+- Phases: 1/7 complete (the rest wait on the maintainer's runs and reviews)
+- Tasks: 24/30 complete
 
 ## Quick Links
 

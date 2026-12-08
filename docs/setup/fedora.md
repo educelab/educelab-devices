@@ -83,7 +83,7 @@ Fedora's repositories don't carry Aravis, so build it from source, or try the CO
     ```
 5. Do the [machine prep](#machine-prep). Aravis's own rules file isn't installed by its build. The package's rules cover the lab's camera vendors.
 
-The `dnf` package lists haven't been confirmed on a clean machine. Another lab Fedora machine built PyGObject without some of them.
+The step 3 list let pycairo and PyGObject build on a fresh Fedora machine with Python 3.14 (2026-10-23). Another lab Fedora machine built PyGObject without some of them. The Aravis build list in step 1 hasn't been confirmed on a clean machine.
 
 ### Check
 
@@ -240,7 +240,7 @@ Devices: the Brother PT-1950/1960 label printer. See [pt-1950.md](../hardware/pt
     ```
 2. Do the [machine prep](#machine-prep). The rules cover the PT-1950/1960 (`04f9:2019`) only, not Brother's other devices.
 
-The kernel's `usblp` driver binds the printer, and the driver detaches it when opening. Replug the printer to give it back to `usblp`. Fedora adds no CUPS queue for it.
+The kernel's `usblp` driver binds the printer, and the driver detaches it when opening. Replug the printer to give it back to `usblp`. To keep `usblp` off for good, put `blacklist usblp` in a file in `/etc/modprobe.d/` (untried). That stops every USB printer from using `usblp`. Fedora adds no CUPS queue for the printer.
 
 ### Check
 

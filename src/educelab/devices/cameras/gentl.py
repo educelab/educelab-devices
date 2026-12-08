@@ -4,8 +4,8 @@ A GenTL producer is a ``.cti`` library from a camera vendor (e.g. IDS peak's
 ``ids_u3vgentl.cti``) that moves frames from the camera to the host. The driver
 loads it with EMVA's ``genicam`` package (the ``[gentl]`` extra), which is
 imported on first use, so this module imports without it. Producers are found
-in the folders listed in ``GENICAM_GENTL64_PATH``. See
-``docs/hardware/usb3-vision.md`` for installing a producer on each OS.
+through ``GENICAM_GENTL64_PATH``. The setup guides (``docs/setup/``) say how
+to install a producer on each OS.
 """
 
 import contextlib
@@ -58,16 +58,17 @@ BACKEND = "gentl"
 T = TypeVar("T")
 
 PRODUCER_PATH_VARIABLE = "GENICAM_GENTL64_PATH"
-"""The environment variable listing folders that hold GenTL producers."""
+"""The environment variable listing GenTL producers: folders, or .cti files."""
 
 _INSTALL_DOCS = (
-    "See docs/hardware/usb3-vision.md: https://github.com/educelab/educelab-devices/"
-    "blob/main/docs/hardware/usb3-vision.md"
+    "Setup steps for each OS, and `el-devices setup check` to see what's missing: "
+    "https://educelab.github.io/educelab-devices/setup/"
 )
 GENTL_INSTALL_HINT = (
     "The GenTL driver needs the genicam package (pip install "
     "'educelab-devices[gentl]') and a vendor GenTL producer, e.g. IDS peak's "
-    f"ids_u3vgentl.cti, in a folder listed in {PRODUCER_PATH_VARIABLE}. "
+    f"ids_u3vgentl.cti, listed in {PRODUCER_PATH_VARIABLE} (a folder or the .cti "
+    "file itself). "
     f"{_INSTALL_DOCS}"
 )
 

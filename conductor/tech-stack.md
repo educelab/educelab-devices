@@ -15,13 +15,13 @@
 | bleak | `[foldio360]` | BLE |
 | pyserial | `[serial]` | MISHA, XLC2, X-Carve |
 | brainstem | `[acroname]` | Raises `ImportError` at import on unrecognized Linux distros |
-| pyusb | `[usb]` | Brother PT-1950/1960. Needs libusb 1.0 from the system (Homebrew, apt or dnf); the driver also looks in Homebrew's folders on macOS |
+| pyusb | `[usb]` | Brother PT-1950/1960. Needs libusb 1.0 from the system; the driver also looks in Homebrew's folders on macOS |
 | genicam | `[gentl]` | EMVA's GenICam binding, for GenTL producers. Wheels only (cp310–cp314), none for Intel macOS. GenICam licence, not OSI |
 | — | `[all]` | All of the above |
-| PySpin | manual | Not on PyPI. Install the Spinnaker SDK (4.4.0 or newer), then its bundled wheel; versions must match exactly |
-| Aravis 0.8, PyGObject | manual | Aravis from Homebrew or apt; PyGObject (with pycairo first) builds against it. See `docs/hardware/usb3-vision.md` |
+| PySpin | manual | Not on PyPI. Comes as a wheel with the Spinnaker SDK (4.4.0 or newer); SDK and wheel versions must match exactly |
+| Aravis 0.8, PyGObject | manual | Aravis is a system library; PyGObject builds against it. See `docs/hardware/usb3-vision.md` |
 
-All vendor SDKs are imported lazily inside their backend module.
+All vendor SDKs are imported lazily inside their backend module. Per-platform install steps, including system libraries, udev rules and OS permissions, are in [`docs/setup/`](../docs/setup/index.md).
 
 ## Development tooling
 
@@ -34,7 +34,7 @@ All vendor SDKs are imported lazily inside their backend module.
 ## Infrastructure
 
 - GitHub Actions: tests and lint (pip-based), docs build and deploy to GitHub Pages.
-- Distribution: consumers install from git tags (`educelab-devices @ git+https://github.com/educelab/educelab-devices@vX.Y.Z`). 0.x semver until the API settles; PyPI later.
+- Distribution: PyPI. Pushing a `vX.Y.Z` tag publishes that release through `.github/workflows/publish.yml` (trusted publishing); the tag must match the `pyproject.toml` version. 0.x semver until the API settles.
 
 ## Interface surface
 

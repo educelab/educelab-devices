@@ -30,7 +30,7 @@ Devices: FLIR (Teledyne) cameras. See [spinnaker.md](../hardware/spinnaker.md).
 ### Install
 
 1. Download the **Spinnaker SDK 4.4.0 or newer** for 64-bit Windows from Teledyne's site.
-    - 4.4.0 deprecates Windows 10, so prefer Windows 11.
+    - 4.4.0 deprecates Windows 10 and 32-bit Windows, so prefer 64-bit Windows 11.
 2. Run the installer **as administrator**, and choose the USB3 camera drivers.
 3. Install the PySpin wheel from **the same SDK release** into the Python 3.12 environment:
     ```powershell
@@ -114,7 +114,7 @@ Devices: MISHA LED panels, XLC2 lights and the X-Carve's X-Controller. See [mish
 
 1. `pip install "educelab-devices[serial]"`.
 2. Install the drivers each device needs:
-    - **MISHA:** install Silicon Labs' CP210x Universal Windows Driver, then replug. Simplicity Studio 5 also installs it. Without it, the panel sits under Device Manager's "Other devices" with no COM port.
+    - **MISHA:** install the CP210x Universal Windows Driver from [Silicon Labs](https://www.silabs.com/developer-tools/usb-to-uart-bridge-vcp-drivers), then replug. Simplicity Studio 5 also installs it. Without it, the panel sits under Device Manager's "Other devices" with no COM port.
     - **XLC2:** none. Windows' own USB serial driver binds the board as `USB Serial Device (COMn)`.
     - **X-Carve:** its FTDI bridge needs FTDI's VCP driver. Windows Update usually installs it (untried).
 3. **MISHA names must use only letters, digits and underscores** (`MISHA_2108d7a8`). On Windows, pyserial drops a serial number with any other character, and discovery can't see the panel.

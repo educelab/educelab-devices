@@ -279,7 +279,7 @@ def test_without_aravis_points_to_the_install_steps(monkeypatch, capsys):
     monkeypatch.delitem(sys.modules, "gi", raising=False)
     monkeypatch.setattr(builtins, "__import__", fake_import)
     assert main(["genicam", "--backend", "aravis"]) == 1
-    assert "usb3-vision.md" in capsys.readouterr().err
+    assert "educelab-devices/setup/" in capsys.readouterr().err
 
 
 def test_without_a_producer_says_so(monkeypatch, capsys):

@@ -3,8 +3,8 @@
 Aravis is an open-source GenICam library that reaches USB3 Vision cameras
 through libusb, so no manufacturer SDK is needed. Python reaches it through
 PyGObject (``gi``), which is imported on first use, so this module imports
-without it. Neither is on PyPI in a form pip can install alone; see
-``docs/hardware/usb3-vision.md`` for the steps on each OS.
+without it. Neither is on PyPI in a form pip can install alone; the setup
+guides (``docs/setup/``) have the steps on each OS.
 """
 
 import contextlib
@@ -54,12 +54,10 @@ ARAVIS_VERSION = "0.8"
 """The Aravis API version the driver asks PyGObject for (the stable series)."""
 
 ARAVIS_INSTALL_HINT = (
-    f"The Aravis driver needs Aravis {ARAVIS_VERSION} and PyGObject. On macOS: "
-    "brew install aravis pkgconf cairo, then pip install pycairo, then pip install "
-    "PyGObject. On Linux (Ubuntu): apt install gir1.2-aravis-0.8 and python3-gi (or "
-    "build PyGObject in a venv), plus the udev rule. See docs/hardware/usb3-vision.md: "
-    "https://github.com/educelab/educelab-devices/blob/main/docs/hardware/"
-    "usb3-vision.md"
+    f"The Aravis driver needs Aravis {ARAVIS_VERSION} and PyGObject, which pip can't "
+    "install alone. Setup steps for macOS and Linux are in the setup guides, and "
+    "`el-devices setup check` shows what's missing: "
+    "https://educelab.github.io/educelab-devices/setup/"
 )
 
 BUFFER_COUNT = 4

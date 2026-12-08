@@ -39,6 +39,10 @@ in [usb3-vision.md](usb3-vision.md#hardware-runs).
 
 PySpin is not on PyPI, so `educelab-devices` has no extra for it. You need three things
 from the same Spinnaker release: the SDK, its system dependencies, and its PySpin wheel.
+This section records what's needed and why. Setup steps:
+[macOS](../setup/macos.md#spinnaker), [Ubuntu](../setup/ubuntu.md#spinnaker),
+[Windows](../setup/windows.md#spinnaker). Teledyne packages the SDK for Ubuntu only, so
+Fedora uses Aravis for FLIR cameras ([Fedora](../setup/fedora.md#spinnaker)).
 
 ### Versions
 
@@ -70,12 +74,9 @@ Older SDKs would need fallbacks the driver doesn't have:
 ### macOS (Apple Silicon)
 
 Spinnaker 4.x supports Apple Silicon only; Intel Macs need 3.2 (release notes,
-4.1.0.172). 4.4.0 deprecates macOS 13.2 and older. Install the dependencies with
-Homebrew first:
-
-```bash
-brew install pkgconf ffmpeg@6 libomp libusb
-```
+4.1.0.172). 4.4.0 deprecates macOS 13.2 and older. The SDK needs four Homebrew
+packages: `ffmpeg@6`, `libomp`, `libusb` and `pkgconf`
+([setup steps](../setup/macos.md#spinnaker)).
 
 - **ffmpeg must be 6.x.** The SDK's `libSpinVideo` links
   `/opt/homebrew/opt/ffmpeg@6/lib/libavcodec.60.dylib` and its siblings by absolute path,
@@ -88,51 +89,45 @@ brew install pkgconf ffmpeg@6 libomp libusb
   or for building the C++ examples (assumed; installing the SDK on a Mac without it
   would settle it).
 
-Then install the SDK package and the wheel:
-
-```bash
-python3.12 -m venv .venv
-.venv/bin/pip install "educelab-devices @ git+https://github.com/educelab/educelab-devices"
-.venv/bin/pip install ./spinnaker_python-4.4.0.*-cp312-cp312-macosx_*_arm64.whl
-.venv/bin/python -c "import PySpin; v = PySpin.System.GetInstance().GetLibraryVersion(); print(v.major, v.minor, v.type, v.build)"
-```
+To check which SDK PySpin loaded:
+`python -c "import PySpin; v = PySpin.System.GetInstance().GetLibraryVersion(); print(v.major, v.minor, v.type, v.build)"`.
 
 ### Linux (Ubuntu), unverified on lab hardware
 
-From Teledyne's guides (sources below); 4.4.0 deprecates Ubuntu 18.04 and older:
+From Teledyne's guides (sources below); 4.4.0 deprecates Ubuntu 18.04 and older.
+[Setup steps](../setup/ubuntu.md#spinnaker).
 
-1. Dependencies (Ubuntu 22.04, from the Bumblebee X guide for SDK 4.1+):
-   ```bash
-   sudo apt-get install libavcodec58 libavformat58 libswscale5 libswresample3 \
-     libavutil56 libusb-1.0-0 libpcre2-16-0 libdouble-conversion3 libxcb-xinput0 \
-     libxcb-xinerama0 qtbase5-dev qtchooser qt5-qmake qtbase5-dev-tools
-   ```
-   The ffmpeg library versions (`libavcodec58` and so on) are Ubuntu 22.04's; other
-   releases ship different numbers.
-2. Run `sudo sh install_spinnaker.sh` from the extracted SDK. It installs the Debian
-   packages and asks whether to:
-   - add a udev rule (`/etc/udev/rules.d/40-flir-spinnaker.rules`) that puts FLIR USB
-     devices in the `flirimaging` group, and add your user to that group. Without it,
-     only root can open the cameras;
-   - raise the USB-FS memory limit to 1000 MB. Teledyne: the default "is set to only
-     allow streaming up to a total of 2MB over USB3", far below one camera. Since
-     2.0.0.109 the installer can set this persistently. To set it by hand until the next
-     reboot: `sudo sh -c 'echo 1000 > /sys/module/usbcore/parameters/usbfs_memory_mb'`.
-   Log out and back in (or reboot) for the group change.
-3. Install the cp312 Linux wheel from the same release with `pip`.
+- **Dependencies.** The Bumblebee X guide (SDK 4.1+) lists them for Ubuntu 22.04. Its
+  ffmpeg library versions (`libavcodec58` and so on) are 22.04's; other releases ship
+  different numbers.
+- **The installer,** `install_spinnaker.sh`, installs the Debian packages and offers two
+  system changes:
+  - a udev rule (`/etc/udev/rules.d/40-flir-spinnaker.rules`) that puts FLIR USB
+    devices in the `flirimaging` group, and adds your user to that group (effective at
+    the next login). Without a rule, only root can open the cameras. The package's own
+    rules (`el-devices setup install-rules`) also cover FLIR (`1e10`);
+  - a USB-FS memory limit of 1000 MB. Teledyne: the default "is set to only allow
+    streaming up to a total of 2MB over USB3", far below one camera. Since 2.0.0.109
+    the installer can set this persistently.
+- **The wheel** is the cp312 Linux wheel from the same release.
 
 Kernel 6.8.0-40 and later broke large USB3 Vision transfers until a fix in 4.2.0.21
 (release notes), another reason to stay on 4.4.0 or newer.
 
-### Windows, unverified on lab hardware
+### Windows
 
-Run the SDK installer as administrator (3.1.0.79 fixed a failure when not run as
-administrator), choosing the USB3 camera drivers. 4.4.0 deprecates 32-bit Windows and
-Windows 10 and older, so use 64-bit Windows 11. Then install the
-`cp312-cp312-win_amd64` wheel with `pip`. Teledyne's PySpin install guide predates the
-3.12 wheel (its example uses Python 3.10). Other camera vendors recommend turning off USB
-selective suspend in Power Options when USB3 cameras stop streaming after a while; that
-advice is not from Teledyne.
+Spinnaker runs on the lab's Windows rig (Windows 11, Python 3.12.10; see the 2026-11-09
+runs in [usb3-vision.md](usb3-vision.md#2026-11-09-windows-gentl-five-cameras-stall-runs)),
+but the steps used to install it there weren't recorded.
+[Setup steps](../setup/windows.md#spinnaker).
+
+- The SDK installer must run as administrator (3.1.0.79 fixed a failure when not run as
+  administrator), with the USB3 camera drivers chosen.
+- 4.4.0 deprecates 32-bit Windows and Windows 10 and older, so use 64-bit Windows 11.
+- Teledyne's PySpin install guide predates the 3.12 wheel (its example uses Python
+  3.10).
+- Other camera vendors recommend turning off USB selective suspend in Power Options when
+  USB3 cameras stop streaming after a while; that advice is not from Teledyne.
 
 ### Sources
 

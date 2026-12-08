@@ -10,7 +10,7 @@ Tags: **[V]** verified against a primary source (source file, official doc, form
 ## The drivers
 
 - **Addressing.** Open a camera by the serial number its backend's `discover()` lists. Aravis lists a FLIR camera by its USB serial (`0135BAD4`), while GenTL and Spinnaker list FLIR's decimal serial (`20298452`). After open, `info.serial_number` is always the camera's own `DeviceSerialNumber`, so code that maps saved settings to cameras sees the same serial from every backend. IDS cameras report the same serial everywhere. [V]
-- **Installing.** Aravis and PyGObject are installed by hand, like PySpin: sections [1](#1-aravis--pygobject-on-macos-homebrew-apple-silicon) and [2](#2-aravis--pygobject-on-linux-ubuntu-2404-noble). GenTL needs the `[gentl]` extra (`pip install 'educelab-devices[gentl]'`, which installs `genicam`) and a vendor producer whose folder is in `GENICAM_GENTL64_PATH`: section [4](#4-ids-peak-gentl-producer) for IDS. Both drivers import their library only when used, and say where these steps are when it's missing. [V]
+- **Installing.** Aravis and PyGObject are installed by hand, like PySpin. GenTL needs the `[gentl]` extra (which installs `genicam`) and a vendor producer listed in `GENICAM_GENTL64_PATH`. An entry there can be a folder, whose `.cti` files are all loaded, or a `.cti` file itself. For IDS peak on Linux, name `ids_u3vgentl.cti` itself: its folder also holds a proxy producer that breaks opening ([IDS's proxy producer](#2026-10-22-linux-fedora-on-asahi-arm64-gentl-and-aravis)). Setup steps for Aravis: [macOS](../setup/macos.md#aravis), [Fedora](../setup/fedora.md#aravis), [Ubuntu](../setup/ubuntu.md#aravis). For GenTL: [macOS](../setup/macos.md#gentl), [Fedora](../setup/fedora.md#gentl), [Ubuntu](../setup/ubuntu.md#gentl), [Windows](../setup/windows.md#gentl). What the steps rest on is in the research notes, sections [1](#1-aravis--pygobject-on-macos-homebrew-apple-silicon), [2](#2-aravis--pygobject-on-linux-ubuntu-2404-noble) and [4](#4-ids-peak-gentl-producer). Both drivers import their library only when used, and point to this doc when it's missing. [V]
 - **What frames carry.** Every frame's metadata includes `bit_depth` (significant bits per value: 8, 10 or 16) and `timestamp_source`: `"latch"` from the camera's timestamp latch, `"arrival"` from when frames reach the host (for cameras without a latch), or `"trigger"` for a triggered frame dated by its trigger (see [ids-u3-36p0xcp.md](ids-u3-36p0xcp.md#timestamps)). [V]
 
 ## Backends
@@ -18,8 +18,8 @@ Tags: **[V]** verified against a primary source (source file, official doc, form
 | OS | Aravis 0.8 (PyGObject) | GenTL (`genicam` + a vendor `.cti`) |
 |---|---|---|
 | macOS arm64 | Yes: Homebrew `aravis` + pip PyGObject. Verified with IDS and FLIR cameras. | FLIR cameras only, through Spinnaker's producer (verified). IDS has no macOS producer. |
-| Linux x86_64/arm64 | Yes: apt `gir1.2-aravis-0.8` or a source build, + udev rule + usbfs memory. Verified with the IDS camera on Fedora; FLIR cameras listed. | Yes: IDS peak's `ids_u3vgentl.cti`. Verified with the IDS camera on Fedora. |
-| Windows | Only through MSYS2 (not pip-friendly), and it conflicts with IDS's driver. | Yes: IDS peak's `ids_u3vgentlk.cti`. Not yet run on hardware. |
+| Linux x86_64/arm64 | Yes: apt `gir1.2-aravis-0.8` or a source build, + udev rule + usbfs memory. Verified on Fedora with Aravis built from source: the IDS camera, and a CM3-U3-50S5M passing every hardware test (2026-10-23, [below](#2026-10-23-linux-fedora-aravis)). pgs-scan ran five CM3-U3-50S5Ms through it on Fedora Asahi (2026-12-04, [spinnaker.md](spinnaker.md#settings)). | Yes: IDS peak's `ids_u3vgentl.cti`. Verified with the IDS camera on Fedora. |
+| Windows | Only through MSYS2 (not pip-friendly), and it conflicts with IDS's driver. | Yes, verified on hardware: the IDS camera through IDS peak's `ids_u3vgentlk.cti` (2026-10-23, [ids-u3-36p0xcp.md](ids-u3-36p0xcp.md#last-run)), and CM3-U3-50S5Ms through FLIR's producer (from 2026-10-22; all five on the Windows rig, 2026-11-09 and 2026-11-11, [below](#2026-11-09-windows-gentl-five-cameras-stall-runs)). |
 
 - Pick one backend per camera per machine, especially on Windows, where a USB device's driver binding is exclusive. [I]
 - A vendor's producer opens only that vendor's cameras (IDS's says so; FLIR's lists only FLIR cameras). Aravis opens any USB3 Vision camera. [V]
@@ -237,7 +237,7 @@ the geometry applied, the start and stop times and the frame rate.
 - **A free-running camera that stops sending.** Once, through FLIR's GenTL producer on the Windows rig, one of five capped CM3-U3-50S5M sent 3 frames and then nothing until it was closed; a new process opened it fine. It couldn't be made to happen again in 90 runs, and the cause is unknown: most likely the camera or its link (it had just come up at USB 2 and been replugged), not the host's buffers. The core now raises `StreamStalled` with the camera's counters when a free-running capture gets no frame at all, warns at open about a link slower than USB 3, and offers `restart_acquisition()`, which cleared a forced stall on the rig; what to try is in [guide.md](../guide.md#a-stalled-stream). See [2026-11-09](#2026-11-09-windows-gentl-five-cameras-stall-runs). [V for the stall; I for the cause]
 - **Several cameras on one USB link.** Uncapped, they send malformed frames, and under the old sync mode they lost cameras outright. Cap each camera's `throughput_limit`, after setting its pixel format: see [Sharing a USB link](#sharing-a-usb-link). [V]
 - **Windows driver binding.** IDS peak's kernel driver claims IDS cameras, so nothing libusb-based (Aravis) can open them while it's installed. [I]
-- **Linux usbfs memory.** The kernel's 16 MB default is less than one 20 MP frame. Raise it (section [2](#usbfs-memory)). [I]
+- **Linux usbfs memory.** The kernel's 16 MB default is less than one 20 MP frame. On Fedora at that default, the three-camera test got only incomplete frames, and raising `usbfs_memory_mb` to 1000 fixed it ([2026-10-23](#2026-10-23-linux-fedora-aravis)). [V] Background in section [2](#usbfs-memory); setup steps: [Fedora](../setup/fedora.md#machine-prep), [Ubuntu](../setup/ubuntu.md#machine-prep).
 
 ## Manual check
 
@@ -465,9 +465,9 @@ Issue #32. The Windows rig (`DESKTOP-Q940IU7`, Python 3.12.10, genicam 1.6.0, FL
 
 ### 2026-10-22, Linux (Fedora on Asahi, arm64), GenTL and Aravis
 
-The IDS camera: see [ids-u3-36p0xcp.md](ids-u3-36p0xcp.md#gentl-on-linux). In short, over USB 3 GenTL works but can't time the camera's frames, and Aravis got only incomplete frames.
+The IDS camera: see [ids-u3-36p0xcp.md](ids-u3-36p0xcp.md#gentl-on-linux). In short, over USB 3 GenTL works but can't time the camera's frames. Aravis in sync USB mode got only incomplete frames; rerun in async mode, it passed 22 tests with 2 skipped.
 
-- **IDS's proxy producer.** IDS peak installs `ids_proxygentl.cti` beside `ids_u3vgentl.cti` and `ids_gevgentl.cti`. The proxy wraps IDS's other producers, so with the folder in `GENICAM_GENTL64_PATH` the driver loaded the camera's producer twice, and opening failed with an exception on close. Moving the proxy out of the folder, or naming `ids_u3vgentl.cti` itself in `GENICAM_GENTL64_PATH` (or `--producer` / `producer=`), fixed it. [V by the maintainer] The driver now skips a producer that fails, with a warning, but naming the one producer you want is still the reliable setup.
+- **IDS's proxy producer.** IDS peak installs `ids_proxygentl.cti` beside `ids_u3vgentl.cti` and `ids_gevgentl.cti`. The proxy wraps IDS's other producers, so with the folder in `GENICAM_GENTL64_PATH` the driver loaded the camera's producer twice, and opening failed with an exception on close. Moving the proxy out of the folder, or naming `ids_u3vgentl.cti` itself in `GENICAM_GENTL64_PATH` (or `--producer` / `producer=`), fixed it. [V by the maintainer] The driver now skips a producer that fails, with a warning, but naming the one producer you want is still the reliable setup ([Fedora](../setup/fedora.md#gentl), [Ubuntu](../setup/ubuntu.md#gentl)).
 - **Check the link is USB 3.** The first runs went through a USB 2 A-to-C adapter. Aravis then reported `USB 2.10 (Low bandwidth)`, its stream completed no frames, and GenTL's control channel fell apart. With a direct USB 3 connection (5000M in `lsusb -t`), GenTL passed every test that doesn't need timing. Aravis logs the link speed when it opens a camera (with `Aravis.debug_enable("device:1")`). [V]
 
 ### 2026-10-23, Linux (Fedora), Aravis
@@ -559,15 +559,8 @@ The numbered sections below are the research notes from Phase 1 of the `usb3-vis
 - **PyPI `PyGObject`** is 3.58.1 (2026-10-09). It ships an **sdist only, with no wheels**, has `requires-python >=3.10`, and requires `pycairo>=1.16`. The build backend is meson-python. It needs `girepository-2.0 >= 2.80`, `glib-2.0 >= 2.80` and `libffi`, and needs cairo for the pycairo integration. [V] (PyPI JSON; `meson.build` in the 3.58.1 sdist)
 - **PyPI `pycairo`** 1.29.2 has wheels **for Windows only**. On macOS and Linux it builds from source against system cairo. [V] (PyPI JSON)
 
-### Install commands
-Recommended path: Homebrew libraries plus a pip-built PyGObject in the venv.
-```bash
-brew install aravis pkgconf cairo        # glib comes with aravis; it provides girepository-2.0.pc
-python3.12 -m venv .venv && source .venv/bin/activate
-pip install pycairo                      # must come first (see below)
-pip install PyGObject
-python -c "import gi; gi.require_version('Aravis','0.8'); from gi.repository import Aravis; print(Aravis.get_major_version(), Aravis.get_minor_version())"
-```
+### Installing
+Recommended path: Homebrew libraries (`aravis`, `pkgconf`, `cairo`; glib comes with aravis and provides `girepository-2.0.pc`) plus a pip-built PyGObject in the venv. Setup steps: [macOS](../setup/macos.md#aravis). To check the typelib loads: `python -c "import gi; gi.require_version('Aravis','0.8'); from gi.repository import Aravis; print(Aravis.get_major_version(), Aravis.get_minor_version())"`.
 - **Tested here [V]:** PyGObject 3.58.1 and pycairo 1.29.2 build from source in a Python 3.12 venv against Homebrew glib 2.90 and cairo 1.18.6. `from gi.repository import GLib` then works **with no `GI_TYPELIB_PATH`**. The built `_gi.so` links `/opt/homebrew/opt/glib/lib/libgirepository-2.0.0.dylib`. Homebrew's `libgirepository-2.0.dylib` has `/opt/homebrew/lib/girepository-1.0` compiled in as a search path (confirmed with `strings`), and `brew install aravis` links `Aravis-0.8.typelib` there. So the typelib should be found automatically. [V for the path; I for Aravis itself, which was not installed here]
 - **Gotchas found while testing [V]:**
   - The build needs a **`pkg-config` binary**. Without one, the pycairo build fails with `Did not find pkg-config`. Use `brew install pkgconf`. The PyPI `pkgconf` wheel also works, but you then have to set `PKG_CONFIG_PATH` to include `/opt/homebrew/lib/pkgconfig`, `/opt/homebrew/share/pkgconfig` and Homebrew's macOS SDK pc dir. Brew's pkgconf already knows all three.
@@ -599,17 +592,10 @@ Ubuntu versions are from Launchpad's published sources. [V]
 
 The Debian source package `aravis` (0.8.36-2) produces these binary packages: `libaravis-0.8-0`, `libaravis-dev`, **`gir1.2-aravis-0.8`**, `libaravis-doc`, `aravis-tools` (viewer) and `aravis-tools-cli` (`arv-tool-0.8`, ...). [V] (https://sources.debian.org/src/aravis/0.8.36-2/debian/control)
 
-**Option A: system Python**
-```bash
-sudo apt install gir1.2-aravis-0.8 libaravis-0.8-0 aravis-tools-cli python3-gi
-python3 -m venv --system-site-packages .venv   # gets python3-gi (Py 3.12 on noble)
-```
+There are two ways to get PyGObject. Setup steps: [Ubuntu](../setup/ubuntu.md#aravis), which uses option B.
 
-**Option B: any Python, with PyGObject built by pip** (follows PyGObject's getting-started page)
-```bash
-sudo apt install gir1.2-aravis-0.8 libgirepository-2.0-dev libcairo2-dev pkg-config python3-dev gcc
-pip install pycairo && pip install PyGObject
-```
+- **Option A: system Python.** `gir1.2-aravis-0.8`, `libaravis-0.8-0`, `aravis-tools-cli` and `python3-gi` from apt, in a venv made with `--system-site-packages`. python3-gi is built for the system Python only (3.12 on noble).
+- **Option B: any Python, with PyGObject built by pip** (follows PyGObject's getting-started page). `gir1.2-aravis-0.8` plus what the build needs (`libgirepository-2.0-dev`, `libcairo2-dev`, `pkg-config`, `python3-dev`, `gcc`), then pycairo and PyGObject from pip.
 - PyGObject **3.52 and later** link `girepository-2.0`, which ships in glib 2.80+. Older releases used `libgirepository1.0-dev`. Current PyGObject 3.58.1 needs glib >= 2.80. Noble ships glib **2.80.0**, so it meets the requirement exactly, and `libgirepository-2.0-dev` exists in noble. [V] (PyGObject `meson.build`; Launchpad)
 - On jammy (22.04, glib 2.72) the current PyGObject won't build, and you'd need to pin `PyGObject<3.51`. [I, inferred from the glib 2.80 floor]
 - The typelib goes to `/usr/lib/x86_64-linux-gnu/girepository-1.0/Aravis-0.8.typelib`, which is a default search path, so `GI_TYPELIB_PATH` is not needed. [I]
@@ -620,12 +606,7 @@ Fedora's main repositories don't appear to package Aravis; a COPR project builds
 
 PyGObject needs to find two things: the typelib (`Aravis-0.8.typelib`), and the shared library it names (`libaravis-0.8.so.0`), which it loads through the dynamic linker.
 
-**Recommended:** register the library with the linker once, and set the typelib path in the venv:
-
-```bash
-echo /usr/local/lib64 | sudo tee /etc/ld.so.conf.d/usr-local.conf && sudo ldconfig
-echo 'export GI_TYPELIB_PATH=/usr/local/lib64/girepository-1.0' >> venv/bin/activate
-```
+The [Fedora setup steps](../setup/fedora.md#aravis) build into `/usr`, which needs nothing else. For a `/usr/local` build they register the library with the linker once (an `/etc/ld.so.conf.d/` entry and `ldconfig`) and set `GI_TYPELIB_PATH` in the venv's `bin/activate`.
 
 Every option, for the library and for the typelib: [I unless marked]
 
@@ -639,16 +620,11 @@ Every option, for the library and for the typelib: [I unless marked]
 | Build with `meson setup --prefix=/usr` | Yes | Yes | Needs nothing else ([V] on Fedora Asahi, from pgs-scan, 2026-11-04), but installs files the package manager doesn't know about into `/usr`, where a later Aravis package could overwrite them. |
 | A packaged Aravis (COPR, or `dnf search aravis`) | Yes | Yes | Installs to `/usr` and is managed by `dnf`; depends on a third-party repository and its version. |
 
-**Building PyGObject on Fedora.** pip builds both pycairo and PyGObject from source, so they need the headers of the venv's Python and of cairo, GLib and gobject-introspection. On a fresh Fedora machine with Python 3.14, this set let both build (use `python3.12-devel` instead for a 3.12 venv): [V for the set, 2026-10-23]
-
-```bash
-sudo dnf install gcc pkgconf-pkg-config python3-devel cairo-devel cairo-gobject-devel gobject-introspection-devel
-pip install pycairo && pip install PyGObject
-```
+**Building PyGObject on Fedora.** pip builds both pycairo and PyGObject from source, so they need the headers of the venv's Python and of cairo, GLib and gobject-introspection. On a fresh Fedora machine with Python 3.14, this set let both build: `gcc`, `pkgconf-pkg-config`, `python3-devel` (`python3.12-devel` for a 3.12 venv), `cairo-devel`, `cairo-gobject-devel` and `gobject-introspection-devel`. [V for the set, 2026-10-23] Setup steps: [Fedora](../setup/fedora.md#aravis).
 
 Which of these were strictly needed wasn't isolated. Another Fedora machine built them without the step, probably because earlier builds had already installed the packages. Without the Python headers, pycairo's meson build fails saying it can't find Python. [V for the symptom; I for which packages]
 
-Then install the udev rule and raise usbfs memory as below.
+Then the machine needs the udev rules and more usbfs memory, below ([machine prep](../setup/fedora.md#machine-prep)).
 
 ### udev rule
 - Upstream ships an **example** file **`src/aravis.rules`**. It is **not installed** by meson, and the docs tell you to copy it into `/etc/udev/rules.d/`. [V] (`src/meson.build` has no rules install; `docs/reference/aravis/usb.md`)
@@ -663,14 +639,15 @@ Then install the udev rule and raise usbfs memory as below.
   ```
   SUBSYSTEM=="usb", ATTRS{bDeviceClass}=="ef", ATTRS{bDeviceSubClass}=="02", ATTRS{bDeviceProtocol}=="01", ENV{ID_USB_INTERFACES}=="*:ef0500:*", MODE="0666"
   ```
-- Suggested install: `sudo cp aravis.rules /etc/udev/rules.d/70-aravis.rules && sudo udevadm control --reload-rules && sudo udevadm trigger`. The file name is up to you. [I]
+- The package ships its own rules file instead, which `el-devices setup install-rules` writes to `/etc/udev/rules.d/70-educelab-devices.rules`. It matches the same vendor IDs as `aravis.rules`, plus Acroname, Nikon and the Brother PT-1950/1960. Setup steps: [Fedora](../setup/fedora.md#machine-prep), [Ubuntu](../setup/ubuntu.md#machine-prep).
 - IDS peak ships its own rule and an `ids_install_udev_rule.sh` in `share/ids-peak/scripts`. [V] (IDS peak Linux readme)
 - **A missing rule hides cameras silently.** Aravis skips a USB device it can't open, logging only `Failed to open USB device` (`arvuvinterface.c`). On Fedora with Aravis built from source, `arv-tool-0.8` listed the IDS camera, which IDS peak's rule covers, but none of the FLIR cameras. Installing `aravis.rules` made them appear. [V 2026-10-23]
 
 ### usbfs memory
 - The Linux kernel's default `usbfs_memory_mb` is **16 MB**. Aravis' USB stream code comments: "The kernel USB memory buffer limit has been reached (default 16MBytes) ... `sudo modprobe usbcore usbfs_memory_mb=1000`". [V] (`src/arvuvstream.c`)
 - IDS gives the same advice for high-resolution cameras: `echo 1000 > /sys/module/usbcore/parameters/usbfs_memory_mb`, made persistent with `ids_set_usb_mem_size.sh`. [V] (IDS peak 26.06 Linux readme)
-- A 20 MP Mono8 frame is about 20 MB, which is already larger than 16 MB. **Set it to 1000** (or 0 for unlimited) through a kernel command-line option or `/etc/modprobe.d`. [I]
+- A 20 MP Mono8 frame is about 20 MB, which is already larger than 16 MB. **Set it to 1000** (or 0 for unlimited). On Fedora at the default, the CM3-U3-50S5M three-camera test got only incomplete frames, and 1000 fixed it ([2026-10-23](#2026-10-23-linux-fedora-aravis)). [V]
+- `el-devices setup install-rules` sets it now and at every boot, through `/etc/tmpfiles.d/educelab-devices-usbfs.conf` ([Fedora](../setup/fedora.md#machine-prep), [Ubuntu](../setup/ubuntu.md#machine-prep)). A kernel command-line option or `/etc/modprobe.d` would also work. [I]
 - Aravis' maximum USB transfer size is 1 MiB per transfer (`ARV_UV_STREAM_MAXIMUM_TRANSFER_SIZE`). It is configurable from 0.9.0. [V]
 
 ---
@@ -795,16 +772,20 @@ stream.get_info_uint64_by_name("n_underruns")
 - **Platforms:** Windows 10/11 64-bit, and Linux x86-64 and arm64 (tested on Ubuntu 26.04 and 25.10, Debian 12 and 13, Jetson and Raspberry Pi OS). There is **no macOS build**. [V]
 
 ### Linux
-- Install from the IDS apt repo, which needs IDS webstore credentials in `/etc/apt/auth.conf.d/`: `deb [signed-by=/etc/apt/keyrings/ids-archive-keyring.gpg] https://repo.ids-imaging.com/ubuntu noble main`, then `sudo apt install ids-peak`. The other route is the `ids-peak_<ver>_<arch>.tgz` archive. [V] (26.06 readme)
+Setup steps: [Fedora](../setup/fedora.md#gentl) (archive), [Ubuntu](../setup/ubuntu.md#gentl).
+
+- Two routes: the IDS apt repo, or the `ids-peak_<ver>_<arch>.tgz` archive. The repo needs IDS webstore credentials in `/etc/apt/auth.conf.d/`, and its source line is `deb [signed-by=/etc/apt/keyrings/ids-archive-keyring.gpg] https://repo.ids-imaging.com/ubuntu noble main`; the package is `ids-peak`. [V] (26.06 readme)
 - **CTI files** are `ids_u3vgentl.cti`, `ids_gevgentl.cti` and, with the uEye TL, `ids_ueyegentl.cti`. The archive layout is `<root>/lib/<arch>/ids-peak/cti/` in 26.06. Older archives used `lib/ids/cti`. [V] (readme file tree)
 - The Debian package "has the same structure" under `/usr`. Community reports give `/usr/lib/ids/cti` (CVB forum, ids-peak 2.17; several GitHub repos). [I] Confirm with `dpkg -L ids-peak-u3v-gentl 2>/dev/null | grep cti` or `find /usr -name 'ids_u3vgentl.cti'`.
-- **`GENICAM_GENTL64_PATH`:** for the archive, IDS's start scripts and CMake-generated scripts set it to the `cti` dir. The readme tells you to set it yourself for your own programs: `GENICAM_GENTL64_PATH=$GENICAM_GENTL64_PATH:/opt/ids_peak_<ver>_<arch>/lib/<arch>/ids-peak/cti`. [V] One user reports the Debian package updating it to `/usr/lib/ids/cti`. [I] (https://forum.commonvisionblox.com/t/camera-access-chunk-data-access-with-ids-camera/2437)
+- **`GENICAM_GENTL64_PATH`:** for the archive, IDS's start scripts and CMake-generated scripts set it to the `cti` dir. The readme tells you to set it yourself for your own programs: `GENICAM_GENTL64_PATH=$GENICAM_GENTL64_PATH:/opt/ids_peak_<ver>_<arch>/lib/<arch>/ids-peak/cti`. [V] One user reports the Debian package updating it to `/usr/lib/ids/cti`. [I] (https://forum.commonvisionblox.com/t/camera-access-chunk-data-access-with-ids-camera/2437) The archive's `cti` folder also holds IDS's proxy producer, which broke opening on Fedora, so name `ids_u3vgentl.cti` itself instead ([IDS's proxy producer](#2026-10-22-linux-fedora-on-asahi-arm64-gentl-and-aravis)). [V]
 - The archive also needs `LD_LIBRARY_PATH` for IDS libs. Scripts in `share/ids-peak/scripts` cover the udev rule (`ids_install_udev_rule.sh`) and usbfs (`ids_set_usb_mem_size.sh`). [V]
 
 ### Windows
+Setup steps: [Windows](../setup/windows.md#gentl). IDS's producer ran on Windows on 2026-10-23 ([ids-u3-36p0xcp.md](ids-u3-36p0xcp.md#last-run)).
+
 - The installer offers runtime, standard and extended setups. All of them include "USB3 Vision camera drivers" and the **U3VK** transport layer, described as "GenTL Producer for IDS USB3 Vision cameras ... **including a driver** to improve USB performance". [V] (26.06 Windows readme)
 - **CTI path:** `C:\Program Files\IDS\ids_peak\ids_u3vgentl\64\ids_u3vgentlk.cti`. [V] IDS's own `ids-imaging/ids-peak-examples` repo prints this key (csharp/Reconnect/README.md), and it matches other users' DLL dumps.
-- The installer adds the producer dir to `GENICAM_GENTL64_PATH`. [I] This is the GenTL convention, and the readme says the Proxy Producer "registers ... by adding its path to GENICAM_GENTL64_PATH". Verify with `echo %GENICAM_GENTL64_PATH%`.
+- The installer adds the producer dir to `GENICAM_GENTL64_PATH`. [I] This is the GenTL convention, and the readme says the Proxy Producer "registers ... by adding its path to GENICAM_GENTL64_PATH". How the Windows rig's variable was set wasn't recorded.
 
 ### Non-IDS cameras on IDS's producer
 - **No.** The IDS peak 2.0 release notes state that IDS peak "does not allow the use of third party cameras in combination with IDS transport layers". They also say third-party TLs aren't shown, because vendors lock functions or interpret GenTL differently. IDS peak 1.3 was the last version where third-party products could be used. [V via search-result excerpts of en.ids-imaging.com and ids-imaging.us release notes 1.3 and 2.0; the pages are behind Cloudflare and couldn't be fetched directly]

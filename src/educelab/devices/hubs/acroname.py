@@ -402,8 +402,8 @@ class AcronameHub(Hub):
             return CommandRejected(message)
         if code == _PERMISSION:
             return DeviceError(
-                f"{message}. On Linux, install Acroname's udev rules; see "
-                f"{HARDWARE_DOC}."
+                f"{message}. On Linux, install the udev rules with "
+                f"`el-devices setup install-rules`; see {HARDWARE_DOC}."
             )
         return DeviceError(message)
 

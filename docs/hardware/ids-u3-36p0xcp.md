@@ -1,6 +1,6 @@
 # IDS U3-36P0XCP-M-GL (uEye XCP, USB3 Vision)
 
-The lab's first USB3 Vision camera that isn't a FLIR. It is driven by the generic GenICam drivers: `AravisCamera` (`educelab.devices.cameras.aravis`) and `GenTLCamera` (`educelab.devices.cameras.gentl`). How those drivers work, how to install their libraries, and what they add on top of Aravis and GenTL is in [usb3-vision.md](usb3-vision.md). This doc covers the camera.
+The lab's first USB3 Vision camera that isn't a FLIR. It is driven by the generic GenICam drivers: `AravisCamera` (`educelab.devices.cameras.aravis`) and `GenTLCamera` (`educelab.devices.cameras.gentl`). How those drivers work and what they add on top of Aravis and GenTL is in [usb3-vision.md](usb3-vision.md); the steps to install their libraries are in the [setup guides](../setup/index.md). This doc covers the camera.
 
 Everything here was observed on one unit (serial `4110091493`, firmware `3.90.27889`) on the lab Mac (macOS 27, arm64) through Aravis 0.8.36, on 2026-10-22, unless marked otherwise. See the [README](README.md#how-sure-we-are) for what **verified**, **assumed** and **unknown** mean.
 
@@ -13,11 +13,11 @@ Everything here was observed on one unit (serial `4110091493`, firmware `3.90.27
 
 ## Transport
 
-- **Aravis** works on macOS. On Linux it got only incomplete frames ([Aravis on Linux](#aravis-on-linux)). IDS's GenTL producer, part of IDS peak, has no macOS build, so on the lab Mac Aravis is the only option. Verified (no macOS build, per IDS's readmes).
-- **GenTL** through IDS peak's `ids_u3vgentl.cti` works on Linux, untimed (see [GenTL on Linux](#gentl-on-linux)), and is untried on Windows. IDS's producer opens only IDS cameras, and on Windows IDS's kernel driver claims the camera, so Aravis can't open it there. See [usb3-vision.md](usb3-vision.md#backends).
+- **Aravis** works on macOS, and on Linux in async USB mode (22 passed, 2 skipped on Fedora; in sync mode it got only incomplete frames, see [Aravis on Linux](#aravis-on-linux)). IDS's GenTL producer, part of IDS peak, has no macOS build, so on the lab Mac Aravis is the only option. Verified (no macOS build, per IDS's readmes).
+- **GenTL** through IDS peak's producer works, untimed, on Linux (`ids_u3vgentl.cti`, see [GenTL on Linux](#gentl-on-linux)) and on Windows (`ids_u3vgentlk.cti`, 17 passed, 7 skipped, 2026-10-23; see [Last run](#last-run)). IDS's producer opens only IDS cameras, and on Windows IDS's kernel driver claims the camera, so Aravis can't open it there. See [usb3-vision.md](usb3-vision.md#backends).
 - **No timestamp through GenTL.** genicam's buffers carry no host arrival time, and this camera has no timestamp latch, so `GenTLCamera` can't relate frames to host time and refuses `not_before` on it. Verified on Linux: every `not_before` capture was refused.
 - **USB 3 only.** IDS's readme says uEye XCP models don't work on USB 2.0. Assumed (IDS readme).
-- **Linux.** Raise usbfs memory (`usbfs_memory_mb=1000`): one Mono8 frame is 19.6 MB, more than the kernel's 16 MB default. See [usb3-vision.md](usb3-vision.md#usbfs-memory). Assumed.
+- **Linux.** usbfs memory must be raised (`usbfs_memory_mb=1000`): one Mono8 frame is 19.6 MB, more than the kernel's 16 MB default. At the default, CM3-U3-50S5Ms got only incomplete frames on Fedora, and 1000 fixed it (verified, [usb3-vision.md](usb3-vision.md#usbfs-memory)); on this camera it's assumed. Setup steps: [Fedora](../setup/fedora.md#machine-prep), [Ubuntu](../setup/ubuntu.md#machine-prep).
 
 ### GenTL on Linux
 

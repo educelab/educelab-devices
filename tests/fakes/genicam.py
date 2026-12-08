@@ -16,7 +16,7 @@ pixels are overwritten, so arrays used without a copy show garbage.
 import math
 import time
 from collections import deque
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Literal
 
@@ -205,8 +205,17 @@ def cm3_31s4c(
     options.setdefault("without", ("DeviceLinkSpeed",))
     options.setdefault("color_filter", "BayerRG")
     options.setdefault("white_balance", True)
+    processed = [f for f in CM3_31S4C_FORMATS if not f.startswith("Bayer")]
+    options.setdefault("sharpness", processed)
     options.setdefault(
-        "sharpness", [f for f in CM3_31S4C_FORMATS if not f.startswith("Bayer")]
+        "processing",
+        {
+            "gamma": processed,
+            "sharpness": processed,
+            "color": [f for f in processed if not f.startswith("Mono")],
+            "lut": [f for f in processed if f == "Mono8" or not f.startswith("Mono")],
+            "defect": CM3_31S4C_FORMATS,
+        },
     )
     if options.get("black_level") is True:
         options["black_level"] = "percent"
@@ -227,7 +236,12 @@ def cm3_50s5m(
     options.setdefault("firmware", "1.12.3.00")
     options.setdefault("usb_speed", "SuperSpeed")
     options.setdefault("without", ("DeviceLinkSpeed",))
-    options.setdefault("sharpness", True)
+    deeper = ("Mono12Packed", "Mono12p", "Mono16")
+    options.setdefault("sharpness", deeper)
+    options.setdefault(
+        "processing",
+        {"gamma": deeper, "sharpness": deeper, "defect": CM3_50S5M_FORMATS},
+    )
     if options.get("black_level") is True:
         options["black_level"] = "percent"
     return FakeCamera(
@@ -391,6 +405,15 @@ class FakeCamera:
             ceiling in each state, cut silently as the camera does, and its
             known faults. Replaces ``rate_auto``, ``rate_caps_exposure`` and
             ``limit_shrinks``.
+        processing: The CM3's processing nodes, by group, each with the formats
+            that offer it (spinnaker.md, Color): ``"gamma"`` (``GammaEnabled``,
+            off, and ``Gamma``), ``"sharpness"`` (``SharpnessAuto``, on
+            ``Continuous``, and ``Sharpness``; ``sharpness`` adds the switch),
+            ``"color"`` (``HueEnabled``, off, ``SaturationEnabled``, on, and
+            their values), ``"lut"`` (``LUTEnable``, off) and ``"defect"``
+            (``pgrDefectPixelCorrectionEnable``, off). A value is writable only
+            while its switches allow; a format change resets nothing, but auto
+            sharpness picks again. The model factories add their own.
         black_level: Add ``BlackLevel`` and a pedestal in scene frames, as the
             probe measured it (spinnaker.md, ids-u3-36p0xcp.md). ``"percent"``
             is the CM3's: a percentage of each format's range, opening at
@@ -448,6 +471,7 @@ class FakeCamera:
         sharpness: bool | Iterable[str] = False,
         color_filter: str | None = None,
         white_balance: bool = False,
+        processing: Mapping[str, Iterable[str]] | None = None,
         black_level: str | None = None,
         timing: "Timing | None" = None,
         scene: float | npt.NDArray[Any] | None = None,
@@ -726,6 +750,10 @@ class FakeCamera:
                     selector="BalanceRatioSelector",
                 ),
             ]
+        if processing:
+            nodes += self._processing_nodes(
+                {group: frozenset(fmts) for group, fmts in processing.items()}
+            )
         if black_level == "percent":
             nodes.append(Node("BlackLevel", "float", 5.859375, 0.0, 12.4755859375))
         elif black_level == "counts":
@@ -778,6 +806,90 @@ class FakeCamera:
 
     def __repr__(self) -> str:
         return f"<FakeCamera {self.serial}>"
+
+    def _processing_nodes(self, groups: Mapping[str, frozenset[str]]) -> list[Node]:
+        def gated(group: str, *switches: tuple[str, Any]) -> Callable[[], Access]:
+            def found() -> Access:
+                if self.get("PixelFormat") not in groups[group]:
+                    return "NA"
+                on = all(self.get(name) == want for name, want in switches)
+                return "RW" if on else "RO"
+
+            return found
+
+        def offered(group: str) -> Callable[[], Access]:
+            return gated(group)
+
+        nodes: list[Node] = []
+        if "gamma" in groups:
+            nodes += [
+                Node("GammaEnabled", "bool", False, access=offered("gamma")),
+                Node(
+                    "Gamma",
+                    "float",
+                    1.0,
+                    0.5,
+                    3.9990234375,
+                    access=gated("gamma", ("GammaEnabled", True)),
+                ),
+            ]
+        if "sharpness" in groups:
+            switches = (("SharpnessEnabled", True), ("SharpnessAuto", "Off"))
+            nodes += [
+                Node(
+                    "SharpnessAuto",
+                    "enum",
+                    "Continuous",
+                    entries=("Off", "Once", "Continuous"),
+                    access=gated("sharpness", ("SharpnessEnabled", True)),
+                ),
+                Node(
+                    "Sharpness",
+                    "int",
+                    self._picked_sharpness(),
+                    0,
+                    4095,
+                    access=gated("sharpness", *switches),
+                ),
+            ]
+        if "color" in groups:
+            nodes += [
+                Node("HueEnabled", "bool", False, access=offered("color")),
+                Node(
+                    "Hue",
+                    "float",
+                    0.0,
+                    -180.0,
+                    180.0,
+                    access=gated("color", ("HueEnabled", True)),
+                ),
+                Node("SaturationEnabled", "bool", True, access=offered("color")),
+                Node(
+                    "Saturation",
+                    "float",
+                    100.0,
+                    0.0,
+                    399.90234375,
+                    access=gated("color", ("SaturationEnabled", True)),
+                ),
+            ]
+        if "lut" in groups:
+            nodes.append(Node("LUTEnable", "bool", False, access=offered("lut")))
+        if "defect" in groups:
+            nodes.append(
+                Node(
+                    "pgrDefectPixelCorrectionEnable",
+                    "bool",
+                    False,
+                    access=offered("defect"),
+                )
+            )
+        return nodes
+
+    def _picked_sharpness(self) -> int:
+        """What auto sharpness settles on in the current format (made up)."""
+        fmt = self.nodes["PixelFormat"].value if hasattr(self, "nodes") else ""
+        return 1024 if fmt.endswith("16") else 1449
 
     @property
     def width(self) -> int:
@@ -899,6 +1011,12 @@ class FakeCamera:
             self._decimate(name, value)
         if name in ("Width", "Height", "OffsetX", "OffsetY") or name.startswith("Dec"):
             self._fit_geometry()
+        if (
+            name == "PixelFormat"
+            and self.has("SharpnessAuto")
+            and self.get("SharpnessAuto") == "Continuous"
+        ):
+            self.nodes["Sharpness"].value = self._picked_sharpness()
         if name == "PixelFormat" and self.limit_shrinks:
             limit = self.nodes["DeviceLinkThroughputLimit"]
             limit.maximum = limit.value = self.THROUGHPUT_MAX

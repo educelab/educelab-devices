@@ -235,3 +235,114 @@ def test_a_fake_has_no_black_level_unless_asked():
     camera.open()
     assert not camera.has("BlackLevel")
     assert dark(camera, "Mono16").flat[0] == 0
+
+
+# --- On-camera processing (camera-processing_20261207 probe) ------------------
+
+
+def offered(camera: FakeCamera, pixel_format: str) -> set[str]:
+    """The processing nodes available in a format."""
+    camera.write("PixelFormat", pixel_format)
+    names = (
+        "GammaEnabled",
+        "SharpnessEnabled",
+        "HueEnabled",
+        "SaturationEnabled",
+        "LUTEnable",
+        "pgrDefectPixelCorrectionEnable",
+    )
+    return {n for n in names if camera.has(n) and camera.access(n) != "NA"}
+
+
+def test_a_31s4c_offers_processing_by_format():
+    camera = cm3_31s4c()
+    camera.open()
+    mono = {"GammaEnabled", "SharpnessEnabled", "LUTEnable"}
+    color = mono | {"HueEnabled", "SaturationEnabled"}
+    defect = {"pgrDefectPixelCorrectionEnable"}
+    assert offered(camera, "Mono8") == mono | defect
+    assert offered(camera, "Mono16") == mono - {"LUTEnable"} | defect
+    assert offered(camera, "RGB8") == color | defect
+    assert offered(camera, "YCbCr8_CbYCr") == color | defect
+    assert offered(camera, "BayerRG16") == defect
+
+
+def test_a_50s5m_processes_only_its_deeper_mono_formats():
+    camera = cm3_50s5m()
+    camera.open()
+    defect = {"pgrDefectPixelCorrectionEnable"}
+    assert offered(camera, "Mono8") == defect
+    for fmt in ("Mono12Packed", "Mono12p", "Mono16"):
+        assert offered(camera, fmt) == {"GammaEnabled", "SharpnessEnabled"} | defect
+
+
+def test_processing_opens_as_the_probe_found_it():
+    camera = cm3_31s4c()
+    camera.open()
+    camera.write("PixelFormat", "RGB8")
+    found = {
+        n: camera.get(n)
+        for n in (
+            "GammaEnabled",
+            "HueEnabled",
+            "SaturationEnabled",
+            "Saturation",
+            "SharpnessEnabled",
+            "SharpnessAuto",
+            "LUTEnable",
+            "pgrDefectPixelCorrectionEnable",
+        )
+    }
+    assert found == {
+        "GammaEnabled": False,
+        "HueEnabled": False,
+        "SaturationEnabled": True,
+        "Saturation": 100.0,
+        "SharpnessEnabled": True,
+        "SharpnessAuto": "Continuous",
+        "LUTEnable": False,
+        "pgrDefectPixelCorrectionEnable": False,
+    }
+
+
+@pytest.mark.parametrize(
+    ("value", "switches"),
+    [
+        ("Gamma", {"GammaEnabled": True}),
+        ("Hue", {"HueEnabled": True}),
+        ("Saturation", {"SaturationEnabled": True}),
+        ("Sharpness", {"SharpnessEnabled": True, "SharpnessAuto": "Off"}),
+    ],
+)
+def test_a_processing_value_is_writable_only_while_its_switches_allow(value, switches):
+    camera = cm3_31s4c()
+    camera.open()
+    camera.write("PixelFormat", "RGB8")
+    for name, on in switches.items():
+        off = "Continuous" if isinstance(on, str) else not on
+        camera.write(name, off)
+        assert camera.access(value) == "RO", name
+        camera.write(name, on)
+    assert camera.access(value) == "RW"
+
+
+def test_a_format_change_resets_no_processing_value():
+    camera = cm3_31s4c()
+    camera.open()
+    camera.write("PixelFormat", "RGB8")
+    camera.write("SharpnessAuto", "Off")
+    camera.write("GammaEnabled", True)
+    camera.write("Gamma", 2.0)
+    camera.write("Sharpness", 2048)
+    camera.write("PixelFormat", "Mono8")
+    camera.write("PixelFormat", "RGB8")
+    assert (camera.get("Gamma"), camera.get("Sharpness")) == (2.0, 2048)
+
+
+def test_auto_sharpness_picks_again_after_a_format_change():
+    camera = cm3_31s4c()
+    camera.open()
+    camera.write("PixelFormat", "RGB8")
+    before = camera.get("Sharpness")
+    camera.write("PixelFormat", "Mono16")
+    assert camera.get("Sharpness") != before

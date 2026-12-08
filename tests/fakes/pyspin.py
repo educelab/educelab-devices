@@ -100,9 +100,16 @@ _STREAM_BUFFER_MODES = (
 NODE_MAP_ONLY = frozenset(
     {
         "AcquisitionFrameRateAuto",
+        "GammaEnabled",
+        "HueEnabled",
+        "Hue",
+        "SaturationEnabled",
+        "SharpnessAuto",
         "SharpnessEnabled",
+        "Sharpness",
         "TransmitFailureCount",
         "USB3LinkRecoveryCount",
+        "pgrDefectPixelCorrectionEnable",
     }
 )
 # Enum entry constants PySpin defines, e.g. PySpin.TriggerMode_On.

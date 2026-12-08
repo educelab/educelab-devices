@@ -172,7 +172,7 @@ each capture. Phase 3 should make it `None` when gamma or a LUT changes levels.
 
 ## Phase 3: Processing settings
 
-- [ ] Task 3.1: Fake: the processing nodes, with the couplings and resets the probe
+- [x] Task 3.1: Fake: the processing nodes, with the couplings and resets the probe
   found.
 - [ ] Task 3.2: Settings and their metadata recording; measure the cost per capture.
 - [ ] Task 3.3: If needed: keep the app's values across a `pixel_format` change (#47's

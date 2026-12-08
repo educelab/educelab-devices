@@ -554,8 +554,9 @@ class GenICamCamera(FrameCamera):
         # setting changes.
         self._remapped: bool | None = None
         self._processing: dict[str, SettingValue] | None = None
-        # Whether opening turned chunk mode on, so frames carry their chunks.
-        self._chunk_mode = False
+        # The chunks opening turned on, so frames carry them; empty without
+        # chunk mode.
+        self._chunk_mode: frozenset[str] = frozenset()
         self._descriptors: dict[str, _Descriptor] = {}
         self._timestamp_offset: float | None = None
         self._timestamp_source: str | None = None
@@ -750,7 +751,7 @@ class GenICamCamera(FrameCamera):
         self._descriptors = {}
         self._fixed_balance = None
         self._remapped = self._processing = None
-        self._chunk_mode = False
+        self._chunk_mode = frozenset()
         if conn is not None:
             try:
                 conn.close(exposure)
@@ -804,29 +805,38 @@ class GenICamCamera(FrameCamera):
         # the camera slowed down.
         self._timing.open()
 
-    def _enable_chunks(self) -> bool:
-        """Turn chunk mode on with `CHUNKS`, leaving the other chunks as found.
+    def _enable_chunks(self) -> frozenset[str]:
+        """Turn chunk mode on with `CHUNKS`, leaving the other chunks as found,
+        and return those on; none without chunk mode.
 
         Left on at close, like the trigger mode. Spinnaker and GenTL only take
-        it while stopped (usb3-vision.md, Chunk data). False without it.
+        it while stopped (usb3-vision.md, Chunk data).
         """
         conn = self._connection
         if not conn.is_writable("ChunkModeActive"):
-            return False
+            return frozenset()
+        enabled: set[str] = set()
         try:
             self._call(
                 "turn chunk mode on", lambda: conn.set_bool("ChunkModeActive", True)
             )
-            for name in self._enum_choices("ChunkSelector", CHUNKS):
-                self._set_enum("ChunkSelector", name)
-                self._call(
-                    f"enable the {name} chunk",
-                    lambda: conn.set_bool("ChunkEnable", True),
-                )
+            choices = self._enum_choices("ChunkSelector", CHUNKS)
         except DeviceError as exc:
             logger.warning("%r: frames won't carry chunk data: %s", self, exc)
-            return False
-        return True
+            return frozenset()
+        for name in choices:
+            try:
+                self._set_enum("ChunkSelector", name)
+                if not self._switched_on("ChunkEnable"):
+                    self._call(
+                        f"enable the {name} chunk",
+                        lambda: conn.set_bool("ChunkEnable", True),
+                    )
+            except DeviceError as exc:
+                logger.warning("%r: frames won't carry %s: %s", self, name, exc)
+                continue
+            enabled.add(name)
+        return frozenset(enabled)
 
     def _read_color_filter(self) -> str | None:
         conn, node = self._connection, "PixelColorFilter"
@@ -1147,13 +1157,15 @@ class GenICamCamera(FrameCamera):
                 if d.name not in skip and (value := d.recorded(self)) is not None
             }
             return dict(self._processing)
-        found = dict(self._processing)
+        # An auto mode first, since Once turns itself Off.
+        found = self._processing
         for name in found:
-            if found.get(f"{name}Auto", "Off") != "Off":
+            auto = found[name] if name.endswith("Auto") else found.get(f"{name}Auto")
+            if auto not in (None, "Off"):
                 value = self._descriptors[name].recorded(self)
                 if value is not None:
                     found[name] = value
-        return found
+        return dict(found)
 
     def _exposure(self) -> float | None:
         """The exposure time in seconds, or None if the camera has no such node."""
@@ -1799,14 +1811,16 @@ class GenICamCamera(FrameCamera):
         )
 
     def _chunks(self, buffer: Buffer) -> Mapping[str, float]:
-        """The frame's chunks, or none outside chunk mode or if they won't decode."""
+        """The frame's chunks among those opening turned on, or none outside
+        chunk mode or if they won't decode."""
         if not self._chunk_mode:
             return {}
         try:
-            return buffer.chunks()
+            found = buffer.chunks()
         except DeviceError as exc:
             logger.debug("%r: no chunks from a frame: %s", self, exc)
             return {}
+        return {k: v for k, v in found.items() if k in self._chunk_mode}
 
     def _exposure_of(self, end: float, exposure: float) -> float:
         """How long a frame ending at ``end`` exposed for, at most: a free-running

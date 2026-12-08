@@ -444,3 +444,9 @@ def test_a_ratio_past_full_scale_saturates():
         camera.set_setting("balance_ratio_red", 4.0)
         red = camera.capture_frame().pixels[..., 0]
         assert red.max() == 255
+
+
+@pytest.mark.parametrize("level", [-0.1, 1.5])
+def test_a_black_level_outside_full_scale_is_refused(level):
+    with pytest.raises(ValueError, match="black_level"):
+        SimulatedCamera(black_level=level)

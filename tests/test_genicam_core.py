@@ -1426,6 +1426,14 @@ def test_frames_read_a_value_auto_keeps_choosing_every_time(cm3_rgb):
     assert (metadata["Sharpness"], metadata["Saturation"]) == (1100, 100.0)
 
 
+def test_frames_follow_an_auto_that_switched_itself_off(cm3_rgb):
+    camera, fake = cm3_rgb
+    camera.set_setting("SharpnessAuto", "Once")
+    assert camera.capture_frame().metadata["SharpnessAuto"] == "Once"
+    fake.nodes["SharpnessAuto"].value = "Off"  # Once, done
+    assert camera.capture_frame().metadata["SharpnessAuto"] == "Off"
+
+
 @pytest.mark.parametrize("switch", ["GammaEnabled", "LUTEnable"])
 def test_the_black_level_is_unknown_while_levels_are_remapped(switch):
     fake = cm3_31s4c(black_level=True, auto=False)

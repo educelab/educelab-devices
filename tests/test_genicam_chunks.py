@@ -20,7 +20,13 @@ from educelab.devices.cameras.aravis import AravisCamera
 from educelab.devices.cameras.gentl import GenTLCamera
 from educelab.devices.cameras.spinnaker import SpinnakerCamera
 from fakes.aravis import FakeRepository
-from fakes.genicam import FakeBackend, FrameSpec, cm3_50s5m, ids_u3_36p
+from fakes.genicam import (
+    FakeBackend,
+    FakeCameraError,
+    FrameSpec,
+    cm3_50s5m,
+    ids_u3_36p,
+)
 from fakes.gentl import PRODUCER, FakeGenicam
 from fakes.pyspin import FakePySpin
 
@@ -87,6 +93,15 @@ def test_opening_leaves_the_other_chunks_as_found(make, sim):
     with make(sim)():
         assert sim.nodes["ChunkEnable"].value["FrameCounter"] is True
         assert sim.nodes["ChunkEnable"].value["CRC"] is False
+
+
+def test_a_chunk_that_wont_turn_on_leaves_the_rest(make, sim):
+    sim.nodes["ChunkEnable"].value["Gain"] = False
+    sim.failures["write ChunkEnable"] = FakeCameraError("access", "refused")
+    sim.nodes["ChunkEnable"].value.update(ExposureTime=True, BlackLevel=True)
+    with make(sim)() as camera:
+        frame = camera.capture_frame()
+    assert frame.metadata["black_level_source"] == "chunk"
 
 
 def test_chunk_mode_is_left_on_at_close(make, sim):

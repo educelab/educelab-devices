@@ -145,6 +145,8 @@ class SimulatedCamera(FrameCamera):
             raise ValueError(
                 f"sensor_size {sensor_size} is smaller than the frame {width}x{height}"
             )
+        if black_level is not None and not 0.0 <= black_level <= 1.0:
+            raise ValueError(f"black_level {black_level} is outside 0 to 1")
         self._width = width
         self._height = height
         self._sensor = (sensor_width, sensor_height)

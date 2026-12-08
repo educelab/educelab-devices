@@ -672,9 +672,11 @@ codes × 16).
   raw `BlackLevelCtrl_Reg` holds the same codes. Room-light frames at the shortest
   exposure show no masked rows or columns.
 
-**The driver** reports the pedestal as frame metadata `black_level` (source `"node"`):
-the percentage rule above, applied to the `BlackLevel` node at each capture, for the
-50S5M and the 31S4C only. It doesn't model the rise with gain or the clamp.
+**The driver** reports the pedestal as frame metadata `black_level`: the percentage rule
+above, applied to the frame's `BlackLevel` chunk (source `"chunk"`), or to the
+`BlackLevel` node where the frame has none (`"node"`), for the 50S5M and the 31S4C only.
+It reports `None` while gamma or a LUT is on. It doesn't model the rise with gain or the
+clamp.
 
 Verified 2026-12-08 (`19299005`, `20298452`, with lens caps, at 44–46 °C; probe
 `camera-processing_20261207`). An earlier note that 12 % gave 7552 doesn't fit: 12.48 % gave 8176 on both.

@@ -174,9 +174,20 @@ each capture. Phase 3 should make it `None` when gamma or a LUT changes levels.
 
 - [x] Task 3.1: Fake: the processing nodes, with the couplings and resets the probe
   found.
-- [ ] Task 3.2: Settings and their metadata recording; measure the cost per capture.
-- [ ] Task 3.3: If needed: keep the app's values across a `pixel_format` change (#47's
+- [x] Task 3.2: Settings and their metadata recording; measure the cost per capture.
+- [x] Task 3.3: If needed: keep the app's values across a `pixel_format` change (#47's
   piece).
+
+Phase 3 notes:
+- Settings under node names; each value read-only until its switch allows. `black_level`
+  is `None` while `GammaEnabled` or `LUTEnable` is on.
+- **Cost per capture** (fake node accesses): the first capture after a setting write
+  reads processing, 32 accesses on a 31S4C in RGB8 and 24 on a 50S5M in Mono16. After
+  that, 6: `BlackLevel` and the auto-picked `Sharpness`. At the probe's per-node times,
+  that's about 3 ms per capture through Aravis and 0.2 ms through Spinnaker and GenTL,
+  and 16 or 1 ms on the first. Phase 5 measures it on hardware.
+- Task 3.3 isn't needed (decision): settings read the camera each time, and the
+  recorded processing is read again after every setting write, a format change included.
 
 ## Phase 4: Chunk data (#56)
 

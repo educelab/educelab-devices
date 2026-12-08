@@ -595,10 +595,13 @@ except sharpening: `SaturationEnabled` on at 100, `GammaEnabled` and `HueEnabled
   - `Mono8` isn't sharpened like `Mono16`. Against a `Mono8` frame, `Mono16` with
     sharpening off came closer than with it on (sharpness index 0.0324 against 0.0365 on
     the 50S5M, Mono8 0.0328).
-- **The driver opens a camera as found,** and exposes only `SharpnessEnabled` of these
-  ([#42](https://github.com/educelab/educelab-devices/issues/42)). A camera left processed
-  by another program (e.g. SpinView) sends processed `RGB8` and YCbCr; raw Bayer is the
-  only output it can't change.
+- **The driver opens a camera as found** and offers these as settings under their node
+  names: the switches, `Gamma`, `SharpnessAuto`, `Sharpness`, `Hue`, `Saturation`,
+  `LUTEnable` and `pgrDefectPixelCorrectionEnable`. Frames record each switch, and each
+  value while its switch is on; the processing is read on the first capture after a
+  setting write, and `Sharpness` on every capture while `SharpnessAuto` is choosing it.
+  A camera left processed by another program (e.g. SpinView) sends processed `RGB8` and
+  YCbCr; raw Bayer is the only output it can't change.
 - **Which format offers which node** (31S4C and 50S5M, firmware 1.12.3.00, through
   Aravis, 2026-12-08):
   - Bayer formats offer only defect correction.
@@ -898,9 +901,9 @@ them.
   `TriggerActivation`, `TriggerOverlap`, `TriggerDelay`, and other selectors. `open()`
   sets `TriggerMode=Off`.
 - Image geometry: setting `Width` and `Height`, offsets, and binning.
-- On-camera processing: black level, saturation, gamma, hue, `SharpnessAuto` and
-  `Sharpness`, the LUT, and defect pixel correction
-  ([#42](https://github.com/educelab/educelab-devices/issues/42)); PySpin's
+- On-camera processing: writing `BlackLevel` and `BlackLevelClampingEnable`, the LUT's
+  table, `pgrDefectPixelCorrectionTestMode`, and `HueAuto` and `SaturationAuto` (which
+  offer only `Off`); PySpin's
   `ImageProcessor` conversions; and `YCbCr411_8_CbYYCrYY`
   ([#43](https://github.com/educelab/educelab-devices/issues/43)).
 - Buffer handling other than newest-only, single-frame or multi-frame acquisition,

@@ -358,8 +358,7 @@ canonical settings they offer `TRIGGER` (`"Off"` or `"Software"`, where each cap
 fires a software trigger), `THROUGHPUT_LIMIT` in MB/s (`None` while the camera's limit is
 off), `FRAME_RATE` in Hz or `AUTO` on the models whose rate behavior was verified
 ([exposure.md](exposure.md)), the camera's auto modes by their native names (`ExposureAuto`, `GainAuto`), the
-camera's on-board sharpening as `SharpnessEnabled` (`True` or `False`, while the camera
-offers it, which can depend on the pixel format), white balance on color cameras as
+camera's on-board processing under its native names (below), white balance on color cameras as
 `BalanceWhiteAuto` (`Off` or `Continuous`) with `balance_ratio_red` and
 `balance_ratio_blue` (gains relative to green, writable while `BalanceWhiteAuto` is
 `Off`), and
@@ -371,6 +370,17 @@ on cameras that only name it. Settings that a camera offers only in some pixel f
 record the white balance in their metadata, under the same names. The sensor's mosaic
 is `camera.color_filter` in any format, or `None` on a mono sensor; a frame's
 `color_filter` names it only when the frame is in a Bayer format.
+
+On-camera processing is offered where the camera has it, under the node names, each
+only in the pixel formats that offer it: `GammaEnabled` and `Gamma`, `SharpnessEnabled`,
+`SharpnessAuto` and `Sharpness`, `HueEnabled` and `Hue` (degrees), `SaturationEnabled`
+and `Saturation` (%), `LUTEnable`, and `pgrDefectPixelCorrectionEnable`. A value is
+read-only until its switch allows a write: `Gamma` needs `GammaEnabled`, `Hue` and
+`Saturation` theirs, and `Sharpness` needs `SharpnessEnabled` on and `SharpnessAuto`
+`Off`. Frames record each switch, and each value while its switch is on. A
+`pixel_format` change doesn't reset them on the measured CM3s, but settings are read
+from the camera each time, so read them again after one. While gamma or a LUT is on,
+`black_level` is `None`. The LUT's table can't be set through the driver.
 
 Cameras open as they're found: the driver changes only what it must to stream (the
 trigger and the region of interest, and a pixel format it can't shape), and leaves
@@ -469,6 +479,7 @@ A frame's `metadata` holds:
 | `bit_depth` | Bits per pixel value in the pixel format |
 | `full_scale` | The value saturated pixels read, so clipping is `pixels >= full_scale`: `2**bit_depth - 1`, or less where the camera saturates lower (65504 for the CM3's `Mono16`) |
 | `black_level` | What a dark pixel reads in the frame's format (3840 for a CM3's `Mono16` as it opens), or `None` if the camera doesn't know |
+| `GammaEnabled`, `Gamma`, `SharpnessEnabled`, `SharpnessAuto`, `Sharpness`, `HueEnabled`, `Hue`, `SaturationEnabled`, `Saturation`, `LUTEnable`, `pgrDefectPixelCorrectionEnable` | On-camera processing, where the camera offers it in the frame's format: each switch, and each value while its switch is on |
 | `black_level_source` | Where `black_level` came from: `"node"` (the camera's `BlackLevel` setting, through a rule measured for its model), `"simulated"`, or `None` |
 | `device_timestamp_ns` | The camera's own timestamp counter, which marks the end of exposure; `frame.timestamp` is the start, in host time |
 | `frame_id` | The camera's frame counter |

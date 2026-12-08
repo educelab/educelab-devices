@@ -45,12 +45,27 @@ from fakes.genicam import (
     FakeCameraError,
     FakeFrame,
     FrameSpec,
+    cm3_31s4c,
     cm3_50s5m,
     ids_u3_36p,
 )
 from fakes.timing import CM3_50S5M_TIMING
 
 MONO = "4108000001"
+# The CM3's on-camera processing settings (spinnaker.md, Color).
+PROCESSING = (
+    "GammaEnabled",
+    "Gamma",
+    "SharpnessEnabled",
+    "SharpnessAuto",
+    "Sharpness",
+    "HueEnabled",
+    "Hue",
+    "SaturationEnabled",
+    "Saturation",
+    "LUTEnable",
+    "pgrDefectPixelCorrectionEnable",
+)
 COLOR = "4108000002"
 MB = 1_000_000
 
@@ -1318,6 +1333,112 @@ def test_sharpening_is_offered_where_the_camera_has_it_and_left_as_found():
         camera.set_setting("SharpnessEnabled", False)
         assert fake.get("SharpnessEnabled") is False
         assert camera.setting("SharpnessEnabled").value is False
+
+
+@pytest.fixture
+def cm3_rgb():
+    """An open CM3-U3-31S4C in RGB8, with its processing as found."""
+    fake = cm3_31s4c(auto=False)
+    with GenICamCamera(fake.serial, FakeBackend([fake])) as camera:
+        camera.set_setting(PIXEL_FORMAT, "RGB8")
+        yield camera, fake
+
+
+def test_processing_is_offered_under_its_native_names(cm3_rgb):
+    camera, _ = cm3_rgb
+    found = camera.settings()
+    assert {n: found[n].value for n in PROCESSING} == {
+        "GammaEnabled": False,
+        "Gamma": 1.0,
+        "SharpnessEnabled": True,
+        "SharpnessAuto": "Continuous",
+        "Sharpness": 1449,
+        "HueEnabled": False,
+        "Hue": 0.0,
+        "SaturationEnabled": True,
+        "Saturation": 100.0,
+        "LUTEnable": False,
+        "pgrDefectPixelCorrectionEnable": False,
+    }
+    assert (found["Gamma"].minimum, found["Gamma"].maximum) == (0.5, 3.9990234375)
+    assert (found["Hue"].unit, found["Saturation"].unit) == ("deg", "%")
+    assert found["SharpnessAuto"].choices == ("Off", "Once", "Continuous")
+    assert (found["Sharpness"].minimum, found["Sharpness"].maximum) == (0, 4095)
+
+
+def test_a_processing_value_is_read_only_until_its_switch_allows(cm3_rgb):
+    camera, fake = cm3_rgb
+    for value, switches in (
+        ("Gamma", {"GammaEnabled": True}),
+        ("Hue", {"HueEnabled": True}),
+        ("Sharpness", {"SharpnessAuto": "Off"}),
+    ):
+        assert camera.setting(value).read_only, value
+        with pytest.raises(ValueError, match="read-only"):
+            camera.set_setting(value, camera.setting(value).value)
+        for name, on in switches.items():
+            camera.set_setting(name, on)
+        assert not camera.setting(value).read_only, value
+    camera.set_setting("Gamma", 2.0)
+    camera.set_setting("Sharpness", 2048)
+    assert (fake.get("Gamma"), fake.get("Sharpness")) == (2.0, 2048)
+
+
+def test_processing_follows_the_pixel_format(cm3_rgb):
+    camera, _ = cm3_rgb
+    camera.set_setting(PIXEL_FORMAT, "Mono16")
+    assert {"Hue", "Saturation", "LUTEnable"}.isdisjoint(camera.settings())
+    # Auto sharpening picked again for the new format; the setting reads it.
+    assert camera.setting("Sharpness").value == 1024
+    camera.set_setting(PIXEL_FORMAT, "BayerRG8")
+    assert [n for n in PROCESSING if n in camera.settings()] == [
+        "pgrDefectPixelCorrectionEnable"
+    ]
+
+
+def test_frames_record_the_processing_they_went_through(cm3_rgb):
+    camera, _ = cm3_rgb
+    recorded = {
+        k: v for k, v in camera.capture_frame().metadata.items() if k in PROCESSING
+    }
+    # Values are recorded only while their switch is on.
+    assert recorded == {
+        "GammaEnabled": False,
+        "SharpnessEnabled": True,
+        "SharpnessAuto": "Continuous",
+        "Sharpness": 1449,
+        "HueEnabled": False,
+        "SaturationEnabled": True,
+        "Saturation": 100.0,
+        "LUTEnable": False,
+        "pgrDefectPixelCorrectionEnable": False,
+    }
+    camera.set_setting("GammaEnabled", True)
+    assert camera.capture_frame().metadata["Gamma"] == 1.0
+
+
+def test_frames_read_a_value_auto_keeps_choosing_every_time(cm3_rgb):
+    camera, fake = cm3_rgb
+    camera.capture_frame()
+    fake.nodes["Sharpness"].value = 1100  # the camera's auto picked again
+    fake.nodes["Saturation"].value = 150.0  # not auto: read once per write
+    metadata = camera.capture_frame().metadata
+    assert (metadata["Sharpness"], metadata["Saturation"]) == (1100, 100.0)
+
+
+@pytest.mark.parametrize("switch", ["GammaEnabled", "LUTEnable"])
+def test_the_black_level_is_unknown_while_levels_are_remapped(switch):
+    fake = cm3_31s4c(black_level=True, auto=False)
+    with GenICamCamera(fake.serial, FakeBackend([fake])) as camera:
+        camera.set_setting(PIXEL_FORMAT, "Mono8")
+        assert camera.capture_frame().metadata["black_level"] == 15
+        camera.set_setting(switch, True)
+        assert camera.capture_frame().metadata["black_level"] is None
+        camera.start_preview()
+        assert camera.preview_frame().black_level is None
+        camera.stop_preview()
+        camera.set_setting(switch, False)
+        assert camera.capture_frame().metadata["black_level"] == 15
 
 
 def test_a_camera_without_sharpening_offers_no_such_setting(camera):

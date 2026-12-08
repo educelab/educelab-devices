@@ -67,6 +67,7 @@ ENUMS = {
     "AcquisitionFrameRateAuto": ("Off", "Continuous"),
     "BalanceWhiteAuto": ("Off", "Once", "Continuous"),
     "BalanceRatioSelector": ("Red", "Blue"),
+    "SharpnessAuto": ("Off", "Once", "Continuous"),
     "PixelColorFilter": ("None", "BayerRG", "BayerGB", "BayerGR", "BayerBG"),
     "U3VCurrentSpeed": ("LowSpeed", "FullSpeed", "HighSpeed", "SuperSpeed"),
 }

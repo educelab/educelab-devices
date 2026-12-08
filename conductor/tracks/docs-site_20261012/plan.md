@@ -17,15 +17,17 @@ Collect every setup step that exists today and settle the spec's open questions.
 
 - [x] Task 1.1: Inventory the setup steps for each backend and OS from `README.md`, `docs/guide.md`, `conductor/tech-stack.md` and every `docs/hardware/*.md`. For each step, record what it is, why it's needed, how a missing step shows up, and whether it has been verified. Keep the inventory in the track as `setup-inventory.md`.
   - [setup-inventory.md](./setup-inventory.md). Nothing has run on Ubuntu, and no run is tied to Fedora x86_64. The Windows rig's Spinnaker and IDS peak installs weren't recorded.
-- [ ] Task 1.2: Draft the `docs/setup/` layout: an index with the backend × OS matrix, one page per platform, and a common shape for each backend's section.
-- [ ] Task 1.3: Decide, with the maintainer:
+- [x] Task 1.2: Draft the `docs/setup/` layout: an index with the backend × OS matrix, one page per platform, and a common shape for each backend's section.
+  - [setup-design.md](./setup-design.md#docssetup-layout-task-12).
+- [~] Task 1.3: Decide, with the maintainer:
   - where the shipped files live in the package;
   - udev `MODE="0666"` vs `TAG+="uaccess"`;
   - gphoto2 rules per vendor vs generated per model;
   - the full vendor ID list.
 
   Record the decisions in this plan.
-- [ ] Task 1.4: Design the `el-devices setup` interface: the subcommands, what a check reports, the exit codes, and how a check names the guide section that fixes it.
+- [x] Task 1.4: Design the `el-devices setup` interface: the subcommands, what a check reports, the exit codes, and how a check names the guide section that fixes it.
+  - [setup-design.md](./setup-design.md#el-devices-setup-task-14). `setup check` never opens a device. Fix links point to the published site.
 
 ### Verification
 

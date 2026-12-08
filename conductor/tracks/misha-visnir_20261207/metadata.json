@@ -4,17 +4,17 @@
   "type": "feature",
   "status": "in_progress",
   "created": "2026-12-07T00:00:00Z",
-  "updated": "2026-12-07T00:00:00Z",
+  "updated": "2026-12-08T00:00:00Z",
   "phases": {
     "total": 4,
-    "completed": 2
+    "completed": 3
   },
   "tasks": {
     "total": 19,
-    "completed": 13
+    "completed": 14
   },
-  "current_phase": 3,
-  "current_task": "3.1",
+  "current_phase": 4,
+  "current_task": "4.1",
   "commits": [
     "96ff81b: Emulate the VIS-NIR LED set in the MISHA fake firmware (misha-visnir_20261207)",
     "48f3d06: Make the MISHA firmware table-driven with a VIS-NIR LED set (misha-visnir_20261207)",
@@ -27,6 +27,7 @@
     "f5a92ec: Check either MISHA LED set with el-devices misha (misha-visnir_20261207)",
     "5f81b1d: Run the MISHA hardware tests on either LED set (misha-visnir_20261207)",
     "d431613: Document the MISHA LED sets in the hardware doc (misha-visnir_20261207)",
-    "3028b4f: List the VIS-NIR MISHA in the README (misha-visnir_20261207)"
+    "3028b4f: List the VIS-NIR MISHA in the README (misha-visnir_20261207)",
+    "df7b5c1: Record ADR 0011: MISHA LED sets share a firmware and differ by driver class (misha-visnir_20261207)"
   ]
 }

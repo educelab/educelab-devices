@@ -32,7 +32,7 @@ The firmware comes first, then the driver, CLI and discovery, then the docs. All
 
 ## Phase 3: Docs
 
-- [~] Task 3.1: Draft ADR 0011 and the `CONTEXT.md` entries ("LED set", "VIS-NIR panel"); get the wording approved, then commit.
+- [x] Task 3.1: Draft ADR 0011 and the `CONTEXT.md` entries ("LED set", "VIS-NIR panel"); get the wording approved, then commit.
 - [x] Task 3.2: `docs/hardware/misha.md`: an LED sets section (band tables, parts and datasheets, currents and dissipation, VIS-NIR identity and USB name, hazards: wrong-set flash, invisible 1040 nm, white held on, unpopulated fan), naming steps for `MISHA_VISNIR_`, and the fixed IR1050 line. Hardware index row.
 - [x] Task 3.3: `docs/guide.md`, `README.md`, `conductor/product.md` (roadmap row) and `CLAUDE.md`, wherever they list MISHA.
   - Only `README.md` lists MISHA backends. The roadmap row was already written at planning, `CLAUDE.md` doesn't mention MISHA, and the guide's "`EXCLUSIVE` light (MISHA)" holds for both LED sets.

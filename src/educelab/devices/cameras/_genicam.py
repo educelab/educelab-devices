@@ -388,6 +388,10 @@ CHUNKS = ("ExposureTime", "Gain", "BlackLevel", "Timestamp")
 # Switches that remap levels, so the black level can't be known from the node.
 _REMAPPING = ("GammaEnabled", "LUTEnable")
 _US_PER_S = 1e6
+# How near a frame's ExposureTime chunk must be to the held exposure for the
+# frame to count as taken at it.
+_EXPOSURE_MATCH = 0.01
+_EXPOSURE_MATCH_US = 5.0
 
 THROUGHPUT_LIMIT = "throughput_limit"
 """The cap on the camera's USB bandwidth, in MB/s, where the camera has one.
@@ -1768,6 +1772,11 @@ class GenICamCamera(FrameCamera):
         if not_before is not None and timestamp < not_before:
             logger.debug("%r: dropping a frame from %s", self, timestamp)
             return "stale"
+        if not_before is not None and self._old_exposure(chunks):
+            # A CM3 can begin a frame after a write yet integrate the old
+            # exposure (spinnaker.md, Chunk data).
+            logger.debug("%r: dropping a frame at an old exposure", self)
+            return "stale"
         return _Taken(
             pixels=buffer.pixels(),
             pixel_format=buffer.pixel_format(),
@@ -1777,6 +1786,16 @@ class GenICamCamera(FrameCamera):
             missing_trailer=missing_trailer,
             timestamp_source=source,
             chunks=chunks,
+        )
+
+    def _old_exposure(self, chunks: Mapping[str, float]) -> bool:
+        """Whether a frame's chunk says it integrated other than the held exposure."""
+        held = self._timing_now.held_exposure()
+        found = chunks.get("ExposureTime")
+        if held is None or found is None:
+            return False
+        return not math.isclose(
+            found, held, rel_tol=_EXPOSURE_MATCH, abs_tol=_EXPOSURE_MATCH_US
         )
 
     def _chunks(self, buffer: Buffer) -> Mapping[str, float]:

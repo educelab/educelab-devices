@@ -4,6 +4,8 @@ Opening turns chunk mode on, and frames take their exposure, gain and black
 level from their chunks, falling back to the nodes for any chunk missing.
 """
 
+from datetime import UTC, datetime
+
 import pytest
 
 from educelab.devices.cameras import (
@@ -103,6 +105,19 @@ def test_a_frame_in_flight_at_a_longer_exposure_is_dated_by_its_own(camera, sim)
     assert frame.metadata[EXPOSURE_TIME] == pytest.approx(0.002)
     start = camera.timestamp_offset + end / 1e9 - 0.002
     assert frame.timestamp.timestamp() == pytest.approx(start, abs=1e-6)
+
+
+def test_a_fresh_frame_at_the_old_exposure_is_stale(camera, sim):
+    # A 50S5M at 1 Hz sent a frame that began after a write from the minimum
+    # exposure to 0.25 s, yet integrated the minimum (2026-12-08).
+    camera.set_setting(EXPOSURE_TIME, 0.002)
+    camera.set_setting(EXPOSURE_TIME, 0.2)
+    request = datetime.now(UTC)
+    late = sim.device_time_ns() + 10_000_000
+    sim.queue_frames(FrameSpec(late, exposure_us=2000.0), FrameSpec())
+    frame = camera.capture_frame(not_before=request)
+    assert frame.metadata["stale_frames"] == 1
+    assert frame.metadata[EXPOSURE_TIME] == pytest.approx(0.2)
 
 
 def test_frames_take_gain_and_black_level_from_their_chunks(camera, sim):

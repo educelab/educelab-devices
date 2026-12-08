@@ -698,6 +698,12 @@ The CM3s send chunks for `CRC`, `FrameCounter`, `OffsetX`/`OffsetY`, `Width`/`He
   acquisition starts, and leaves the other chunks as found. It isn't turned off at
   close. Frames take their exposure, gain and black level from the chunks, and fall back
   to the nodes for a chunk that's missing.
+- **A frame can begin after a write and integrate the old exposure.** Through Aravis on
+  `0135BAD4` at 1 Hz, raising the exposure from the minimum to 0.25 s, the next frame's
+  chunk said the minimum and it began after the write; it read black. The old guess
+  had dated it by the new exposure and so dropped it as stale by luck. Under
+  `not_before` with a held exposure, the driver now drops any frame whose chunk
+  exposure differs from it by more than 1 % (2026-12-08).
 
 Verified 2026-12-08.
 

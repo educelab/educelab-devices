@@ -168,7 +168,7 @@ Manual, with the maintainer at each machine. Each run follows a guide end to end
 - [x] Task 6.1: Add the `docs` dependency group.
 - [x] Task 6.2: Write `mkdocs.yml` (Material theme, navigation with Setup, mkdocstrings) and `docs/index.md`.
   - Headings get GitHub-style anchors (`pymdownx.slugs.slugify`), so the docs' existing in-page links work both on GitHub and on the site.
-  - Material for MkDocs reaches end of life on 2027-05-05, so the site builds with Zensical 0.1.6, its successor, instead (maintainer's call, 2026-12-08). Zensical reads `mkdocs.yml` with `theme.variant: classic`; `zensical.toml` isn't needed yet. Checked: the API reference renders the same members, heading anchors are unchanged, and `--strict` exits 1 on a missing page or anchor.
+  - Material for MkDocs reaches end of life on 2027-05-05, so the site builds with Zensical 0.1.6, its successor, instead (maintainer's call, 2026-12-08). Zensical reads `mkdocs.yml`; `zensical.toml` isn't needed yet. The maintainer picked the modern variant over classic after comparing them side by side. Checked: the API reference renders the same members, heading anchors are unchanged, and `--strict` exits 1 on a missing page or anchor.
 - [x] Task 6.3: Add API reference pages for each subpackage.
   - `docs/reference/`: each subpackage's `__all__`, plus the drivers it doesn't export (`SpinnakerCamera`, `GPhoto2Camera`, `MishaLight`, `XLC2`, `PTouchPrinter`).
 - [x] Task 6.4: Fix any strict-build warnings in the existing docs.

@@ -29,7 +29,7 @@ All vendor SDKs are imported lazily inside their backend module. Per-platform in
 - **Ruff** check and format, blocking in CI.
 - **pytest-cov**, reported, no threshold.
 - **mypy**, advisory in CI.
-- **Zensical + mkdocstrings** in a `docs` dependency group. Zensical is Material for MkDocs' successor; it reads `mkdocs.yml` (classic variant), so the config stays MkDocs-compatible.
+- **Zensical + mkdocstrings** in a `docs` dependency group. Zensical is Material for MkDocs' successor; it reads `mkdocs.yml`, so the config stays MkDocs-compatible. The site uses its modern variant.
 
 ## Infrastructure
 

@@ -162,9 +162,13 @@ Runs of 2026-12-08 in `probe/results/`, on the lab Mac. Details are in
 
 - [x] Task 2.1: Fake: model the black level the way the probe found it (nodes, chunks or
   pixels).
-- [ ] Task 2.2: Contract: every frame has `black_level` and its source, or says it's
+- [x] Task 2.2: Contract: every frame has `black_level` and its source, or says it's
   unknown; `SimulatedCamera` presents both cases.
-- [ ] Task 2.3: Core: report it in capture and preview metadata.
+- [x] Task 2.3: Core: report it in capture and preview metadata.
+
+Phase 2 notes: metadata `black_level` (int or `None`) and `black_level_source`
+(`"node"`, `"simulated"` or `None`); `PreviewFrame` carries both. The node is read at
+each capture. Phase 3 should make it `None` when gamma or a LUT changes levels.
 
 ## Phase 3: Processing settings
 

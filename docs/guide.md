@@ -245,6 +245,16 @@ it is clipped. They differ where the camera saturates below the format's top: a 
 12-bit format runs from 0 to 1023 or 4095, but the CM3's `Mono16` holds 12 bits at the
 top and saturates at 65504.
 
+`frame.metadata["black_level"]` is what a dark pixel reads in the frame's format, and
+`black_level_source` where that came from; both are `None` when the camera doesn't know.
+Subtract it before comparing signal: `pixels - black_level` is proportional to exposure
+and gain. GenICam cameras read it from their `BlackLevel` node through a rule measured
+for each model (`"node"`), so a model that hasn't been through onboarding reports `None`.
+It's the pedestal the camera adds, not a dark frame: the measured cameras add more at
+high gain (a CM3 at 48 dB adds up to about 700 counts in `Mono16`), and a CM3's black
+clamp makes long exposures at high gain unpredictable (see
+[spinnaker.md](hardware/spinnaker.md#black-level)). YCbCr frames give the luma's.
+
 Frames come in the camera's layout; the library never converts color:
 
 - Mono and Bayer formats are `(height, width)`. A Bayer frame is the raw mosaic, and
@@ -277,8 +287,9 @@ camera.stop_preview()
 - **Images are not converted.** `PreviewFrame.pixels` is at the camera's resolution
   and in its current pixel format, so a Mono16 camera previews in 16 bits. Scaling for
   a screen, zoom, pan, histograms and focus scores are the caller's.
-  `frame.bit_depth` is the format's depth, and `frame.full_scale` the value a
-  saturated pixel reads, as in a capture's metadata.
+  `frame.bit_depth` is the format's depth, `frame.full_scale` the value a saturated
+  pixel reads, and `frame.black_level` and `frame.black_level_source` what a dark pixel
+  reads and where that came from, as in a capture's metadata.
 - **Zoom and pan on the host when you can.** A full-resolution preview of the whole
   sensor never touches the camera's geometry, so cropping it yourself is instant.
 - **Ask for less to move less data.** `start_preview(region, max_size, min_size=...)`
@@ -457,6 +468,8 @@ A frame's `metadata` holds:
 | `exposure_time`, `gain` | The settings when the frame was taken, in seconds and dB; `None` if the camera has no such node |
 | `bit_depth` | Bits per pixel value in the pixel format |
 | `full_scale` | The value saturated pixels read, so clipping is `pixels >= full_scale`: `2**bit_depth - 1`, or less where the camera saturates lower (65504 for the CM3's `Mono16`) |
+| `black_level` | What a dark pixel reads in the frame's format (3840 for a CM3's `Mono16` as it opens), or `None` if the camera doesn't know |
+| `black_level_source` | Where `black_level` came from: `"node"` (the camera's `BlackLevel` setting, through a rule measured for its model), `"simulated"`, or `None` |
 | `device_timestamp_ns` | The camera's own timestamp counter, which marks the end of exposure; `frame.timestamp` is the start, in host time |
 | `frame_id` | The camera's frame counter |
 | `timestamp_source` | How `frame.timestamp` was found: `"latch"` (the camera's timestamp latch), `"arrival"` (when frames reach the host, about a millisecond less exact), `"trigger"` (the software trigger that exposed it), or `None` |

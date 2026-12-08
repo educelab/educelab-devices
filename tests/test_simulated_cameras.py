@@ -56,6 +56,39 @@ class TestSimulatedChartCamera(FrameCameraContract):
         )
 
 
+class TestSimulatedCameraWithBlackLevel(FrameCameraContract):
+    @pytest.fixture
+    def make_device(self):
+        return functools.partial(SimulatedCamera, color=True, black_level=0.05)
+
+
+@pytest.mark.parametrize("pixel_format", ["Mono8", "Mono16"])
+def test_a_simulated_black_level_lifts_every_pixel(pixel_format):
+    frames = {}
+    for level in (None, 0.05):
+        with SimulatedCamera(64, 48, black_level=level) as camera:
+            camera.set_setting(PIXEL_FORMAT, pixel_format)
+            frames[level] = camera.capture_frame()
+    full = frames[None].metadata["full_scale"]
+    pedestal = round(0.05 * full)
+    assert frames[None].metadata["black_level"] is None
+    assert frames[0.05].metadata["black_level"] == pedestal
+    assert frames[0.05].metadata["black_level_source"] == "simulated"
+    plain = frames[None].pixels.astype(int)
+    lifted = frames[0.05].pixels.astype(int)
+    below = plain < full - pedestal
+    assert (np.abs(lifted[below] - plain[below] - pedestal) <= 1).all()
+    assert (lifted[~below] == full).all()
+
+
+def test_a_simulated_preview_reports_the_black_level():
+    with SimulatedCamera(64, 48, black_level=0.05) as camera:
+        camera.start_preview()
+        frame = camera.preview_frame()
+    assert frame.black_level == round(0.05 * 255)
+    assert frame.black_level_source == "simulated"
+
+
 class TestSimulatedFileCamera(FileCameraContract):
     @pytest.fixture
     def make_device(self):

@@ -37,7 +37,16 @@ def assert_preview_frame_matches(camera):
     assert 8 <= frame.bit_depth <= 8 * frame.pixels.dtype.itemsize
     assert 0 < frame.full_scale <= 2**frame.bit_depth - 1
     assert int(frame.pixels.max()) <= 2**frame.bit_depth - 1
+    assert_black_level(frame.black_level, frame.black_level_source, frame.full_scale)
     return frame
+
+
+def assert_black_level(level, source, full_scale):
+    """A black level is a count below full scale with a source, or unknown."""
+    assert (level is None) == (source is None)
+    if level is not None:
+        assert isinstance(source, str)
+        assert 0 <= level < full_scale
 
 
 class CameraContract(DeviceContract):
@@ -278,6 +287,14 @@ class FrameCameraContract(CameraContract):
         factor = 10 ** ((device.setting(GAIN).value - low) / 20)
         _assert_signal_ratio(reference, device.capture_frame(), factor)
 
+    def test_frames_report_their_black_level_or_none(self, device):
+        metadata = device.capture_frame().metadata
+        assert_black_level(
+            metadata["black_level"],
+            metadata["black_level_source"],
+            metadata["full_scale"],
+        )
+
     def test_capture_frame_returns_frame(self, device):
         frame = device.capture_frame()
         assert isinstance(frame, Frame)
@@ -361,6 +378,8 @@ class FrameCameraContract(CameraContract):
             assert preview.pixels.dtype == capture.pixels.dtype
             assert preview.bit_depth == capture.metadata["bit_depth"]
             assert preview.full_scale == capture.metadata["full_scale"]
+            assert preview.black_level == capture.metadata["black_level"]
+            assert preview.black_level_source == capture.metadata["black_level_source"]
 
     def test_capture_frame_during_preview_raises(self, device):
         device.start_preview()
@@ -394,10 +413,11 @@ class FrameCameraContract(CameraContract):
 
 
 def _assert_signal_ratio(reference, frame, expected):
-    """The frame's signal over the reference's, on pixels mid-scale in both."""
+    """The frame's signal over the reference's, on pixels mid-scale in both,
+    above the black level where the camera knows it."""
     full = reference.metadata["full_scale"]
-    a = reference.pixels.astype(float) / full
-    b = frame.pixels.astype(float) / full
+    a = (reference.pixels - (reference.metadata["black_level"] or 0)) / full
+    b = (frame.pixels - (frame.metadata["black_level"] or 0)) / full
     lit = (np.minimum(a, b) > 0.05) & (np.maximum(a, b) < 0.9)
     assert lit.any(), "no pixel is mid-scale in both frames"
     assert b[lit].mean() / a[lit].mean() == pytest.approx(expected, rel=0.03)

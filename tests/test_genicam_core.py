@@ -46,6 +46,7 @@ from fakes.genicam import (
     FakeFrame,
     FrameSpec,
     cm3_50s5m,
+    ids_u3_36p,
 )
 from fakes.timing import CM3_50S5M_TIMING
 
@@ -1353,6 +1354,78 @@ def test_frames_say_what_a_saturated_pixel_reads(model, pixel_format, full):
         preview = camera.preview_frame()
         assert preview.full_scale == full
         assert preview.bit_depth == capture.metadata["bit_depth"]
+
+
+CM3_MODEL = "Chameleon3 CM3-U3-50S5M"
+IDS_MODEL = "U3-36PxXCP-M"
+
+
+@pytest.mark.parametrize(
+    ("model", "pixel_format", "node", "level"),
+    [
+        # A percentage of the format's range, in 12-bit codes (spinnaker.md).
+        (CM3_MODEL, "Mono16", 5.859375, 3840),
+        (CM3_MODEL, "BayerRG16", 5.859375, 3840),
+        (CM3_MODEL, "Mono12p", 5.859375, 240),
+        (CM3_MODEL, "Mono12Packed", 5.859375, 240),
+        (CM3_MODEL, "Mono8", 5.859375, 15),
+        (CM3_MODEL, "RGB8", 5.859375, 15),
+        (CM3_MODEL, "Mono16", 12.4755859375, 8176),
+        (CM3_MODEL, "Mono8", 383 / 4096 * 100, 23),  # 8-bit truncates
+        (CM3_MODEL, "YCbCr8_CbYCr", 5.859375, 29),  # luma: 16 + 219 × fraction
+        ("Chameleon3 CM3-U3-31S4C", "YCbCr422_8_CbYCrY", 5.859375, 29),
+        (CM3_MODEL, "Mono16", 0.0, 0),
+        # Counts of the current format, rounded down (ids-u3-36p0xcp.md).
+        (IDS_MODEL, "Mono8", 63.75, 63),
+        (IDS_MODEL, "Mono10g40IDS", 511.5, 511),
+    ],
+)
+def test_a_known_models_black_level_follows_its_rule(model, pixel_format, node, level):
+    assert _genicam.black_level(pixel_format, model, node) == level
+
+
+def test_an_unmeasured_models_black_level_is_unknown():
+    assert _genicam.black_level("Mono16", "Blackfly S BFS-U3-51S5M", 5.0) is None
+
+
+def black_level_frames(fake, pixel_format):
+    with GenICamCamera(fake.serial, FakeBackend([fake])) as camera:
+        camera.set_setting(PIXEL_FORMAT, pixel_format)
+        capture = camera.capture_frame()
+        camera.start_preview()
+        preview = camera.preview_frame()
+    return capture, preview
+
+
+@pytest.mark.parametrize(
+    ("fake", "pixel_format", "level"),
+    [
+        (cm3_50s5m(black_level=True, auto=False, scene=0.0), "Mono16", 3840),
+        (cm3_50s5m(black_level=True, auto=False, scene=0.0), "Mono8", 15),
+        (ids_u3_36p(black_level=True, scene=0.0), "Mono10g40IDS", 0),
+    ],
+)
+def test_frames_report_the_black_level_from_the_node(fake, pixel_format, level):
+    capture, preview = black_level_frames(fake, pixel_format)
+    assert capture.metadata["black_level"] == level
+    assert capture.metadata["black_level_source"] == "node"
+    assert int(np.median(capture.pixels)) == level
+    assert (preview.black_level, preview.black_level_source) == (level, "node")
+
+
+@pytest.mark.parametrize(
+    "fake",
+    [
+        # A known model without the node, and an unmeasured one with it.
+        cm3_50s5m(auto=False),
+        FakeCamera(MONO, "Blackfly S BFS-U3-51S5M", black_level="percent"),
+    ],
+)
+def test_frames_say_when_the_black_level_is_unknown(fake):
+    capture, preview = black_level_frames(fake, "Mono8")
+    assert capture.metadata["black_level"] is None
+    assert capture.metadata["black_level_source"] is None
+    assert (preview.black_level, preview.black_level_source) == (None, None)
 
 
 def test_max_size_decimates_and_strides_the_rest(roi_camera, roi_fake):

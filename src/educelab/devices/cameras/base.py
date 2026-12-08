@@ -232,6 +232,11 @@ class PreviewFrame:
             ``metadata["full_scale"]`` gives it: any pixel at or above it is
             clipped. Below ``2**bit_depth - 1`` where the camera saturates
             lower: 65504 for the CM3's 12-bit ``Mono16``.
+        black_level: What a dark pixel reads, as a capture's
+            ``metadata["black_level"]`` gives it, or None if the camera
+            doesn't know.
+        black_level_source: Where `black_level` came from, as a capture's
+            ``metadata["black_level_source"]`` gives it, or None with it.
 
     Left at 0, `bit_depth` and `full_scale` follow from the pixels' type.
     """
@@ -242,6 +247,8 @@ class PreviewFrame:
     geometry: PreviewGeometry
     bit_depth: int = 0
     full_scale: int = 0
+    black_level: int | None = None
+    black_level_source: str | None = None
 
     def __post_init__(self) -> None:
         if not self.bit_depth:

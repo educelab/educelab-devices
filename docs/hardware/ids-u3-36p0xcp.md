@@ -83,6 +83,9 @@ Other nodes worth knowing: `TLParamsLocked` (see [Hazards](#hazards)), `Transfer
   columns that differ from the rest.
 - **No chunk data** through Aravis.
 
+**The driver** reports it as frame metadata `black_level` (source `"node"`): the
+`BlackLevel` node for the current format, rounded down.
+
 Verified 2026-12-08 (`4110091493`, Aravis, lens capped, alone on the link; probe
 `camera-processing_20261207`).
 

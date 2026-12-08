@@ -369,6 +369,13 @@ _SATURATION = {
     ("Chameleon3 CM3-U3-31S4C", "Mono12Packed"): 4094,
     ("Chameleon3 CM3-U3-31S4C", "Mono12p"): 4094,
 }
+# How each measured model's BlackLevel node maps to what a dark pixel reads
+# (camera-processing_20261207 probe). Unmeasured models report it as unknown.
+_BLACK_LEVEL_RULES = {
+    "Chameleon3 CM3-U3-50S5M": "percent",
+    "Chameleon3 CM3-U3-31S4C": "percent",
+    "U3-36PxXCP-M": "counts",
+}
 _US_PER_S = 1e6
 
 THROUGHPUT_LIMIT = "throughput_limit"
@@ -1250,6 +1257,8 @@ class GenICamCamera(FrameCamera):
             self._crop.geometry,
             frame.metadata["bit_depth"],
             frame.metadata["full_scale"],
+            frame.metadata["black_level"],
+            frame.metadata["black_level_source"],
         )
 
     def _enter_decimation(self, decimation: int) -> "_GeometryLimits":
@@ -1520,6 +1529,8 @@ class GenICamCamera(FrameCamera):
                     "timestamp_source": taken.timestamp_source,
                     "bit_depth": bit_depth(taken.pixel_format),
                     "full_scale": full_scale(taken.pixel_format, self._model),
+                    "black_level": (level := self._black_level(taken.pixel_format)),
+                    "black_level_source": None if level is None else "node",
                     "color_filter": mosaic(taken.pixel_format),
                     **(self._recorded_settings() if record else {}),
                 }
@@ -1699,6 +1710,14 @@ class GenICamCamera(FrameCamera):
     def _read_float(self, name: str) -> float:
         conn = self._connection
         return self._call(f"read {name}", lambda: conn.get_float(name))
+
+    def _black_level(self, pixel_format: str) -> int | None:
+        """What a dark pixel reads in this format, from the ``BlackLevel``
+        node, or None for a model without a measured rule or the node."""
+        if self._model not in _BLACK_LEVEL_RULES:
+            return None
+        node = self._read_optional_float("BlackLevel")
+        return None if node is None else black_level(pixel_format, self._model, node)
 
     def _read_optional_float(self, name: str) -> float | None:
         if not self._connection.is_readable(name):
@@ -2360,6 +2379,27 @@ def full_scale(pixel_format: str, model: str = "") -> int:
     pixel at or above it is clipped. The format's top unless the model is
     known to saturate lower; others are taken to reach it (assumed)."""
     return _SATURATION.get((model, pixel_format), 2 ** bit_depth(pixel_format) - 1)
+
+
+def black_level(pixel_format: str, model: str, node: float) -> int | None:
+    """What a dark pixel reads in this format, given the ``BlackLevel`` node,
+    or None if the model's rule hasn't been measured.
+
+    The CM3s take a percentage of 4096 12-bit codes, shifted to the format's
+    depth (8-bit truncates); YCbCr luma reads 16 + 219 × the fraction. The
+    IDS takes counts of the current format, which pixels read rounded down.
+    The camera adds more at high gain (spinnaker.md, Black level).
+    """
+    rule = _BLACK_LEVEL_RULES.get(model)
+    if rule == "counts":
+        return math.floor(node)
+    if rule != "percent":
+        return None
+    codes = round(node * 4096 / 100)
+    if pixel_format.startswith("YCbCr"):
+        return round(16 + codes * 219 / 4096)
+    bits = bit_depth(pixel_format)
+    return codes << (bits - 12) if bits >= 12 else codes >> (12 - bits)
 
 
 def shaped_pixels(

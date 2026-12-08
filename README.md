@@ -27,23 +27,13 @@ backend is used:
 | `acroname` | Acroname USB hubs (brainstem) | Acroname hub track |
 | `gentl` | USB3 Vision cameras through a vendor GenTL producer (genicam) | USB3 Vision camera track |
 | `usb` | Brother PT-1950/1960 label printers (pyusb; needs libusb) | label printer track |
-| `all` | All of the above | first driver track |
+| `viewer` | `el-devices preview`, a development viewer (OpenCV; not in `all`) | preview track |
+| `all` | All of the above except `viewer` | first driver track |
 
-Extras are declared as their driver lands. Three backends need libraries that
-aren't on PyPI as wheels:
-
-- Spinnaker cameras need PySpin: install the Spinnaker SDK, then the wheel
-  bundled with it (the versions must match exactly).
-- USB3 Vision cameras through Aravis need Aravis 0.8 and PyGObject: on macOS,
-  `brew install aravis pkgconf cairo`, then `pip install pycairo` followed by
-  `pip install PyGObject`. See
-  [docs/hardware/usb3-vision.md](docs/hardware/usb3-vision.md) for Linux.
-- Brother label printers need libusb under pyusb: `brew install libusb` on
-  macOS, or your distribution's libusb 1.0 package. See
-  [docs/hardware/pt-1950.md](docs/hardware/pt-1950.md) for Linux access.
-
-The GenTL backend also needs the camera vendor's GenTL producer, found through
-`GENICAM_GENTL64_PATH`.
+Extras are declared as their driver lands. Most backends need more than the
+extra: vendor SDKs (Spinnaker, Aravis, GenTL producers), system libraries, udev
+rules or OS permissions. The [setup guides](docs/setup/index.md) walk through
+each platform, and `el-devices setup check` reports what a machine still lacks.
 
 # Usage
 ```python
@@ -63,6 +53,8 @@ what we know about each piece of hardware.
 `el-devices` (or `python -m educelab.devices`) checks hardware by hand:
 
 ```shell
+el-devices setup check           # what this machine lacks for each backend
+el-devices setup install-rules   # Linux: install the udev rules and usbfs setting
 el-devices discover              # list devices the installed backends can find
 el-devices misha                 # light each band of the attached MISHA panel
 el-devices spinnaker             # benchmark the attached Spinnaker cameras

@@ -281,7 +281,7 @@ feed.resume()
   pixels across, and one just under a quarter is 1024. Ask with `min_size`: a
   `max_size` just under a frame's width costs half the pixels. Its screens go blank while live
   view runs and stay blank until `close()`. On macOS, `ptpcamerad` must be killed
-  before opening ([gphoto2 cameras](hardware/gphoto2-cameras.md)).
+  before opening ([setup](setup/macos.md#gphoto2)).
 - **GenICam cameras through Aravis:** the smallest regions run at 60 frames/s on the
   IDS. Drawing can't keep up with that; draw at the display's rate and let frames go.
 - **Details and measurements** are in [USB3 Vision cameras](hardware/usb3-vision.md#preview)

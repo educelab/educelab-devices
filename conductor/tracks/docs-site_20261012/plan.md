@@ -125,7 +125,8 @@ Collect every setup step that exists today and settle the spec's open questions.
 - [x] Task 4.5: Write the Windows 10/11 guide.
   - `tests/test_setup_guides.py`: every anchor `setup check` links to exists on each page.
 - [ ] Task 4.6: Take the install steps out of the hardware docs, `README.md`, `docs/guide.md` and `conductor/tech-stack.md`, and link to the guides instead. The hardware docs keep the facts and the reasons.
-- [ ] Task 4.7: Update `CLAUDE.md`: setup steps go in `docs/setup/`, and a driver change isn't done until its setup steps are there.
+- [x] Task 4.7: Update `CLAUDE.md`: setup steps go in `docs/setup/`, and a driver change isn't done until its setup steps are there.
+  - A new "Setup guides" bullet. It also requires the backend to be covered by `setup check` and any Linux USB device by `_usb.py` and the rules.
 
 ### Verification
 

@@ -147,7 +147,10 @@ and, when there's a known remedy, say what to try.
 
 **Missing SDKs** raise `ImportError` when you first use the backend, not when you import
 the package. The message names the extra to install, e.g.
-`pip install 'educelab-devices[serial]'`.
+`pip install 'educelab-devices[serial]'`. Many backends need more than their extra
+(vendor SDKs, udev rules, OS permissions), and a missing step often hides a device
+without an error: the [setup guides](setup/index.md) cover each platform, and
+`el-devices setup check` reports what a machine lacks.
 
 ---
 

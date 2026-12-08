@@ -8,62 +8,18 @@ from datetime import UTC, datetime
 
 import pytest
 
-from educelab.devices.cameras import (
-    EXPOSURE_TIME,
-    GAIN,
-    GenICamCamera,
-    aravis,
-    gentl,
-    spinnaker,
-)
-from educelab.devices.cameras.aravis import AravisCamera
-from educelab.devices.cameras.gentl import GenTLCamera
-from educelab.devices.cameras.spinnaker import SpinnakerCamera
-from fakes.aravis import FakeRepository
-from fakes.genicam import (
-    FakeBackend,
-    FakeCameraError,
-    FrameSpec,
-    cm3_50s5m,
-    ids_u3_36p,
-)
-from fakes.gentl import PRODUCER, FakeGenicam
-from fakes.pyspin import FakePySpin
+from educelab.devices.cameras import EXPOSURE_TIME, GAIN
+from educelab.devices.cameras._genicam import CHUNKS
+from fakes.backends import BACKENDS
+from fakes.genicam import FakeCameraError, FrameSpec, cm3_50s5m, ids_u3_36p
 
 SERIAL = "20298452"
 WIDTH, HEIGHT = 16, 12
-CHUNKS = ("ExposureTime", "Gain", "BlackLevel", "Timestamp")
 
 
-def _fake(sim, monkeypatch):
-    backend = FakeBackend([sim])
-    return lambda: GenICamCamera(SERIAL, backend)
-
-
-def _aravis(sim, monkeypatch):
-    repository = FakeRepository([sim])
-    monkeypatch.setattr(aravis, "load_aravis", lambda: repository)
-    monkeypatch.setattr(aravis, "_DRAIN_QUIET_S", 0.01)
-    return lambda: AravisCamera(SERIAL, repository=repository)
-
-
-def _gentl(sim, monkeypatch):
-    genicam = FakeGenicam([sim])
-    monkeypatch.setattr(gentl, "load_genicam", lambda: genicam)
-    monkeypatch.setattr(gentl, "find_producers", lambda: [PRODUCER])
-    return lambda: GenTLCamera(SERIAL, producer=PRODUCER, genicam=genicam)
-
-
-def _spinnaker(sim, monkeypatch):
-    pyspin = FakePySpin([sim])
-    monkeypatch.setattr(spinnaker, "load_pyspin", lambda: pyspin)
-    return lambda: SpinnakerCamera(SERIAL, pyspin=pyspin)
-
-
-@pytest.fixture(
-    params=[_fake, _aravis, _gentl, _spinnaker], ids=lambda f: f.__name__[1:]
-)
+@pytest.fixture(params=list(BACKENDS.values()), ids=list(BACKENDS))
 def make(request, monkeypatch):
+    """A function from a fake camera to a factory of driver cameras on it."""
     return lambda sim: request.param(sim, monkeypatch)
 
 

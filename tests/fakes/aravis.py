@@ -336,8 +336,6 @@ class FakeArvStream:
 class FakeArvDevice:
     """An ``Aravis.Device``: generic GenICam feature access."""
 
-    NO_INCREMENT = frozenset({"Sharpness"})
-
     def __init__(self, sim: FakeCamera, channel: Callable[[], bool]) -> None:
         # Only the simulated camera and a function, not the FakeArvCamera: a
         # reference cycle would keep the camera open after the driver drops it.
@@ -408,9 +406,8 @@ class FakeArvDevice:
 
     def get_integer_feature_increment(self, name: str) -> int:
         _, _, inc = _translated(lambda: self.sim.range(name))
-        if name in self.NO_INCREMENT and self.sim.model.startswith("Chameleon3"):
-            # The CM3's XML gives these no <Inc>, and Aravis raises rather than
-            # default it to 1 (2026-12-08).
+        if self.sim.nodes[name].inc is None:
+            # Aravis raises rather than take GenICam's default of 1.
             raise GLibError(
                 f"[{name}] [{name}Val_Reg] <Inc> node not found",
                 GC_DOMAIN,

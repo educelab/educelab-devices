@@ -301,7 +301,8 @@ class Node:
     value: Any = None
     minimum: float | None = None
     maximum: float | None = None
-    inc: int = 1
+    # None for an XML without <Inc>: GenICam's default of 1, but Aravis raises.
+    inc: int | None = 1
     entries: tuple[str, ...] = ()
     access: Access | Callable[[], Access] = "RW"
     action: Callable[[], None] | None = None
@@ -437,8 +438,8 @@ class FakeCamera:
         chunks: Add the CM3's chunk nodes (``ChunkModeActive``, off and
             writable only while stopped, and ``ChunkEnable`` behind
             ``ChunkSelector``). In chunk mode each frame carries its enabled
-            ``ExposureTime``, ``Gain``, ``BlackLevel``, ``Timestamp`` and
-            ``FrameCounter`` chunks. The CM3 factories add them.
+            ``ExposureTime``, ``Gain``, ``BlackLevel`` and ``Timestamp``
+            chunks. The CM3 factories add them.
         processing: The CM3's processing nodes, by group, each with the formats
             that offer it (spinnaker.md, Color): ``"gamma"`` (``GammaEnabled``,
             off, and ``Gamma``), ``"sharpness"`` (``SharpnessAuto``, on
@@ -863,13 +864,10 @@ class FakeCamera:
 
             return found
 
-        def offered(group: str) -> Callable[[], Access]:
-            return gated(group)
-
         nodes: list[Node] = []
         if "gamma" in groups:
             nodes += [
-                Node("GammaEnabled", "bool", False, access=offered("gamma")),
+                Node("GammaEnabled", "bool", False, access=gated("gamma")),
                 Node(
                     "Gamma",
                     "float",
@@ -895,12 +893,13 @@ class FakeCamera:
                     self._picked_sharpness(),
                     0,
                     4095,
+                    None,  # the CM3's XML has no <Inc> (2026-12-08)
                     access=gated("sharpness", *switches),
                 ),
             ]
         if "color" in groups:
             nodes += [
-                Node("HueEnabled", "bool", False, access=offered("color")),
+                Node("HueEnabled", "bool", False, access=gated("color")),
                 Node(
                     "Hue",
                     "float",
@@ -909,7 +908,7 @@ class FakeCamera:
                     180.0,
                     access=gated("color", ("HueEnabled", True)),
                 ),
-                Node("SaturationEnabled", "bool", True, access=offered("color")),
+                Node("SaturationEnabled", "bool", True, access=gated("color")),
                 Node(
                     "Saturation",
                     "float",
@@ -920,14 +919,14 @@ class FakeCamera:
                 ),
             ]
         if "lut" in groups:
-            nodes.append(Node("LUTEnable", "bool", False, access=offered("lut")))
+            nodes.append(Node("LUTEnable", "bool", False, access=gated("lut")))
         if "defect" in groups:
             nodes.append(
                 Node(
                     "pgrDefectPixelCorrectionEnable",
                     "bool",
                     False,
-                    access=offered("defect"),
+                    access=gated("defect"),
                 )
             )
         return nodes
@@ -965,7 +964,7 @@ class FakeCamera:
     def range(self, name: str) -> tuple[Any, ...]:
         node = self._node(name)
         if node.kind == "int":
-            return (node.minimum, node.maximum, node.inc)
+            return (node.minimum, node.maximum, node.inc or 1)
         return (node.minimum, node.maximum)
 
     def entries(self, name: str) -> tuple[str, ...]:
@@ -1042,7 +1041,7 @@ class FakeCamera:
                     "range",
                     f"{name} {value} is outside {node.minimum}..{node.maximum}",
                 )
-            if node.kind == "int" and (value - node.minimum) % node.inc:
+            if node.kind == "int" and (value - node.minimum) % (node.inc or 1):
                 raise FakeCameraError("range", f"{name} {value} is off its increment")
         if name == "Gain" and self.ids_nodes:
             step = 2.0 ** (math.floor(math.log2(value)) - 4)
@@ -1181,7 +1180,6 @@ class FakeCamera:
             "Gain": self.get("Gain") if self.has("Gain") else None,
             "BlackLevel": self.get("BlackLevel") if self.has("BlackLevel") else None,
             "Timestamp": timestamp,
-            "FrameCounter": self.frames_grabbed,
         }
         enabled = self.nodes["ChunkEnable"].value
         return {

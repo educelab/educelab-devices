@@ -10,58 +10,15 @@ import numpy as np
 import pytest
 
 from contracts import FrameCameraContract
-from educelab.devices.cameras import (
-    PIXEL_FORMAT,
-    GenICamCamera,
-    aravis,
-    gentl,
-    spinnaker,
-)
-from educelab.devices.cameras.aravis import AravisCamera
-from educelab.devices.cameras.gentl import GenTLCamera
-from educelab.devices.cameras.spinnaker import SpinnakerCamera
-from fakes.aravis import FakeRepository
+from educelab.devices.cameras import PIXEL_FORMAT, GenICamCamera
+from fakes.backends import BACKENDS
 from fakes.genicam import SCENE, FakeBackend, FakeCamera, cm3_31s4c
-from fakes.gentl import PRODUCER, FakeGenicam
-from fakes.pyspin import FakePySpin
 
 SERIAL = "19299005"
 WIDTH, HEIGHT = 16, 12
 
 
-# Each attaches ``sim`` to a backend's fake library and returns a factory for
-# cameras on it. Loaders are patched too, since discover() is a classmethod.
-
-
-def _fake(sim, monkeypatch):
-    backend = FakeBackend([sim])
-    return lambda: GenICamCamera(SERIAL, backend)
-
-
-def _aravis(sim, monkeypatch):
-    repository = FakeRepository([sim])
-    monkeypatch.setattr(aravis, "load_aravis", lambda: repository)
-    # A fake Aravis stream receives the frames still in flight within a few polls.
-    monkeypatch.setattr(aravis, "_DRAIN_QUIET_S", 0.01)
-    return lambda: AravisCamera(SERIAL, repository=repository)
-
-
-def _gentl(sim, monkeypatch):
-    genicam = FakeGenicam([sim])
-    monkeypatch.setattr(gentl, "load_genicam", lambda: genicam)
-    monkeypatch.setattr(gentl, "find_producers", lambda: [PRODUCER])
-    return lambda: GenTLCamera(SERIAL, producer=PRODUCER, genicam=genicam)
-
-
-def _spinnaker(sim, monkeypatch):
-    pyspin = FakePySpin([sim])
-    monkeypatch.setattr(spinnaker, "load_pyspin", lambda: pyspin)
-    return lambda: SpinnakerCamera(SERIAL, pyspin=pyspin)
-
-
-@pytest.fixture(
-    params=[_fake, _aravis, _gentl, _spinnaker], ids=lambda f: f.__name__[1:]
-)
+@pytest.fixture(params=list(BACKENDS.values()), ids=list(BACKENDS))
 def make(request, monkeypatch):
     """A function from a fake camera to a factory of driver cameras on it."""
     return lambda sim: request.param(sim, monkeypatch)

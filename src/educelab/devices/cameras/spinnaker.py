@@ -17,7 +17,6 @@ import numpy.typing as npt
 
 from educelab.devices.cameras._genicam import (
     _PACKED_12,
-    CHUNKS,
     RETRIES_BEFORE_REMEASURE,
     THROUGHPUT_LIMIT,
     TIMESTAMP_SAMPLES,
@@ -25,6 +24,7 @@ from educelab.devices.cameras._genicam import (
     BufferStatus,
     GenICamCamera,
     pfnc_name,
+    read_chunks,
     shaped_pixels,
 )
 from educelab.devices.device import DeviceInfo
@@ -643,14 +643,7 @@ class _PySpinBuffer:
         if not self._read(lambda i: i.HasChunkData()):
             return {}
         data = self._read(lambda i: i.GetChunkData())
-        found: dict[str, float] = {}
-        for name in CHUNKS:
-            getter = getattr(data, f"Get{name}")
-            try:
-                found[name] = self._conn._do(getter)
-            except DeviceError:
-                continue  # not in this frame
-        return found
+        return read_chunks(lambda name: self._conn._do(getattr(data, f"Get{name}")))
 
     def release(self) -> None:
         self._read(lambda i: i.Release())

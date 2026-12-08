@@ -287,12 +287,10 @@ class SimulatedCamera(FrameCamera):
 
     def _pixels(self, image: npt.NDArray[np.float64], dtype: type[T]) -> npt.NDArray[T]:
         """The image quantized, on top of the black level and clipped."""
-        pixels = _quantize(image, dtype)
         level = self._pedestal(dtype)
-        if level is None:
-            return pixels
-        top = np.iinfo(dtype).max
-        return np.minimum(pixels.astype(np.int64) + level, top).astype(dtype)
+        if level is not None:
+            image = np.minimum(image + level / np.iinfo(dtype).max, 1.0)
+        return _quantize(image, dtype)
 
     def _run_auto(self) -> None:
         """Pick this frame's exposure and gain for the auto modes that are on,

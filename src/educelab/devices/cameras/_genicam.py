@@ -366,6 +366,7 @@ _AUTO_MODES = ("Off", "Continuous")
 # BalanceRatioSelector entry it reads (spinnaker.md, White balance).
 _BALANCE_AUTO = "BalanceWhiteAuto"
 _BALANCE_RATIOS = {"balance_ratio_red": "Red", "balance_ratio_blue": "Blue"}
+_BALANCE = frozenset({_BALANCE_AUTO, *_BALANCE_RATIOS})
 # Where a model saturates in a format, below the format's top. The CM3s hold
 # 12 bits at the top of Mono16 and saturate at 4094 (65504); the 50S5M's
 # sharpening lifts a few to 65520 (spinnaker.md).
@@ -826,7 +827,11 @@ class GenICamCamera(FrameCamera):
             return frozenset()
         for name in choices:
             try:
-                self._set_enum("ChunkSelector", name)
+                # Entries already listed, so written without _set_enum's checks.
+                self._call(
+                    f"select the {name} chunk",
+                    functools.partial(conn.set_enum, "ChunkSelector", name),
+                )
                 if not self._switched_on("ChunkEnable"):
                     self._call(
                         f"enable the {name} chunk",
@@ -1135,7 +1140,6 @@ class GenICamCamera(FrameCamera):
         """
         auto = self._descriptors.get(_BALANCE_AUTO)
         mode = None if auto is None else auto.recorded(self)
-        balance = {_BALANCE_AUTO, *_BALANCE_RATIOS}
         if mode == "Off" and self._fixed_balance is not None:
             found = dict(self._fixed_balance)
         else:
@@ -1145,25 +1149,30 @@ class GenICamCamera(FrameCamera):
                 if d is not None and (value := d.recorded(self)) is not None:
                     found[name] = value
             self._fixed_balance = dict(found) if mode == "Off" else None
-        return found | self._recorded_processing(balance)
+        return found | self._recorded_processing()
 
-    def _recorded_processing(self, skip: set[str]) -> dict[str, SettingValue]:
+    def _recorded_processing(self) -> dict[str, SettingValue]:
         """Processing as frames record it. Read once until a setting changes,
-        apart from values an auto mode keeps choosing (``Sharpness``)."""
-        if self._processing is None:
-            self._processing = {
+        apart from what an auto mode moves: ``Once`` itself, which turns Off
+        when done, and the value under any auto that's on (``Sharpness``)."""
+        found = self._processing
+        if found is None:
+            found = self._processing = {
                 d.name: value
                 for d in self._descriptors.values()
-                if d.name not in skip and (value := d.recorded(self)) is not None
+                if d.name not in _BALANCE and (value := d.recorded(self)) is not None
             }
-            return dict(self._processing)
-        # An auto mode first, since Once turns itself Off.
-        found = self._processing
-        for name in found:
-            auto = found[name] if name.endswith("Auto") else found.get(f"{name}Auto")
-            if auto not in (None, "Off"):
-                value = self._descriptors[name].recorded(self)
-                if value is not None:
+        else:
+            # Only a driver write, which empties the cache, moves the switches.
+            for name in found:
+                if name.endswith("Auto"):
+                    moving = found[name] == "Once"
+                else:
+                    moving = found.get(f"{name}Auto", "Off") != "Off"
+                if (
+                    moving
+                    and (value := self._descriptors[name].value(self)) is not None
+                ):
                     found[name] = value
         return dict(found)
 
@@ -1638,11 +1647,7 @@ class GenICamCamera(FrameCamera):
                     taken.pixel_format, chunks.get("BlackLevel")
                 )
                 metadata = {
-                    EXPOSURE_TIME: (
-                        chunks["ExposureTime"] / _US_PER_S
-                        if "ExposureTime" in chunks
-                        else exposure_time
-                    ),
+                    EXPOSURE_TIME: _chunk_exposure(chunks) or exposure_time,
                     GAIN: self._frame_gain(chunks.get("Gain")),
                     "device_timestamp_ns": taken.device_timestamp_ns,
                     "frame_id": taken.frame_id,
@@ -1776,9 +1781,7 @@ class GenICamCamera(FrameCamera):
             )
             # The chunk is what this frame integrated; without it, a guess.
             frame_time = end - (
-                chunks["ExposureTime"] / _US_PER_S
-                if "ExposureTime" in chunks
-                else self._exposure_of(end, exposure)
+                _chunk_exposure(chunks) or self._exposure_of(end, exposure)
             )
         timestamp = datetime.fromtimestamp(frame_time, UTC)
         if not_before is not None and timestamp < not_before:
@@ -2025,6 +2028,10 @@ class _Descriptor:
         """The value, if frame metadata records it under the setting's name."""
         return None
 
+    def value(self, camera: GenICamCamera) -> SettingValue | None:
+        """The value `recorded` gives, read without checking it's offered."""
+        return self.recorded(camera)
+
 
 @dataclass(frozen=True)
 class _Float(_Descriptor):
@@ -2044,6 +2051,9 @@ class _Float(_Descriptor):
     def recorded(self, camera: GenICamCamera) -> SettingValue | None:
         if not _recording(camera, self.in_frames, self.node, self.when):
             return None
+        return self.value(camera)
+
+    def value(self, camera: GenICamCamera) -> SettingValue | None:
         return self._from_native(camera._read_float(self.node))
 
     def read(self, camera: GenICamCamera) -> Setting | None:
@@ -2201,6 +2211,9 @@ class _Enum(_Descriptor):
     def recorded(self, camera: GenICamCamera) -> SettingValue | None:
         if not _recording(camera, self.in_frames, self.node, self.when):
             return None
+        return self.value(camera)
+
+    def value(self, camera: GenICamCamera) -> SettingValue | None:
         return camera._read_enum(self.node)
 
     def read(self, camera: GenICamCamera) -> Setting | None:
@@ -2240,11 +2253,11 @@ class _Bool(_Descriptor):
     def recorded(self, camera: GenICamCamera) -> SettingValue | None:
         if not _recording(camera, self.in_frames, self.node, None):
             return None
-        return bool(
-            camera._call(
-                f"read {self.node}", lambda: camera._connection.get_bool(self.node)
-            )
-        )
+        return self.value(camera)
+
+    def value(self, camera: GenICamCamera) -> SettingValue | None:
+        conn = camera._connection
+        return bool(camera._call(f"read {self.node}", lambda: conn.get_bool(self.node)))
 
     def write(self, camera: GenICamCamera, value: SettingValue) -> None:
         conn = camera._connection
@@ -2290,11 +2303,11 @@ class _Int(_Descriptor):
     def recorded(self, camera: GenICamCamera) -> SettingValue | None:
         if not _recording(camera, self.in_frames, self.node, self.when):
             return None
-        return int(
-            camera._call(
-                f"read {self.node}", lambda: camera._connection.get_int(self.node)
-            )
-        )
+        return self.value(camera)
+
+    def value(self, camera: GenICamCamera) -> SettingValue | None:
+        conn = camera._connection
+        return int(camera._call(f"read {self.node}", lambda: conn.get_int(self.node)))
 
 
 def _recording(
@@ -2600,6 +2613,27 @@ class _Taken:
     missing_trailer: bool
     timestamp_source: str | None
     chunks: Mapping[str, float]
+
+
+def read_chunks(
+    read: Callable[[str], float],
+    missing: type[BaseException] | tuple[type[BaseException], ...] = DeviceError,
+) -> dict[str, float]:
+    """The `CHUNKS` a frame carries, each read by ``read``, which raises
+    ``missing`` for one the frame lacks."""
+    found: dict[str, float] = {}
+    for name in CHUNKS:
+        try:
+            found[name] = read(name)
+        except missing:
+            continue
+    return found
+
+
+def _chunk_exposure(chunks: Mapping[str, float]) -> float | None:
+    """A frame's exposure in seconds from its chunk, or None without one."""
+    found = chunks.get("ExposureTime")
+    return None if found is None else found / _US_PER_S
 
 
 def _times(buffer: Buffer) -> tuple[BufferStatus, int | None, int]:

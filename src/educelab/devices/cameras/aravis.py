@@ -22,10 +22,10 @@ from typing import Any, TypeVar
 import numpy.typing as npt
 
 from educelab.devices.cameras._genicam import (
-    CHUNKS,
     BufferStatus,
     GenICamCamera,
     pfnc_name,
+    read_chunks,
     shaped_pixels,
 )
 from educelab.devices.device import DeviceInfo
@@ -329,9 +329,9 @@ class _AravisConnection:
         try:
             return int(self._device.get_integer_feature_increment(name))
         except self._glib.Error as exc:
-            # GenICam's default for a node without <Inc>; Aravis raises instead
-            # (the CM3's Sharpness; usb3-vision.md).
-            if exc.domain == _GC_ERROR_DOMAIN and "<Inc> node not found" in exc.message:
+            # GenICam's default for a node without <Inc>; Aravis raises a
+            # GenICam error instead (the CM3's Sharpness; usb3-vision.md).
+            if exc.domain == _GC_ERROR_DOMAIN:
                 return 1
             raise
 
@@ -568,15 +568,14 @@ class _AravisBuffer:
         if not buffer.has_chunks():
             return {}
         parser = self._conn.chunk_parser()
-        found: dict[str, float] = {}
-        for name in CHUNKS:
+
+        def read(name: str) -> float:
             integer = name == "Timestamp"
-            read = parser.get_integer_value if integer else parser.get_float_value
-            try:
-                found[name] = read(buffer, f"Chunk{name}")
-            except self._conn._glib.Error:
-                continue  # not in this frame, or the parser can't find it
-        return found
+            get = parser.get_integer_value if integer else parser.get_float_value
+            return get(buffer, f"Chunk{name}")
+
+        # Raises for a chunk not in this frame, or one the parser can't find.
+        return read_chunks(read, self._conn._glib.Error)
 
     def release(self) -> None:
         if self._conn._stream is not None:

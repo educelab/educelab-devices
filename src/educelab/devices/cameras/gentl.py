@@ -28,10 +28,10 @@ from urllib.parse import unquote, urlparse
 import numpy.typing as npt
 
 from educelab.devices.cameras._genicam import (
-    CHUNKS,
     BufferStatus,
     GenICamCamera,
     pfnc_name,
+    read_chunks,
     shaped_pixels,
 )
 from educelab.devices.device import DeviceInfo
@@ -803,10 +803,6 @@ class _GenTLConnection(_Features):
         return self._chunk_adapter
 
 
-def _node_value(nodes: Any, name: str) -> Any:
-    return nodes.get_node(name).value
-
-
 class _GenTLBuffer:
     """A `Buffer` over one announced GenTL buffer, requeued on release."""
 
@@ -861,17 +857,10 @@ class _GenTLBuffer:
         raw, size = self._read(lambda b: (b.raw_buffer, b.size_filled))
         # The adapter points the node map's Chunk* nodes at this buffer.
         conn._do(lambda: adapter.attach_buffer(raw, size))
-        found: dict[str, float] = {}
         try:
-            for name in CHUNKS:
-                read = functools.partial(_node_value, conn._nodes, f"Chunk{name}")
-                try:
-                    found[name] = conn._do(read)
-                except DeviceError:
-                    continue  # not in this frame
+            return read_chunks(lambda name: conn._get(f"Chunk{name}"))
         finally:
             conn._do(adapter.detach_buffer)
-        return found
 
     def release(self) -> None:
         self._conn._do(lambda: self._stream.queue_buffer(self._buffer))

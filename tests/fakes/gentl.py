@@ -30,6 +30,7 @@ from types import SimpleNamespace
 from typing import Any
 
 from fakes.genicam import (
+    CHUNK_ENTRIES,
     PFNC,
     FakeCamera,
     FakeCameraError,
@@ -271,7 +272,7 @@ class NodeMap:
         entry = name.removeprefix("Chunk")
         return (
             name != entry
-            and entry in CHUNK_VALUES
+            and entry in CHUNK_ENTRIES
             and self._source.has("ChunkModeActive")
         )
 
@@ -284,10 +285,6 @@ class NodeMap:
         if not self._source.has(name):
             raise LogicalErrorException("Node not existing")
         return _NODE_TYPES[self._source.kind(name)](self._source, name)
-
-
-# The chunk values the CM3 reports through Chunk* nodes.
-CHUNK_VALUES = ("ExposureTime", "Gain", "BlackLevel", "Timestamp", "FrameCounter")
 
 
 class _ChunkNode:

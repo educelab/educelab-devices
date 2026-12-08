@@ -1,7 +1,7 @@
 # Track: Documentation Site and Machine Setup
 
 **ID:** docs-site_20261012
-**Status:** Pending
+**Status:** In Progress
 
 ## Documents
 
@@ -11,7 +11,7 @@
 ## Progress
 
 - Phases: 0/7 complete
-- Tasks: 0/29 complete
+- Tasks: 0/30 complete
 
 ## Quick Links
 

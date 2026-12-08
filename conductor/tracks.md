@@ -9,7 +9,7 @@
 | [x] | [xlc-xcarve_20261012](./tracks/_archive/xlc-xcarve_20261012/index.md) | XLC Lights and X-Carve Stage | 2026-10-12 | 2026-10-29 |
 | [x] | [spinnaker-camera_20261012](./tracks/_archive/spinnaker-camera_20261012/index.md) | Spinnaker Camera | 2026-10-12 | 2026-10-21 |
 | [x] | [acroname-hub_20261012](./tracks/_archive/acroname-hub_20261012/index.md) | Acroname USB Hub | 2026-10-12 | 2026-10-21 |
-| [ ] | [docs-site_20261012](./tracks/docs-site_20261012/index.md) | Documentation Site and Machine Setup | 2026-10-12 | 2026-10-23 |
+| [~] | [docs-site_20261012](./tracks/docs-site_20261012/index.md) | Documentation Site and Machine Setup | 2026-10-12 | 2026-12-08 |
 | [x] | [usb3-vision-camera_20261021](./tracks/_archive/usb3-vision-camera_20261021/index.md) | USB3 Vision Camera | 2026-10-21 | 2026-10-23 |
 | [x] | [preview-mode_20261102](./tracks/_archive/preview-mode_20261102/index.md) | Camera Preview Mode | 2026-11-02 | 2026-11-16 |
 | [x] | [gphoto2-single-setting_20261102](./tracks/_archive/gphoto2-single-setting_20261102/index.md) | gphoto2 Single-Setting Reads | 2026-11-02 | 2026-11-04 |

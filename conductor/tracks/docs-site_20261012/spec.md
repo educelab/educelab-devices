@@ -61,7 +61,8 @@ As a lab developer or operator setting up a rig machine, I want one guide for my
 - [ ] `.github/workflows/docs.yml` builds with `mkdocs build --strict` on PRs and deploys to GitHub Pages from `main`, using current (non-Node-20) action versions.
 - [ ] `CLAUDE.md` documents:
   - how to build and preview the docs;
-  - that a driver change isn't done until its setup steps are in the guides.
+  - that a driver change isn't done until its setup steps are in the guides;
+  - that the docs site is reviewed for updates as the last step before a track or PR closes, once the work is done, rather than kept in step while the work is under way (added 2026-12-08). `conductor/workflow.md` carries the same step for tracks.
 
 ## Dependencies
 

@@ -3,11 +3,11 @@
 **Track ID:** docs-site_20261012
 **Spec:** [spec.md](./spec.md)
 **Created:** 2026-10-12 (setup scope merged in 2026-10-23)
-**Status:** [ ] Not Started
+**Status:** [~] In Progress
 
 ## Overview
 
-First the setup steps scattered through the docs are collected into one inventory, and the open design questions are settled. Then the shipped files and `el-devices setup` are built test-first. The guides are written against them, and each is followed on a real machine. Last, the site is built and published, with the guides as a section. Starts after PR #12 (usb3-vision-camera_20261021) merges.
+First the setup steps scattered through the docs are collected into one inventory, and the open design questions are settled. Then the shipped files and `el-devices setup` are built test-first. The guides are written against them, and each is followed on a real machine. Last, the site is built and published, with the guides as a section. PR #12 (usb3-vision-camera_20261021) has merged.
 
 ## Phase 1: Inventory and design
 
@@ -15,7 +15,7 @@ Collect every setup step that exists today and settle the spec's open questions.
 
 ### Tasks
 
-- [ ] Task 1.1: Inventory the setup steps for each backend and OS from `README.md`, `docs/guide.md`, `conductor/tech-stack.md` and every `docs/hardware/*.md`. For each step, record what it is, why it's needed, how a missing step shows up, and whether it has been verified. Keep the inventory in the track as `setup-inventory.md`.
+- [~] Task 1.1: Inventory the setup steps for each backend and OS from `README.md`, `docs/guide.md`, `conductor/tech-stack.md` and every `docs/hardware/*.md`. For each step, record what it is, why it's needed, how a missing step shows up, and whether it has been verified. Keep the inventory in the track as `setup-inventory.md`.
 - [ ] Task 1.2: Draft the `docs/setup/` layout: an index with the backend × OS matrix, one page per platform, and a common shape for each backend's section.
 - [ ] Task 1.3: Decide, with the maintainer:
   - where the shipped files live in the package;
@@ -118,6 +118,7 @@ Manual, with the maintainer at each machine. Each run follows a guide end to end
 - [ ] Task 7.1: Write `.github/workflows/docs.yml`: build on PRs, deploy from `main`.
 - [ ] Task 7.2: The maintainer enables GitHub Pages with the Actions source.
 - [ ] Task 7.3: Link the site from `README.md`, and document the docs commands in `CLAUDE.md`.
+- [ ] Task 7.4: Add the agent rule to `CLAUDE.md` and to the track lifecycle in `conductor/workflow.md`: once the work is done, review the docs site for updates as the last step before a track or PR closes. Don't keep the site in step during the work. Get the wording approved first.
 
 ### Verification
 

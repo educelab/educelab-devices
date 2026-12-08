@@ -2,15 +2,18 @@
   "id": "docs-site_20261012",
   "title": "Documentation Site and Machine Setup",
   "type": "feature",
-  "status": "pending",
+  "status": "in_progress",
   "created": "2026-10-12T00:00:00Z",
-  "updated": "2026-10-23T00:00:00Z",
+  "updated": "2026-12-08T00:00:00Z",
   "phases": {
     "total": 7,
     "completed": 0
   },
   "tasks": {
-    "total": 29,
+    "total": 30,
     "completed": 0
-  }
+  },
+  "current_phase": 1,
+  "current_task": "1.1",
+  "commits": []
 }

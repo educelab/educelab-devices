@@ -6,14 +6,14 @@
   "created": "2026-12-07T00:00:00Z",
   "updated": "2026-12-08T12:00:00Z",
   "current_phase": 5,
-  "current_task": "5.3",
+  "current_task": null,
   "phases": {
     "total": 5,
-    "completed": 4
+    "completed": 5
   },
   "tasks": {
     "total": 15,
-    "completed": 14
+    "completed": 15
   },
   "issues": [
     42,

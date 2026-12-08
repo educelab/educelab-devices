@@ -218,7 +218,9 @@ Phase 4 notes:
   - `usb3-vision.md`
   - `ids-u3-36p0xcp.md`
   - the GenICam onboarding checklist
-- [ ] Task 5.3: File follow-up issues; close #42, #53 and #56 with the PR.
+- [x] Task 5.3: File follow-up issues; close #42, #53 and #56 with the PR. Filed #63
+  (LUT tables), #64 (CM3 black level at high gain), #65 (31S4C gamma through Mono8) and
+  #66 (IDS frame at the old exposure). The closes go in the PR.
 
 Phase 4 approved by the maintainer, 2026-12-08.
 
@@ -239,9 +241,9 @@ Phase 5 notes:
 
 ## Final Verification
 
-- [ ] All acceptance criteria met
-- [ ] `pytest`, `ruff check .`, `ruff format --check .` pass
-- [ ] Hardware docs updated
+- [x] All acceptance criteria met
+- [x] `pytest`, `ruff check .`, `ruff format --check .` pass
+- [x] Hardware docs updated
 - [ ] Ready for review
 
 ---

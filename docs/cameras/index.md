@@ -47,10 +47,10 @@ with AravisCamera("<serial number>") as camera:
 
 | Cameras | Class | Import from |
 |---|---|---|
-| FLIR (Teledyne), through the Spinnaker SDK | [`SpinnakerCamera(serial)`](../reference/cameras.md#educelab.devices.cameras.spinnaker.SpinnakerCamera) | `educelab.devices.cameras.spinnaker` |
-| Any USB3 Vision camera, through Aravis | [`AravisCamera(serial)`](../reference/cameras.md#educelab.devices.cameras.AravisCamera) | `educelab.devices.cameras` |
-| GenICam cameras, through a vendor's GenTL producer | [`GenTLCamera(serial)`](../reference/cameras.md#educelab.devices.cameras.GenTLCamera) | `educelab.devices.cameras` |
-| DSLRs and mirrorless cameras, through gphoto2 | [`GPhoto2Camera(port=None)`](../reference/cameras.md#educelab.devices.cameras.gphoto2.GPhoto2Camera) | `educelab.devices.cameras.gphoto2` |
+| FLIR (Teledyne), through the Spinnaker SDK | [`SpinnakerCamera`](../reference/cameras.md#educelab.devices.cameras.spinnaker.SpinnakerCamera) | `educelab.devices.cameras.spinnaker` |
+| Any USB3 Vision camera, through Aravis | [`AravisCamera`](../reference/cameras.md#educelab.devices.cameras.AravisCamera) | `educelab.devices.cameras` |
+| GenICam cameras, through a vendor's GenTL producer | [`GenTLCamera`](../reference/cameras.md#educelab.devices.cameras.GenTLCamera) | `educelab.devices.cameras` |
+| DSLRs and mirrorless cameras, through gphoto2 | [`GPhoto2Camera`](../reference/cameras.md#educelab.devices.cameras.gphoto2.GPhoto2Camera) | `educelab.devices.cameras.gphoto2` |
 
 `el-devices discover` lists the cameras every installed backend can see. The first three are [GenICam cameras](genicam.md), which share most of their behavior. What's known about each model is in the [hardware notes](../hardware/cameras/index.md).
 

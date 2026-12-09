@@ -30,10 +30,10 @@ Do this once per machine, before using any USB device. Without it, only root can
 1. **Install the udev rules and raise usbfs memory:**
 
     ```bash
-    el-devices setup install-rules
+    sudo "$VIRTUAL_ENV/bin/python" -m educelab.devices setup install-rules
     ```
 
-    If you run it without root, it prints the `sudo` command to run instead.
+    Plain `sudo el-devices …` doesn't work, because `sudo` doesn't see the virtual environment. Running `el-devices setup install-rules` without root prints the command above, with your environment's Python filled in.
 
     The command does three things:
 
@@ -291,6 +291,12 @@ Devices: the Foldio360 turntable, over Bluetooth LE. Hardware notes: [Foldio360]
 el-devices setup check --backend foldio360
 el-devices foldio scan
 ```
+
+### If it doesn't work {#foldio360-problems}
+
+| What you see | Cause | Fix |
+|---|---|---|
+| `BLE scan failed: [org.bluez.Error.InProgress] Operation already in progress` | Another program is already scanning for Bluetooth devices, such as the desktop's Bluetooth settings window or `bluetoothctl` | Close it (`bluetoothctl scan off` stops a scan started there), wait a few seconds, and run the command again |
 
 Problems with this device are not yet recorded for Ubuntu.
 

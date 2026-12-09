@@ -114,18 +114,7 @@ nav:
       - Simulated devices: developers/simulated.md
       - Writing a driver: developers/drivers.md
       - Writing hardware notes: developers/hardware-notes.md
-      - ADRs:
-          - adr/README.md
-          - adr/0001-framework-free-blocking-device-apis.md
-          - adr/0002-cameras-do-not-decode-raw-files.md
-          - adr/0003-stages-report-machine-coordinates.md
-          - adr/0004-lab-firmware-acknowledges-every-command.md
-          - adr/0005-settings-have-no-type-field.md
-          - adr/0006-genicam-cameras-share-a-core.md
-          - adr/0007-preview-is-an-explicit-camera-state.md
-          - adr/0008-timing-settings-are-held-not-just-written.md
-          - adr/0009-preview-keeps-a-captures-auto-exposure-reach.md
-          - adr/0010-printers-print-images-layout-belongs-to-consumers.md
+      - ADRs: adr/README.md
   - API reference:
       - reference/index.md
       - Devices and errors: reference/devices.md

@@ -1,11 +1,39 @@
 # Acroname USBHub3p
 
-An 8-port USB 3 hub from Acroname whose downstream ports can be switched on and off
-from the host. The lab uses it to power-cycle hung cameras without unplugging them.
-It's controlled through Acroname's BrainStem SDK (the `brainstem` package), which wraps
-a native library.
+The Acroname USBHub3p is an 8-port USB 3 hub whose downstream ports you can switch on
+and off from the host. The lab uses it to power-cycle hung cameras without unplugging
+them. You control it through Acroname's BrainStem SDK (the `brainstem` package), which
+wraps a native library.
 
 Driver: `educelab.devices.hubs.acroname.AcronameHub`. Manual check: `el-devices hub`.
+
+## Start here
+
+**What to expect**
+
+- Power and data on each port switch together. Switching a port off cuts a device's
+  data as well as its power, so a camera mid-transfer loses that transfer.
+- A power cycle takes about 1 s off plus 3.4–3.8 s for a USB 3 device to reconnect.
+- You can cap a port's data speed (for example, to USB 2). Lowering the cap applies at
+  once. After raising it back to USB 3, power-cycle the port ([Port speed](#port-speed)).
+- Only macOS has been used to control a hub, and Linux (Fedora) to list one. The Linux
+  and Windows notes come from the SDK. Nothing has been checked on hardware for
+  controlling a hub on Linux or Windows, for whether the enumeration delay takes
+  effect without a save, or for behavior after a hub power loss.
+
+**What to do first**
+
+1. Install the `[acroname]` extra. On Linux, install the udev rules
+   (`el-devices setup install-rules`); without them the hub is hidden and
+   `el-devices hub list` says "No USBHub3p hubs found." On Windows, install the
+   Microsoft Visual C++ redistributable ([Platform support](#platform-support)).
+   Setup steps: [Fedora](../setup/fedora.md#acroname),
+   [Ubuntu](../setup/ubuntu.md#acroname), [Windows](../setup/windows.md#acroname).
+2. Run `el-devices hub list`, then `el-devices hub status` ([Manual check](#manual-check)).
+3. Before you power-cycle anything, read [Hazards](#hazards) and check which port the
+   device is on.
+
+## Where the facts come from
 
 Facts below come from the BrainStem SDK 2.12.5 source and docstrings, and from
 `pgs-scan`'s `utils/usb_hub3p_config.py` and `utils/usb_hub3p_reset.py` (branch `dev`),
@@ -41,6 +69,92 @@ checks of one unit, serial `0x1A43352C`, firmware 2.9.20, on macOS on 2026-10-16
     driver's port numbers is **unknown**; plugging one device into each port in turn
     and reading the host's USB tree would settle it.
 
+## Manual check
+
+`el-devices hub list` lists attached hubs. `el-devices hub status` prints a hub's
+identity, enumeration delay, and each port's power, speed limit, and connected
+speed. `el-devices hub cycle PORT` power-cycles one port, and
+`el-devices hub speed PORT [usb3|usb2|data-off] [--cycle]` shows or sets one port's
+limit.
+
+The `hardware`-marked tests are in `tests/test_acroname_hardware.py`. They only
+switch the port named by `ACRONAME_TEST_PORT`, which must have nothing important on
+it, and restore its power and speed afterwards; tests that switch anything skip
+without it. With several hubs attached, set `ACRONAME_SERIAL_NUMBER`.
+
+Set `ACRONAME_USB3_DEVICE=1` when a spare USB 3 device is plugged into the test port.
+The device tests first wait up to 15 s for it to connect at USB 3, power-cycling once
+if it's at USB 2, and fail saying to plug one in (or check the cable) if it doesn't.
+They check that `USB2` and `DATA_OFF` apply without a power cycle, that raising to
+`USB3` without one leaves the device at USB 2 for 5 s, and that the device reconnects
+at its limit within 30 s of a power cycle. On failure they print the raw port state.
+
+### 2026-10-16
+
+All runs by the maintainer on macOS with Python 3.13.15, pytest 9.1.1, and brainstem
+2.12.5. The logs from the speed runs name the hub as `0x1A43352C`; the first log
+doesn't name the hub, firmware, or test port, but it was the only hub attached when
+checked later that day.
+
+- **Power and enumeration delay**: 7 passed in 7.79 s. The hub identifies as a
+  USBHub3p with a serial number and firmware version in the expected formats,
+  `discover()` lists it, every port reports its power, `power_off()`, `power_on()`,
+  and `power_cycle()` switch the test port, a port switched off stays off across a
+  reconnect, and the enumeration delay reads back and is restored.
+- **Read-only checks** (`el-devices hub list`, `status`, `speed 7`, a script calling
+  only SDK getters, and `system_profiler SPUSBHostDataType`): one hub, serial
+  `0x1A43352C`, firmware 2.9.20, enumeration delay 1 s, all 8 ports powered at
+  `USB3`, ports 1–5 connected at USB 3, port 0 at USB 2, ports 6 and 7 empty. The
+  results are in [Identity](#identity) and [Ports](#ports).
+- **Port speed, port 7 empty**: 12 passed and 3 skipped (the device tests) in
+  40.35 s. Each limit reads back on a fresh connection, and `USB2` and `DATA_OFF`
+  survive `power_off()`/`power_on()` and `power_cycle()`. Read-only checks
+  afterwards found port 7 powered with both data lines enabled, nothing attached,
+  drawing 0 µA, and every other port as before.
+- **Port speed, USB 3 device on port 7** (`ACRONAME_USB3_DEVICE=1`, `-s`): in 89.57 s,
+  `USB2` applied in 0.5 s and `DATA_OFF` disconnected in 0.3 s, but raising to
+  `USB3` without a power cycle left the device at USB 2 for 15.1 s. The two
+  reconnect cases couldn't start, because the device was still at USB 2.
+- **Reconnect and raise-to-USB 3 tests**, same device and port: 3 passed in 31.46 s.
+  The device, still at USB 2 from the previous run, reached USB 3 3.6 s after a
+  power cycle. Raising from `USB2` to `USB3` without a cycle again left it at USB 2,
+  for the 5.1 s watched. After `power_cycle()` it reconnected at USB 3 in 3.4–3.6 s,
+  and at USB 2 in 3.8 s with a `USB2` limit.
+
+
+## Hazards
+
+- `power_off()` and `power_cycle()` cut data as well as power, so a device mid-transfer
+  (e.g. a camera writing a file) loses that transfer.
+- Know which port a device is on before cycling it. Ports are numbered from 0, as
+  labelled on the hub's case (**verified** on `0x1A43352C`: a device in the port
+  labelled 7 showed up on driver port 7).
+- Power, speed, and the hardware tests act on real ports. On a rig, the other ports
+  usually carry cameras in use: on 2026-10-16, ports 1–5 of `0x1A43352C` had five
+  cameras on them. Run the hardware tests only with `ACRONAME_TEST_PORT` set to a
+  port with nothing important on it.
+- A `USB2` or `DATA_OFF` limit on a port that was unpowered at `open()` is forgotten
+  on the next `open()`: it reads as `USB3`, and the next `power_on()` enables every
+  data line.
+- With several hubs attached, always pass a serial number. The driver refuses to
+  guess, but a stale serial number in a config file points at whichever hub has it.
+
+## State and recovery
+
+- **Across a reconnect**: a port switched off stays off after `close()` and a new
+  `open()`; opening doesn't change port power. **Verified** on `0x1A43352C`,
+  2026-10-16.
+- **After a hub power loss or reset**: whether disabled ports come back enabled is
+  **unknown**. Switching a spare port off, removing the hub's power, and reading
+  `el-devices hub status` afterwards would settle it.
+- **Unplugged while open**: commands fail with `NotConnected`. `close()` still
+  succeeds; reopen once the hub is back.
+- **A device that won't return to USB 3**: if a port reads `limit usb3, connected usb2`
+  even after `power_cycle()`, suspect the cable. On 2026-10-19 a camera on port 3 of
+  `0x1A43352C` stayed at USB 2 after `el-devices hub cycle 3`; a USB 2 cable or a
+  damaged USB 3 pair is the likely cause (**assumed**; swapping the cable would
+  confirm it).
+
 ## Transport
 
 - **SDK**: `brainstem` from PyPI, through the `[acroname]` extra. Written against
@@ -71,8 +185,6 @@ time if it can't:
   Setup steps: [Windows](../setup/windows.md#acroname).
 - **macOS**: one universal library. **Verified** with Python 3.13.15 and brainstem
   2.12.5, controlling `0x1A43352C`, 2026-10-16.
-
-macOS has been used to control a hub, and Linux (Fedora) to list one; the other Linux and the Windows notes come from the SDK.
 
 Importing `educelab.devices.hubs` never imports `brainstem`. The SDK is loaded on the
 first `discover()` or `open()`, so these failures only affect this backend.
@@ -255,91 +367,3 @@ increasing values until the SDK rejects one would settle the second.
   "connected" state 3.4–3.8 s after `power_cycle()` returned, with the default
   1 s off time (**verified**, 2026-10-16). That's when the hub reports the link; the
   host may take longer to enumerate. Expect it to vary with the device.
-
-## State and recovery
-
-- **Across a reconnect**: a port switched off stays off after `close()` and a new
-  `open()`; opening doesn't change port power. **Verified** on `0x1A43352C`,
-  2026-10-16.
-- **After a hub power loss or reset**: whether disabled ports come back enabled is
-  **unknown**. Switching a spare port off, removing the hub's power, and reading
-  `el-devices hub status` afterwards would settle it.
-- **Unplugged while open**: commands fail with `NotConnected`. `close()` still
-  succeeds; reopen once the hub is back.
-- **A device that won't return to USB 3**: if a port reads `limit usb3, connected usb2`
-  even after `power_cycle()`, suspect the cable. On 2026-10-19 a camera on port 3 of
-  `0x1A43352C` stayed at USB 2 after `el-devices hub cycle 3`; a USB 2 cable or a
-  damaged USB 3 pair is the likely cause (**assumed**; swapping the cable would
-  confirm it).
-
-## Hazards
-
-- `power_off()` and `power_cycle()` cut data as well as power, so a device mid-transfer
-  (e.g. a camera writing a file) loses that transfer.
-- Know which port a device is on before cycling it. Ports are numbered from 0, as
-  labelled on the hub's case (**verified** on `0x1A43352C`: a device in the port
-  labelled 7 showed up on driver port 7).
-- Power, speed, and the hardware tests act on real ports. On a rig, the other ports
-  usually carry cameras in use: on 2026-10-16, ports 1–5 of `0x1A43352C` had five
-  cameras on them. Run the hardware tests only with `ACRONAME_TEST_PORT` set to a
-  port with nothing important on it.
-- A `USB2` or `DATA_OFF` limit on a port that was unpowered at `open()` is forgotten
-  on the next `open()`: it reads as `USB3`, and the next `power_on()` enables every
-  data line.
-- With several hubs attached, always pass a serial number. The driver refuses to
-  guess, but a stale serial number in a config file points at whichever hub has it.
-
-## Manual check
-
-`el-devices hub list` lists attached hubs. `el-devices hub status` prints a hub's
-identity, enumeration delay, and each port's power, speed limit, and connected
-speed. `el-devices hub cycle PORT` power-cycles one port, and
-`el-devices hub speed PORT [usb3|usb2|data-off] [--cycle]` shows or sets one port's
-limit.
-
-The `hardware`-marked tests are in `tests/test_acroname_hardware.py`. They only
-switch the port named by `ACRONAME_TEST_PORT`, which must have nothing important on
-it, and restore its power and speed afterwards; tests that switch anything skip
-without it. With several hubs attached, set `ACRONAME_SERIAL_NUMBER`.
-
-Set `ACRONAME_USB3_DEVICE=1` when a spare USB 3 device is plugged into the test port.
-The device tests first wait up to 15 s for it to connect at USB 3, power-cycling once
-if it's at USB 2, and fail saying to plug one in (or check the cable) if it doesn't.
-They check that `USB2` and `DATA_OFF` apply without a power cycle, that raising to
-`USB3` without one leaves the device at USB 2 for 5 s, and that the device reconnects
-at its limit within 30 s of a power cycle. On failure they print the raw port state.
-
-### 2026-10-16
-
-All runs by the maintainer on macOS with Python 3.13.15, pytest 9.1.1, and brainstem
-2.12.5. The logs from the speed runs name the hub as `0x1A43352C`; the first log
-doesn't name the hub, firmware, or test port, but it was the only hub attached when
-checked later that day.
-
-- **Power and enumeration delay**: 7 passed in 7.79 s. The hub identifies as a
-  USBHub3p with a serial number and firmware version in the expected formats,
-  `discover()` lists it, every port reports its power, `power_off()`, `power_on()`,
-  and `power_cycle()` switch the test port, a port switched off stays off across a
-  reconnect, and the enumeration delay reads back and is restored.
-- **Read-only checks** (`el-devices hub list`, `status`, `speed 7`, a script calling
-  only SDK getters, and `system_profiler SPUSBHostDataType`): one hub, serial
-  `0x1A43352C`, firmware 2.9.20, enumeration delay 1 s, all 8 ports powered at
-  `USB3`, ports 1–5 connected at USB 3, port 0 at USB 2, ports 6 and 7 empty. The
-  results are in [Identity](#identity) and [Ports](#ports).
-- **Port speed, port 7 empty**: 12 passed and 3 skipped (the device tests) in
-  40.35 s. Each limit reads back on a fresh connection, and `USB2` and `DATA_OFF`
-  survive `power_off()`/`power_on()` and `power_cycle()`. Read-only checks
-  afterwards found port 7 powered with both data lines enabled, nothing attached,
-  drawing 0 µA, and every other port as before.
-- **Port speed, USB 3 device on port 7** (`ACRONAME_USB3_DEVICE=1`, `-s`): in 89.57 s,
-  `USB2` applied in 0.5 s and `DATA_OFF` disconnected in 0.3 s, but raising to
-  `USB3` without a power cycle left the device at USB 2 for 15.1 s. The two
-  reconnect cases couldn't start, because the device was still at USB 2.
-- **Reconnect and raise-to-USB 3 tests**, same device and port: 3 passed in 31.46 s.
-  The device, still at USB 2 from the previous run, reached USB 3 3.6 s after a
-  power cycle. Raising from `USB2` to `USB3` without a cycle again left it at USB 2,
-  for the 5.1 s watched. After `power_cycle()` it reconnected at USB 3 in 3.4–3.6 s,
-  and at USB 2 in 3.8 s with a `USB2` limit.
-
-Not checked on hardware: controlling a hub on Linux or Windows, whether the enumeration delay takes effect
-without a save, and behavior after a hub power loss.

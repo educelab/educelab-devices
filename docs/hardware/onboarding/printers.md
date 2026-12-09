@@ -1,20 +1,27 @@
 # Onboarding a printer model or media size
 
-Run this for every new printer model, and for each new media size on a known model (a
-new tape width), before a consumer relies on it. Each step ends in something recorded
-in the model's doc, `docs/hardware/<model>.md` (a row in [README.md](../README.md)'s
-index), marked **verified**, **assumed** or **unknown** as the README describes, with
-the unit, media and date. A step that can't be run is recorded as **unknown**, with
-what would settle it.
+Run this checklist for every new printer model, and for each new media size on a known
+model (a new tape width), before a consumer relies on it. Work through the steps in
+order.
 
-Command references a vendor publishes for *other* models are a starting point, not
-evidence. Say which model a cited meaning comes from, and mark it **assumed** until a
-step here verifies it on this one. The PT-1950/1960 differed from Brother's PT-P750W
-reference in `ESC i M 0x40`, `ESC i A` and the status bytes ([pt-1950.md](../pt-1950.md)).
+## Before you start
 
-Every print uses media, and a tape printer feeds a leader before each job. Check new job
-code against a decoder before printing it (for Brother PT printers,
-[`pt-1950/decode_prn.py`](../pt-1950/decode_prn.py)), and keep the strips in order.
+- **Know where results go.** Each step ends in something you record in the model's doc,
+  `docs/hardware/<model>.md` (a row in [README.md](../README.md)'s index). Mark each
+  fact **verified**, **assumed** or **unknown** as the README describes, with the unit,
+  media and date. If you can't run a step, record it as **unknown**, with what would
+  settle it.
+- **Treat other models' manuals as hints.** Command references a vendor publishes for
+  *other* models are a starting point, not evidence. Say which model a cited meaning
+  comes from, and mark it **assumed** until a step here verifies it on this one. The
+  PT-1950/1960 differed from Brother's PT-P750W reference in `ESC i M 0x40`, `ESC i A`
+  and the status bytes ([pt-1950.md](../pt-1950.md)).
+- **Expect to use media.** Every print uses media, and a tape printer feeds a leader
+  before each job. Check new job code against a decoder before printing it (for
+  Brother PT printers, [`pt-1950/decode_prn.py`](../pt-1950/decode_prn.py)), and keep the
+  strips in order.
+
+## Steps
 
 1. **Identity and status.** Read the USB IDs, strings and serial number, and the
    printer's status with the media loaded, with none, and with the cover open. Done
@@ -22,7 +29,7 @@ code against a decoder before printing it (for Brother PT printers,
    what changed it, and the conditions the printer doesn't report are listed. Read
    status twice for each, so a latched flag isn't taken for a condition.
 2. **Media detection.** Load each media you have. Done when the doc says which status
-   bytes describe the media (width, type, colour, length) and which read nothing, and
+   bytes describe the media (width, type, color, length) and which read nothing, and
    the driver's `media()` reports each one as loaded.
 3. **Geometry per media width.** Print an edge test on the head's own dots (for the
    PT-1950/1960, `el-devices ptouch edges`): one-dot lines stepping across both edges.

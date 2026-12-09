@@ -1,8 +1,10 @@
 # MISHA LED panels
 
-Sixteen-band LED panels used for spectral imaging, controlled over USB serial. The
-board design (Carlos Barrios, RIT, schematic rev 1.1, 2021) and the original firmware
-(Reed Terdal, 2021) come from outside the lab; the lab owns its units and maintains
+Sixteen-band LED panels used for spectral imaging, controlled over USB serial.
+Driver: `educelab.devices.lights.misha.MishaLight`. Manual check: `el-devices misha`.
+
+The board design (Carlos Barrios, RIT, schematic rev 1.1, 2021) and the original firmware
+(Reed Terdal, 2021) come from outside the lab. The lab owns its units and maintains
 the firmware in [`firmware/misha/`](https://github.com/educelab/educelab-devices/blob/main/firmware/misha/README.md). Because the design
 is external, units may differ in parts such as the USB-serial bridge. Record what each
 unit has.
@@ -11,7 +13,22 @@ Board facts below come from the schematic and bill of materials in the lab's One
 (EduceLab - General › FLEX › Photo Lab Outfitting › MISHA Spectral System), not from
 inspecting a board.
 
-Driver: `educelab.devices.lights.misha.MishaLight`. Manual check: `el-devices misha`.
+## Start here
+
+- **Check the 9 V supply first.** The USB bridge runs on USB power, so a panel with its
+  supply off still shows up but never answers. See [Hazards](#hazards).
+- **Check the firmware.** The driver needs 2.0.0 or newer
+  ([Identity](#identity)).
+- **Set up the machine.** Linux needs your user in the serial group, and Windows needs
+  Silicon Labs' CP210x driver ([How a panel shows up](#how-a-panel-shows-up-on-the-host)).
+- **Name each panel.** It's optional, but named panels are found by
+  `el-devices discover` and `MishaLight()`. Unnamed ones need a serial number or port
+  ([Naming a panel](#naming-a-panel)).
+- **Expect about 2 seconds to open**, because opening the port resets the board
+  ([Timing](#timing)). The reset leaves every band off.
+- **Run bands at 100% and set exposure with the camera.** Dimming makes the light
+  flicker ([Brightness and exposure](#brightness-and-exposure)).
+- **Mind the UV bands.** 365, 385 and 395 nm are ultraviolet.
 
 ## Identity
 

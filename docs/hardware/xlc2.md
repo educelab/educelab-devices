@@ -13,9 +13,22 @@ this repository's history (commit `3f85a42`).
 
 Driver: `educelab.devices.lights.xlc.XLC2`. Manual check: `el-devices xlc`.
 
-Nothing in the USB descriptors identifies an XLC2 or tells two apart (see
-[Identity](#identity)), so from firmware 2.1.0 each board stores a **unit ID** in EEPROM
-and reports it in the handshake. The driver reports it as `info.serial_number`.
+## Start here
+
+- **Give each board a unit ID.** Nothing in the USB descriptors identifies an XLC2 or
+  tells two apart (see [Identity](#identity)), so from firmware 2.1.0 each board stores
+  a **unit ID** in EEPROM and reports it in the handshake. The driver reports it as
+  `info.serial_number`. See [Setting a unit ID](#setting-a-unit-id).
+- **Opening a port resets the board.** Both outputs go off, and the strip may flash
+  briefly. Probing resets other boards on the same bridge, so close other programs that
+  use serial ports first ([Finding boards](#finding-boards), [Hazards](#hazards)).
+- **Check the firmware.** The driver needs 2.0.0 or newer. Don't reflash a rig's board
+  until that rig moves to this package's drivers
+  ([Compatibility](#compatibility-with-pgs-scan-dev)).
+- **On Windows, use library 0.3.1 or newer.** 0.3.0 never found an XLC2
+  ([Transport](#transport)).
+
+How the driver finds and opens a board:
 
 - `discover()` lists the ports with a USB-serial bridge seen on XLC2s, without opening
   them, so their serial numbers are unknown. Other boards with the same bridge are
@@ -24,6 +37,8 @@ and reports it in the handshake. The driver reports it as `info.serial_number`.
   firmware. Opening a port resets the board behind it, so probing is limited to make
   that safe; see [Finding boards](#finding-boards).
 - A board is opened by `port=`, or by its unit ID with `serial_number=`, which probes.
+
+## Where the facts come from
 
 Unless marked otherwise, everything below is **assumed**: it is read from the firmware
 source and from `pgs-scan`'s `XLC2` class (`pgs_scan/components/lights.py`, `dev`), not
@@ -71,7 +86,7 @@ number. Windows binds Microsoft's in-box CDC driver, so pyserial reports the des
 
 ### What the firmware drives
 
-- A 222-pixel DotStar strip on hardware SPI, colour order BRG, always set to grey
+- A 222-pixel DotStar strip on hardware SPI, color order BRG, always set to grey
   (`r = g = b`).
 - The XL4 array, one PWM output on pin 6.
 - Both start off at power-up.

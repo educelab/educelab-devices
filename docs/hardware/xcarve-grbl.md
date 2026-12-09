@@ -4,12 +4,36 @@ The Inventables X-Carve gantry on the `pgs-scan` rigs, driven by its X-Controlle
 runs GRBL 1.1 behind an FTDI USB-serial bridge. Three linear axes, `x`, `y` and `z`,
 homed against limit switches.
 
-Driver: `educelab.devices.stages.xcarve.XCarve`. Manual check: `el-devices xcarve`.
+Driver: `educelab.devices.stages.xcarve.XCarve`. Manual check: `el-devices xcarve`
+([Manual check](#manual-check)). To use it from Python, see [Stages](../stages.md).
 
 Unless marked otherwise, facts below are **assumed**: they come from `pgs-scan`'s
 `XController` (`pgs_scan/components/motion_stages.py`, `dev`) and from GRBL 1.1's
 interface docs (`doc/markdown/interface.md`, `jogging.md` in `gnea/grbl`), not from
 observing the machine.
+
+## Start here
+
+What to expect:
+
+- **Homing is lost on every connection.** Opening the port resets the controller, which
+  then sits in `Alarm` at 0, 0, 0 and refuses motion. Call `home()` first; the driver never
+  homes on its own.
+- **Home is the minimum corner.** Homing ends at X −699, Y −699, Z −1 (**verified**), the
+  corner of the `pgs-scan` bounds. Z homes first, upward.
+- **Z is slow**: 750 mm/min, against 10000 for X and Y.
+- **Homing takes time.** About 6.6 s from near home (**verified**); the default timeout is
+  120 s ([Timing](#timing)).
+- **Moves outside the limits are refused** with `PositionError` before anything is sent.
+
+First steps:
+
+1. Connect the X-Controller by USB. On Linux, check that your user is in the serial group
+   ([Identity](#identity)).
+2. `el-devices xcarve status` to read the banner, settings and position. Nothing moves.
+3. `el-devices xcarve home`, then `el-devices xcarve check` for six short moves.
+4. Don't open the port from a second program while the first uses it, and never home with
+   a limit switch unplugged ([Hazards](#hazards)).
 
 ## Identity
 
@@ -41,6 +65,72 @@ port disappear right after it appears. **Assumed** for the X-Controller; the sam
 group setup is **verified** for the MISHA panels (`misha.md`), 2026-11-23. Setup
 steps: [Fedora](../setup/fedora.md#machine-prep),
 [Ubuntu](../setup/ubuntu.md#machine-prep).
+
+## Hazards
+
+- **Opening resets the controller** and loses homing, so don't open its port to probe
+  it while another program is using it.
+- **`stop()` during homing soft-resets the controller**, because homing ignores
+  jog-cancel. The machine stops at once, without decelerating.
+- **`jog()` runs to the axis limit you gave** unless stopped. With soft limits on
+  (`$20=1`), GRBL rejects a jog past its travel with `error:15`; were they off, limits
+  wider than the travel would run the gantry into a hard limit switch, which alarms.
+- **Z is slow**: 750 mm/min, against 10000 for X and Y. A combined move takes as long
+  as its Z part needs.
+- **Listeners run on the driver's reader thread.** While one runs, no replies or status
+  reports are read, so keep listeners short. Closing the stage from one is safe.
+- **Never home with a limit switch unplugged.** Homing seeks each axis until its switch
+  triggers, so an axis without one drives into its end stop before GRBL gives up with
+  `ALARM:9`. Z homes first, upward.
+
+## Coordinates and limits
+
+Positions are GRBL machine coordinates in mm. `pgs-scan` bounds them to
+X −699 to 0, Y −699 to 0 and Z −45 to −1. GRBL 1.1 (`limits.c`, without
+`HOMING_FORCE_SET_ORIGIN`) sets an axis that homes toward positive to minus the
+pull-off, and one that homes toward negative to minus its travel plus the pull-off. With
+`$23=3`, `$27=1` and `$130`–`$132` as above, homing should leave the gantry at
+X −699, Y −699, Z −1, the corner of `pgs-scan`'s bounds. **Verified**: homing left it
+there, 2026-10-29. So home is the minimum of X and Y and the top of Z, and every
+reachable X and Y position is above home.
+
+The driver takes its limits from the consumer and raises `PositionError` for any target
+outside them, before sending anything (`pgs-scan` #71 clamped instead, then waited
+forever for the stage to reach the unclamped target).
+
+## State and recovery
+
+- **Homing** is lost on every reset: opening the port, a soft reset, or a power cycle.
+  The driver requires `home()` on every connection and never homes on its own.
+- **Alarms** (`ALARM:1` hard limit, `ALARM:9` homing couldn't find a switch, …) stop
+  the machine and lock it. The driver loses homing, tells listeners with a `GrblAlarm`,
+  and raises in any move in progress; `home()` recovers.
+- **A lost connection** reaches listeners as `Disconnected`; later calls raise
+  `NotConnected` until the stage is closed and reopened.
+- **`$H` is answered `ok` even when homing ends in an alarm** (**verified**: after
+  `ALARM:8`, 2026-10-29). The driver treats an alarm during a line as that line
+  failing, whatever the reply.
+- **Replies are matched by counting.** GRBL answers each line once, in order. When the
+  driver gives up waiting for a line (a timeout, an alarm, `stop()`), it drops that
+  line's reply when it comes, so it isn't taken for the next line's. A reset cancels
+  replies still owed, and so does reopening. Before this, the late `ok` to a failed `$H`
+  made the next `home()` return at once as if homed.
+- **Jog-cancel only cancels a jog GRBL has already read.** GRBL acts on real-time bytes
+  as they arrive but reads lines later, so a cancel right behind a `$J=` line can come
+  first and do nothing. The driver doesn't send a motion line once `stop()` has been
+  called, and repeats the cancel after the jog's `ok` if `stop()` came while waiting
+  for it. A soft reset has no such gap: GRBL discards unread lines when it resets.
+- **A cancelled jog decelerates, and GRBL drops jogs sent meanwhile.** It answers them
+  `ok`, then flushes its planner when the cancel completes. Before a move, jog or
+  homing, the driver waits for the state to leave `Jog`; during a `jog()` it raises
+  `DeviceBusy` instead, until `stop()`. **Verified** that the state stays `Jog` after
+  a cancel (2026-10-29); the dropped jog itself comes from GRBL's jogging docs and
+  planner code.
+- **A stuck limit switch** shows as its letter in the status report's `Pn:` field while
+  nothing is moving (e.g. `Pn:Z`). With hard limits on, every jog then raises `ALARM:1`
+  as soon as it starts, and homing fails with `ALARM:8`. To move the axis off the
+  switch without changing settings: unplug the switch (ours are wired normally open,
+  so the pin reads clear unplugged), reset, unlock with `$X`, and jog.
 
 ## Transport
 
@@ -98,27 +188,14 @@ The driver reads `$$` on every open and never writes settings. **Verified** on t
 
 The driver uses `$110`–`$112`: its speed is limited to the fastest axis's rate,
 166.7 mm/s on these values, and `XCarve.max_rates()` reports all three in mm/s, for
-consumers that record them (`pgs-scan` writes them into each scan's metadata). Status reports must include `MPos` (bit 0 of `$10`); the
+consumers that record them (`pgs-scan` writes them into each scan's metadata).
+
+Status reports must include `MPos` (bit 0 of `$10`); the
 driver doesn't convert `WPos`, so a controller set to report it would make every move
 time out. The reports also carry `Bf`, `WCO` and `Ov` fields, which the driver ignores.
 
 With soft limits on, GRBL itself rejects any jog outside its travel with `error:15`, as
 a second guard behind the driver's limits.
-
-## Coordinates and limits
-
-Positions are GRBL machine coordinates in mm. `pgs-scan` bounds them to
-X −699 to 0, Y −699 to 0 and Z −45 to −1. GRBL 1.1 (`limits.c`, without
-`HOMING_FORCE_SET_ORIGIN`) sets an axis that homes toward positive to minus the
-pull-off, and one that homes toward negative to minus its travel plus the pull-off. With
-`$23=3`, `$27=1` and `$130`–`$132` as above, homing should leave the gantry at
-X −699, Y −699, Z −1, the corner of `pgs-scan`'s bounds. **Verified**: homing left it
-there, 2026-10-29. So home is the minimum of X and Y and the top of Z, and every
-reachable X and Y position is above home.
-
-The driver takes its limits from the consumer and raises `PositionError` for any target
-outside them, before sending anything (`pgs-scan` #71 clamped instead, then waited
-forever for the stage to reach the unclamped target).
 
 ## Timing
 
@@ -133,57 +210,6 @@ forever for the stage to reach the unclamped target).
 - **Speed**: at least 0.1 mm/s. GRBL takes feeds in whole mm/min and rejects `F0`.
 - **Homing timeout**: 120 s by default. Homing seeks at `$25` (750 mm/min), so crossing
   the full 700 mm of X or Y takes about 56 s; a slower `$25` needs a longer timeout.
-
-## State and recovery
-
-- **Homing** is lost on every reset: opening the port, a soft reset, or a power cycle.
-  The driver requires `home()` on every connection and never homes on its own.
-- **Alarms** (`ALARM:1` hard limit, `ALARM:9` homing couldn't find a switch, …) stop
-  the machine and lock it. The driver loses homing, tells listeners with a `GrblAlarm`,
-  and raises in any move in progress; `home()` recovers.
-- **A lost connection** reaches listeners as `Disconnected`; later calls raise
-  `NotConnected` until the stage is closed and reopened.
-- **`$H` is answered `ok` even when homing ends in an alarm** (**verified**: after
-  `ALARM:8`, 2026-10-29). The driver treats an alarm during a line as that line
-  failing, whatever the reply.
-- **Replies are matched by counting.** GRBL answers each line once, in order. When the
-  driver gives up waiting for a line (a timeout, an alarm, `stop()`), it drops that
-  line's reply when it comes, so it isn't taken for the next line's. A reset cancels
-  replies still owed, and so does reopening. Before this, the late `ok` to a failed `$H`
-  made the next `home()` return at once as if homed.
-- **Jog-cancel only cancels a jog GRBL has already read.** GRBL acts on real-time bytes
-  as they arrive but reads lines later, so a cancel right behind a `$J=` line can come
-  first and do nothing. The driver doesn't send a motion line once `stop()` has been
-  called, and repeats the cancel after the jog's `ok` if `stop()` came while waiting
-  for it. A soft reset has no such gap: GRBL discards unread lines when it resets.
-- **A cancelled jog decelerates, and GRBL drops jogs sent meanwhile.** It answers them
-  `ok`, then flushes its planner when the cancel completes. Before a move, jog or
-  homing, the driver waits for the state to leave `Jog`; during a `jog()` it raises
-  `DeviceBusy` instead, until `stop()`. **Verified** that the state stays `Jog` after
-  a cancel (2026-10-29); the dropped jog itself comes from GRBL's jogging docs and
-  planner code.
-- **A stuck limit switch** shows as its letter in the status report's `Pn:` field while
-  nothing is moving (e.g. `Pn:Z`). With hard limits on, every jog then raises `ALARM:1`
-  as soon as it starts, and homing fails with `ALARM:8`. To move the axis off the
-  switch without changing settings: unplug the switch (ours are wired normally open,
-  so the pin reads clear unplugged), reset, unlock with `$X`, and jog.
-
-## Hazards
-
-- **Opening resets the controller** and loses homing, so don't open its port to probe
-  it while another program is using it.
-- **`stop()` during homing soft-resets the controller**, because homing ignores
-  jog-cancel. The machine stops at once, without decelerating.
-- **`jog()` runs to the axis limit you gave** unless stopped. With soft limits on
-  (`$20=1`), GRBL rejects a jog past its travel with `error:15`; were they off, limits
-  wider than the travel would run the gantry into a hard limit switch, which alarms.
-- **Z is slow**: 750 mm/min, against 10000 for X and Y. A combined move takes as long
-  as its Z part needs.
-- **Listeners run on the driver's reader thread.** While one runs, no replies or status
-  reports are read, so keep listeners short. Closing the stage from one is safe.
-- **Never home with a limit switch unplugged.** Homing seeks each axis until its switch
-  triggers, so an axis without one drives into its end stop before GRBL gives up with
-  `ALARM:9`. Z homes first, upward.
 
 ## Unknowns
 

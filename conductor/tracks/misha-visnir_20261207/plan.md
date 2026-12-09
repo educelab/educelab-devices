@@ -41,7 +41,8 @@ The firmware comes first, then the driver, CLI and discovery, then the docs. All
 
 - [x] Task 4.1: Name the VIS-NIR bridge `MISHA_VISNIR_<hex>` (product string `MISHA LED Panels (VIS-NIR)`) and flash 2.1.0 with the VIS-NIR set.
   - Named, flashed and reported by `el-devices discover` (2026-12-08). The rest of Phase 4 runs on the VIS-NIR system's machine.
-- [ ] Task 4.2: `el-devices discover`, `el-devices misha` and `pytest -m hardware tests/test_misha_hardware.py` on the VIS-NIR system, including the wrong-class refusal.
+- [x] Task 4.2: `el-devices discover`, `el-devices misha` and `pytest -m hardware tests/test_misha_hardware.py` on the VIS-NIR system, including the wrong-class refusal.
+  - `MISHA_VISNIR_bc4a3981` on the MacBook Pro, 2026-12-09: discovered as `misha-visnir`; `el-devices misha` read back every band ok; 26 hardware tests passed (32 skipped: original set and UV bands); the CLI refuses it without `--visnir` and says to add it. First run was dark: the supply cable wasn't seated, but the board answered and accepted every command on USB power.
 - [ ] Task 4.3: White soak: 100% for 60 min. Every 10 min, record the star and white-position STCS2A temperatures and `STATE`. Also one exposure-length run of `1040nm` at 100%. A firmware limit follows only if this shows a problem.
 - [ ] Task 4.4: Flash 2.1.0 (original set) onto one original panel and run its hardware tests.
 - [ ] Task 4.5: Record the results in `docs/hardware/misha.md` (units, firmware, dates, Last run).

@@ -41,7 +41,7 @@ def panel(request):
     cls = LED_SETS[request.param]
     wanted = os.environ.get("MISHA_SERIAL_NUMBER")
     if wanted and is_visnir_name(wanted) is not (cls is MishaVisNirLight):
-        pytest.skip(f"MISHA_SERIAL_NUMBER isn't a {request.param} panel")
+        pytest.skip(f"MISHA_SERIAL_NUMBER isn't the {request.param} LED set")
     light = make_light(cls)
     try:
         light.open()

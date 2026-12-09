@@ -36,29 +36,28 @@ REPLY_TIMEOUT_S = 1.0
 # Panels are found from their USB descriptors alone, since opening a port to
 # ask resets whatever board is behind it. A named panel is a CP2102N bridge
 # whose serial number contains "MISHA" (docs/hardware/misha.md#naming-a-panel).
-# VIS-NIR panels are named MISHA_VISNIR_<hex>, so original panels are the
-# named ones without VISNIR.
 NAMED_PANELS = PortMatch(vid=0x10C4, pid=0xEA60, serial_number="MISHA")
-VISNIR_PANELS = PortMatch(vid=0x10C4, pid=0xEA60, serial_number="MISHA_VISNIR")
+
+
+def is_visnir_name(serial_number: str | None) -> bool:
+    """Whether a panel's serial number names it a VIS-NIR panel (contains VISNIR)."""
+    return "visnir" in (serial_number or "").casefold()
 
 
 @dataclass(frozen=True)
-class _ExcludingMatch(PortMatch):
-    """A `PortMatch` that also turns away serial numbers containing ``exclude``."""
+class _LedSetMatch(PortMatch):
+    """A `PortMatch` for the named panels of one LED set."""
 
-    exclude: str = ""
+    visnir: bool = False
 
     def matches(self, port: PortInfo) -> bool:
-        serial_number = (port.serial_number or "").casefold()
-        return super().matches(port) and self.exclude.casefold() not in serial_number
+        return (
+            super().matches(port) and is_visnir_name(port.serial_number) is self.visnir
+        )
 
 
-ORIGINAL_PANELS = _ExcludingMatch(
-    vid=0x10C4, pid=0xEA60, serial_number="MISHA", exclude="VISNIR"
-)
-
-# 2.0.0 is the first firmware that acknowledges every command (ADR 0004).
-MIN_FIRMWARE = (2, 0, 0)
+ORIGINAL_PANELS = _LedSetMatch(vid=0x10C4, pid=0xEA60, serial_number="MISHA")
+VISNIR_PANELS = _LedSetMatch(vid=0x10C4, pid=0xEA60, serial_number="MISHA", visnir=True)
 
 WAVELENGTHS_NM = (
     365, 385, 395, 420, 450, 470, 500, 530,
@@ -83,16 +82,25 @@ REFLASH_HINT = (
 )
 
 
+class _WrongLedSet(DeviceError):
+    """A panel was opened with the other LED set's class, ``led_class``."""
+
+    def __init__(self, message: str, led_class: "type[_MishaPanels]") -> None:
+        super().__init__(message)
+        self.led_class = led_class
+
+
 class _MishaPanels(Light):
     """What the MISHA LED sets share: one firmware, protocol and drive.
 
     Each LED set's class declares its channels and the band key each is sent
-    as, the name its firmware gives in ``ID``, how its ports are named, and
-    its backend and model.
+    as, the name its firmware gives in ``ID`` and the oldest firmware that
+    has its LED set, how its ports are named, and its backend and model.
     """
 
     _BANDS: ClassVar[tuple[tuple[Channel, str], ...]]
     _ID_NAME: ClassVar[str]
+    _MIN_FIRMWARE: ClassVar[tuple[int, int, int]]
     _PORTS: ClassVar[PortMatch]
     _BACKEND: ClassVar[str]
     _MODEL: ClassVar[str]
@@ -185,12 +193,13 @@ class _MishaPanels(Light):
             name, hardware, firmware = identity
             if name.casefold() != self._ID_NAME.casefold():
                 right = _CLASS_FOR_NAME[name.casefold()]
-                raise DeviceError(
+                raise _WrongLedSet(
                     f"{self!r} is a {right._MODEL} panel ({name!r}); "
-                    f"open it with {right.__name__} instead"
+                    f"open it with {right.__name__} instead",
+                    right,
                 )
-            if parse_version(firmware) < MIN_FIRMWARE:
-                minimum = ".".join(map(str, MIN_FIRMWARE))
+            if parse_version(firmware) < self._MIN_FIRMWARE:
+                minimum = ".".join(map(str, self._MIN_FIRMWARE))
                 raise DeviceError(
                     f"{self!r} has firmware {firmware}, but this driver needs "
                     f"{minimum} or newer. {REFLASH_HINT}"
@@ -291,6 +300,8 @@ class MishaLight(_MishaPanels):
 
     _BANDS = tuple((channel, f"{channel.wavelength_nm:.0f}") for channel in CHANNELS)
     _ID_NAME = "MISHA LED Panels"
+    # The first firmware that acknowledges every command (ADR 0004).
+    _MIN_FIRMWARE = (2, 0, 0)
     _PORTS = ORIGINAL_PANELS
     _BACKEND = "misha"
     _MODEL = "MISHA"
@@ -309,7 +320,8 @@ class MishaVisNirLight(_MishaPanels):
     Args:
         port: Serial port, e.g. ``"COM3"`` or ``"/dev/ttyUSB0"``.
         serial_number: USB serial number of the panel's port, e.g.
-            ``"MISHA_VISNIR_3f9a2c7e"``.
+            ``"MISHA_VISNIR_3f9a2c7e"``. Without one, the named panels whose
+            serial number contains ``VISNIR`` are this LED set's.
         transport: Connection to use instead of opening ``port`` with
             pyserial. For tests.
 
@@ -322,6 +334,7 @@ class MishaVisNirLight(_MishaPanels):
         (VISNIR_CHANNELS[-1], "WHITE"),
     )
     _ID_NAME = "MISHA LED Panels (VIS-NIR)"
+    _MIN_FIRMWARE = (2, 1, 0)
     _PORTS = VISNIR_PANELS
     _BACKEND = "misha-visnir"
     _MODEL = "MISHA VIS-NIR"

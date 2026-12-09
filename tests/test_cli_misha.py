@@ -139,8 +139,40 @@ def test_visnir_flag_picks_the_visnir_class_for_a_port(visnir_panel, capsys):
 def test_a_port_is_opened_as_an_original_panel_and_never_retried(visnir_panel, capsys):
     fake, _ = visnir_panel
     assert main(["misha", "--dwell", "0", "--port", "COM7"]) == 1
-    assert "MishaVisNirLight" in capsys.readouterr().err
+    err = capsys.readouterr().err
+    assert "VIS-NIR" in err and "add --visnir" in err
+    assert "MishaVisNirLight" not in err
     assert fake.written == ["ID"]
+
+
+def test_visnir_flag_on_an_original_panel_says_to_leave_it_out(panel, capsys):
+    fake, _ = panel
+    assert main(["misha", "--dwell", "0", "--port", "COM7", "--visnir"]) == 1
+    assert "leave out --visnir" in capsys.readouterr().err
+    assert fake.written == ["ID"]
+
+
+def test_panels_of_both_led_sets_need_a_serial_number(
+    visnir_panel, monkeypatch, capsys
+):
+    fake, _ = visnir_panel
+    monkeypatch.setattr(_serial, "list_ports", lambda: [PANEL, VISNIR_PANEL])
+    assert main(["misha", "--dwell", "0"]) == 1
+    err = capsys.readouterr().err
+    assert "MISHA_2108d7a8" in err and "MISHA_VISNIR_1a2b3c4d" in err
+    assert "--serial-number" in err
+    assert fake.written == []
+
+
+@pytest.mark.parametrize("name", ["MISHA-VISNIR-1a2b", "misha_visnir_1a2b3c4d"])
+def test_any_named_visnir_panel_is_checked_as_one(
+    visnir_panel, monkeypatch, capsys, name
+):
+    port = PortInfo("/dev/cu.usbserial-150", vid=0x10C4, pid=0xEA60, serial_number=name)
+    monkeypatch.setattr(_serial, "list_ports", lambda: [port])
+    assert main(["misha", "--dwell", "0"]) == 0
+    assert main(["misha", "--dwell", "0", "--serial-number", name]) == 0
+    assert "MISHA VIS-NIR at" in capsys.readouterr().out
 
 
 def test_help_names_both_led_sets(capsys):

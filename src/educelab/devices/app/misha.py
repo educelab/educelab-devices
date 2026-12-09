@@ -4,6 +4,8 @@ import argparse
 import time
 from typing import TYPE_CHECKING
 
+from educelab.devices.errors import DeviceError
+
 # Imported where it's used, so other subcommands don't load the driver.
 if TYPE_CHECKING:
     from educelab.devices.lights.misha import MishaLight, MishaVisNirLight
@@ -16,7 +18,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         description="Identify a MISHA panel, light each band in turn and check that "
         "the panel reports it, then turn everything off. Works with either LED "
         "set: original (365-940 nm) or VIS-NIR (420-1040 nm and white). The LED "
-        "set is taken from the panel's serial number (MISHA_VISNIR_... for "
+        "set is taken from the panel's serial number (one containing VISNIR is "
         "VIS-NIR); use --visnir for a port or an unnamed VIS-NIR panel. Without "
         "--port or --serial-number, uses the one named panel attached.",
     )
@@ -56,8 +58,22 @@ def _level(text: str) -> float:
 
 
 def run(args: argparse.Namespace) -> int:
+    from educelab.devices.lights.misha import MishaVisNirLight, _WrongLedSet
+
     light_class = _led_set(args)
     light = light_class(args.port, serial_number=args.serial_number)
+    try:
+        light.open()
+    except _WrongLedSet as exc:
+        fix = (
+            "add --visnir"
+            if exc.led_class is MishaVisNirLight
+            else "leave out --visnir"
+        )
+        where = args.port or args.serial_number or light.info.address
+        raise DeviceError(
+            f"the panel at {where} is a {exc.led_class._MODEL} panel; {fix}"
+        ) from exc
     mismatches = 0
     with light:
         info = light.info
@@ -86,22 +102,29 @@ def _led_set(args: argparse.Namespace) -> "type[MishaLight | MishaVisNirLight]":
     and never retried with the other class."""
     from educelab.devices._serial import find_ports
     from educelab.devices.lights.misha import (
-        NAMED_PANELS,
+        ORIGINAL_PANELS,
+        VISNIR_PANELS,
         MishaLight,
         MishaVisNirLight,
+        is_visnir_name,
     )
 
     if args.visnir:
         return MishaVisNirLight
     if args.serial_number is not None:
-        names = [args.serial_number]
-    elif args.port is not None:
-        names = []
-    else:
-        names = [port.serial_number or "" for port in find_ports(NAMED_PANELS)]
-    if names and all("visnir" in name.casefold() for name in names):
-        return MishaVisNirLight
-    return MishaLight
+        return MishaVisNirLight if is_visnir_name(args.serial_number) else MishaLight
+    if args.port is not None:
+        return MishaLight
+    originals, visnirs = find_ports(ORIGINAL_PANELS), find_ports(VISNIR_PANELS)
+    if originals and visnirs:
+        choices = ", ".join(
+            f"{p.serial_number} at {p.device}" for p in originals + visnirs
+        )
+        raise DeviceError(
+            f"several MISHA panels are attached ({choices}); choose one with "
+            "--serial-number"
+        )
+    return MishaVisNirLight if visnirs else MishaLight
 
 
 def _lit(light: "MishaLight | MishaVisNirLight") -> str:

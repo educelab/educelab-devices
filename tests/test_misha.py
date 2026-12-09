@@ -362,9 +362,17 @@ def test_opening_the_other_led_set_is_refused(make, identity, right_class):
     with pytest.raises(DeviceError, match=right_class) as raised:
         light.open()
     assert not isinstance(raised.value, DeviceNotFound)
+    assert raised.value.led_class.__name__ == right_class
     assert fake.written == ["ID"]
     assert not fake.is_open
     assert not light.is_open
+
+
+def test_visnir_needs_firmware_2_1_0():
+    fake = ScriptedSerial([("ID", ["MISHA LED Panels (VIS-NIR),1.1,2.0.9"])])
+    with pytest.raises(DeviceError, match="needs 2.1.0 or newer"):
+        opened_visnir(fake)
+    assert not fake.is_open
 
 
 @pytest.mark.parametrize("state", ["OK 365,50", "OK BLUE,50", "OK WHITE,101"])
@@ -548,6 +556,25 @@ def test_each_led_set_discovers_only_its_own_panels(monkeypatch):
             "misha-visnir", "MISHA VIS-NIR", VISNIR.device, "MISHA_VISNIR_1a2b3c4d"
         )
     ]
+
+
+@pytest.mark.parametrize(
+    ("name", "led_set"),
+    [
+        ("MISHA_3f9a2c7e", MishaLight),
+        ("MISHA_VISNIR_1a2b3c4d", MishaVisNirLight),
+        ("misha_visnir_1a2b3c4d", MishaVisNirLight),
+        ("MISHA-VISNIR-1a2b", MishaVisNirLight),
+        ("VISNIR_MISHA_1a2b", MishaVisNirLight),
+    ],
+)
+def test_every_named_panel_belongs_to_exactly_one_led_set(monkeypatch, name, led_set):
+    port = PortInfo("/dev/cu.usbserial-150", vid=0x10C4, pid=0xEA60, serial_number=name)
+    attach(monkeypatch, {port: untouched()})
+    other = MishaVisNirLight if led_set is MishaLight else MishaLight
+    assert [info.serial_number for info in led_set.discover()] == [name]
+    assert other.discover() == []
+    assert misha.is_visnir_name(name) is (led_set is MishaVisNirLight)
 
 
 def test_open_without_a_port_picks_its_own_led_set(monkeypatch):

@@ -1,7 +1,7 @@
 """MISHA tests against a real panel: ``pytest -m hardware tests/test_misha_hardware.py``.
 
 Runs once per LED set, on the one named panel of that set attached, or on
-``MISHA_SERIAL_NUMBER`` if it names one (``MISHA_VISNIR_...`` for VIS-NIR). A set
+``MISHA_SERIAL_NUMBER`` if it names one (one containing ``VISNIR`` for VIS-NIR). A set
 with no panel is skipped. Bands are lit at 25% to spare the eyes of anyone
 watching.
 """
@@ -16,6 +16,7 @@ from educelab.devices.lights.misha import (
     VISNIR_CHANNELS,
     MishaLight,
     MishaVisNirLight,
+    is_visnir_name,
 )
 
 pytestmark = pytest.mark.hardware
@@ -39,7 +40,7 @@ def make_light(cls, serial_number=None):
 def panel(request):
     cls = LED_SETS[request.param]
     wanted = os.environ.get("MISHA_SERIAL_NUMBER")
-    if wanted and ("visnir" in wanted.casefold()) != (cls is MishaVisNirLight):
+    if wanted and is_visnir_name(wanted) is not (cls is MishaVisNirLight):
         pytest.skip(f"MISHA_SERIAL_NUMBER isn't a {request.param} panel")
     light = make_light(cls)
     try:
@@ -63,8 +64,9 @@ def lit(light):
 
 def test_identifies_as_its_led_set_on_current_firmware(light):
     info = light.info
-    minimum = (2, 1, 0) if isinstance(light, MishaVisNirLight) else (2, 0, 0)
-    assert info.model == ("MISHA VIS-NIR" if minimum == (2, 1, 0) else "MISHA")
+    visnir = isinstance(light, MishaVisNirLight)
+    assert info.model == ("MISHA VIS-NIR" if visnir else "MISHA")
+    minimum = (2, 1, 0) if visnir else (2, 0, 0)
     assert tuple(int(p) for p in info.firmware_version.split(".")) >= minimum
     assert light.hardware_version
 

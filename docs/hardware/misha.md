@@ -154,8 +154,8 @@ opens with `MishaLight(serial_number="<factory serial>")` or `MishaLight("<port>
 
 Names are `MISHA_` and 8 random hex digits, so nobody has to keep a sequence. A
 VIS-NIR panel is named `MISHA_VISNIR_` and 8 hex digits, which is how discovery tells
-the LED sets apart without opening a port: `MishaLight` skips any name containing
-`VISNIR`.
+the LED sets apart without opening a port: a named panel whose serial number contains
+`VISNIR` is VIS-NIR, and every other named panel is original.
 
 ```shell
 python3 -c "import secrets; print('MISHA_' + secrets.token_hex(4))"
@@ -384,7 +384,11 @@ level and shutter speed, comparing the frame-to-frame spread of the mean against
 `el-devices misha` identifies the panel, steps through every band, and turns everything
 off. It takes the LED set from the serial number (`MISHA_VISNIR_…` is VIS-NIR); pass
 `--visnir` with `--port` or for an unnamed VIS-NIR panel. A wrong guess is refused, not
-retried. The hardware tests (`pytest -m hardware tests/test_misha_hardware.py`) run
+retried, and the error says whether to add or leave out `--visnir`. With no arguments
+and named panels of both LED sets attached, it lists them and asks for
+`--serial-number`.
+
+The hardware tests (`pytest -m hardware tests/test_misha_hardware.py`) run
 once per LED set, on the one named panel of that set attached, or on
 `MISHA_SERIAL_NUMBER` if it names one; a set with no panel attached is skipped. They
 light bands at 25%, and also check that the other set's keys are rejected and that

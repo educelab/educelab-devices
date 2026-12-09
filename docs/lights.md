@@ -1,6 +1,8 @@
 # Lights
 
-A light has one or more channels, such as white, UV or an RGB group. Each channel is set to a level from 0.0 (off) to 1.0 (full), and an RGB channel also takes a color.
+A light is a device that shines illumination on what you're imaging. It has one or more channels, such as white, UV or an RGB group. You set each channel to a level from 0.0 (off) to 1.0 (full), and an RGB channel also takes a color.
+
+This example uses `SimulatedLight`, which behaves like a real light without hardware. A [real light](#supported-lights) opens the same way.
 
 ```python
 from educelab.devices.lights import SimulatedLight
@@ -13,6 +15,8 @@ with SimulatedLight() as light:
     light.all_off()
 ```
 
+The calls in the example:
+
 - `channels` lists the channels, each with an `id` and a `kind` (`MONO` or `RGB`).
 - `set_level(id, level)` sets a channel's level, and `level(id)` reads it.
 - `set_color(id, (r, g, b))` sets an RGB channel's red, green and blue levels, and `color(id)` reads them.
@@ -21,16 +25,16 @@ with SimulatedLight() as light:
 ## Levels
 
 `level(id)` and `color(id)` report the hardware's levels when the driver can read them.
-Otherwise they report the last value set since `open()`, or `None` if nothing has been set.
+Otherwise they report the last value you set since `open()`, or `None` if you haven't set one.
 `open()` doesn't change the lights, so reconnecting mid-session leaves them as they were.
 
 ## Lighting channels together
 
-`concurrency` says whether the channels can be lit together. On an `INDEPENDENT` light
-each channel keeps its level. On an `EXCLUSIVE` light (MISHA) only one channel is lit at a
+`concurrency` says whether the channels can be lit together. On an `INDEPENDENT` light,
+each channel keeps its level. On an `EXCLUSIVE` light (MISHA), only one channel is lit at a
 time: setting a channel above 0 turns the others off, and the getters report them as 0.
-Setting an unlit channel to 0 changes nothing. Nothing raises either way, so check
-`concurrency` before planning a capture that lights two channels at once.
+Setting an unlit channel to 0 changes nothing. Neither case raises an error, so check
+`concurrency` before you plan a capture that lights two channels at once.
 
 ## Supported lights
 
@@ -40,4 +44,6 @@ Setting an unlit channel to 0 changes nothing. Nothing raises either way, so che
 | XLC2 light controller | [`XLC2`](reference/lights.md#educelab.devices.lights.xlc.XLC2) | [XLC2](hardware/xlc2.md) |
 | Foldio360's halo | [`Foldio360.halo`](reference/stages.md#educelab.devices.stages.Foldio360.halo) | [Foldio360](hardware/foldio360.md) |
 
-Both serial lights open by port or by `serial_number=`, and `el-devices discover` lists them. The [API reference](reference/lights.md) has every method.
+Both serial lights open by port or by `serial_number=`, and `el-devices discover` lists them.
+
+To learn how devices open, close and share threads, read [Basics](basics.md). The [API reference](reference/lights.md) has every method.

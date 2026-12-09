@@ -1,17 +1,27 @@
 # gphoto2 cameras (Nikon Z7 II)
 
-DSLR and mirrorless cameras driven over USB through libgphoto2, via python-gphoto2.
-Driver: `educelab.devices.cameras.gphoto2.GPhoto2Camera`. The lab's reference body is a
-Nikon Z7 II.
+These are DSLR and mirrorless cameras driven over USB through libgphoto2, by way of python-gphoto2. The driver is `educelab.devices.cameras.gphoto2.GPhoto2Camera`. The lab's reference body is a Nikon Z7 II.
 
-Facts below are marked **verified**, **assumed**, or **unknown** as described in the
-[README](README.md#how-sure-we-are). Observations on the Z7 II come from two bodies
-(serials `…03057001` and `…03059822`, firmware `V1.62`) on Linux aarch64 with
-python-gphoto2 2.6.4 and libgphoto2 2.5.34, 2026-10-20, unless they say otherwise. Facts
-marked **assumed** mostly come from `pgs-scan`'s spectral prototype (`SpectralCapture.py`
-on the `spectral-processing-module` branch), which drove a Z7 II. Body-specific facts
-are in [Nikon Z7 II](#nikon-z7-ii); everything else applies to any camera libgphoto2
-drives over PTP.
+Facts below are marked **verified**, **assumed** or **unknown**, as the [README](README.md#how-sure-we-are) describes. Observations on the Z7 II come from two bodies (serials `…03057001` and `…03059822`, firmware `V1.62`) on Linux aarch64 with python-gphoto2 2.6.4 and libgphoto2 2.5.34, 2026-10-20, unless they say otherwise. Facts marked **assumed** mostly come from `pgs-scan`'s spectral prototype (`SpectralCapture.py` on the `spectral-processing-module` branch), which drove a Z7 II. [Nikon Z7 II](#nikon-z7-ii) holds the body-specific facts. Everything else applies to any camera libgphoto2 drives over PTP.
+
+## Start here
+
+On the Z7 II:
+
+1. Set the mode dial to M, so `shutterspeed`, `iso` and `f-number` are all writable (**assumed**; every check ran in M).
+2. For focus control, set `focusmode` to `AF-S` and use a lens with a focus motor ([Focus drive](#focus-drive)).
+3. On macOS, kill `ptpcamerad` once, then open the camera straight away. Otherwise every open fails with `-53` ([macOS: ptpcamerad](#macos-ptpcamerad)). Setup steps: [macOS](../setup/macos.md#gphoto2), [Fedora](../setup/fedora.md#gphoto2), [Ubuntu](../setup/ubuntu.md#gphoto2).
+4. Set `capturetarget` to `Memory card` if every file must survive. The camera opens with `Internal RAM` ([Hazards](#hazards)).
+5. Run the [manual check](#manual-check) to confirm the camera works.
+
+### What to expect
+
+- **The first open is quick, the first settings read is not.** `open()` takes 0.13-0.24 s. A full `settings()` read takes 2.6-2.8 s, and `setting(name)` about 1 ms ([Settings](#settings)).
+- **Captures return RAW and JPEG together** when the camera is set to NEF + JPEG. A NEF alone is about 51 MB ([Capturing](#capturing)).
+- **Live view takes over the camera's screens** from the first preview until `close()` ([Live view](#live-view)).
+- **A bare `[-1]` error** can mean manual focus, a lens with no focus motor, or a download right after a long exposure ([Hazards](#hazards)).
+- **Ports change** whenever the camera re-enumerates ([Transport](#transport)).
+- **Open questions** are listed in [Unknowns](#unknowns).
 
 ## Identity
 

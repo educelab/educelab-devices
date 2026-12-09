@@ -1,8 +1,42 @@
 # IDS U3-36P0XCP-M-GL (uEye XCP, USB3 Vision)
 
-The lab's first USB3 Vision camera that isn't a FLIR. It is driven by the generic GenICam drivers: `AravisCamera` (`educelab.devices.cameras.aravis`) and `GenTLCamera` (`educelab.devices.cameras.gentl`). How those drivers work and what they add on top of Aravis and GenTL is in [usb3-vision.md](usb3-vision.md); the steps to install their libraries are in the [setup guides](../setup/index.md). This doc covers the camera.
+This is the lab's first USB3 Vision camera that isn't a FLIR. The generic GenICam drivers run it: `AravisCamera` (`educelab.devices.cameras.aravis`) and `GenTLCamera` (`educelab.devices.cameras.gentl`). [usb3-vision.md](usb3-vision.md) explains how those drivers work and what they add on top of Aravis and GenTL. The [setup guides](../setup/index.md) install their libraries. This page covers the camera itself.
 
-Everything here was observed on one unit (serial `4110091493`, firmware `3.90.27889`) on the lab Mac (macOS 27, arm64) through Aravis 0.8.36, on 2026-10-22, unless marked otherwise. See the [README](README.md#how-sure-we-are) for what **verified**, **assumed** and **unknown** mean.
+Everything here was observed on one unit (serial `4110091493`, firmware `3.90.27889`) on the lab Mac (macOS 27, arm64) through Aravis 0.8.36, on 2026-10-22, unless marked otherwise. The [README](README.md#how-sure-we-are) explains what **verified**, **assumed** and **unknown** mean.
+
+## Start here
+
+- **Plug it into USB 3.** It doesn't work on USB 2.0 (see [Transport](#transport)).
+- **On a Mac, use Aravis.** IDS's GenTL producer has no macOS build. On Linux, Aravis works in async USB mode, which the driver uses everywhere. On Windows, use GenTL through IDS peak's producer. On Linux, GenTL works but can't date frames, so it refuses `not_before`.
+- **Gain has 49 steps.** The camera rounds a written factor down to one of them ([Nodes](#nodes)).
+- **Pixel formats:** Mono8 and `Mono10g40IDS` only ([Pixel formats](#pixel-formats)).
+- **No timestamp latch.** The driver dates frames by arrival, good to about ±2 ms. Use software trigger when timestamps matter ([Timestamps](#timestamps)).
+- **Long exposures need care.** A software trigger cuts the longest exposure to about 0.6-0.7 s, and a high throughput limit lowers it too ([Frame rate](#frame-rate)).
+- **Never set `TLParamsLocked`.** The camera then needs a power cycle ([Hazards](#hazards)).
+- **No on-camera processing.** The camera has no sharpening, gamma or lookup table, and no chunk data ([Nodes](#nodes)).
+
+Run the [manual check](#manual-check) below to confirm the camera works on your machine before anything else. If the camera is wedged, power-cycle it first (on the lab rig, `el-devices hub cycle 6`).
+
+## Manual check
+
+```bash
+el-devices genicam --backend aravis --frames 0                 # list cameras
+el-devices genicam --backend aravis --serial 4110091493 --frames 20
+el-devices genicam --backend aravis --serial 4110091493 --frames 20 \
+    --trigger software --exposure 0.005
+el-devices genicam --backend aravis --serial 4110091493 --frames 10 \
+    --pixel-format Mono10g40IDS                                # 10-bit pixels
+ARAVIS_SERIAL=4110091493 pytest -m hardware tests/test_aravis_hardware.py -s
+```
+
+### Rig check steps
+
+1. Plug the camera into a USB 3 port (on the rig, Acroname port 6). If it was left wedged, power-cycle it first: `el-devices hub cycle 6`.
+2. `el-devices genicam --backend aravis --frames 0` lists it as `4110091493  U3-36PxXCP-M`.
+3. Free-running, 20 frames: every frame captured, with `timestamp offset ... from frame arrivals`.
+4. Software trigger, 20 frames: every frame captured and dated by its trigger, median capture about 130 ms, at most one trigger fired again.
+5. Mono10g40IDS, 10 frames: `10-bit pixels`, about 6.7 frames/s.
+6. The hardware tests pass: 20 passed, 1 skipped, with the multi-camera tests deselected or skipped when it is the only camera of its model.
 
 ## Identity
 
@@ -193,28 +227,7 @@ Verified 2026-11-04 with `arv-tool-0.8` on macOS and through the driver on Asahi
 - **Exposure writes clamp silently.** An out-of-range `ExposureTime` write is accepted and clamped by the camera. The driver checks ranges itself, so callers get `ValueError`. Verified.
 - **Switching to software trigger cuts a long exposure silently**, to about 0.6–0.7 s (see [Frame rate](#frame-rate)). The driver's range check doesn't catch it, since the camera cuts it. Verified 2026-11-23.
 
-## Manual check
-
-```bash
-el-devices genicam --backend aravis --frames 0                 # list cameras
-el-devices genicam --backend aravis --serial 4110091493 --frames 20
-el-devices genicam --backend aravis --serial 4110091493 --frames 20 \
-    --trigger software --exposure 0.005
-el-devices genicam --backend aravis --serial 4110091493 --frames 10 \
-    --pixel-format Mono10g40IDS                                # 10-bit pixels
-ARAVIS_SERIAL=4110091493 pytest -m hardware tests/test_aravis_hardware.py -s
-```
-
-### Rig check steps
-
-1. Plug the camera into a USB 3 port (on the rig, Acroname port 6). If it was left wedged, power-cycle it first: `el-devices hub cycle 6`.
-2. `el-devices genicam --backend aravis --frames 0` lists it as `4110091493  U3-36PxXCP-M`.
-3. Free-running, 20 frames: every frame captured, with `timestamp offset ... from frame arrivals`.
-4. Software trigger, 20 frames: every frame captured and dated by its trigger, median capture about 130 ms, at most one trigger fired again.
-5. Mono10g40IDS, 10 frames: `10-bit pixels`, about 6.7 frames/s.
-6. The hardware tests pass: 20 passed, 1 skipped, with the multi-camera tests deselected or skipped when it is the only camera of its model.
-
-### Last run
+## Last run
 
 2026-11-24, macOS (arm64), Python 3.12, Aravis 0.8.36, Mono8: the software-trigger ceiling checked through raw Aravis and by signal, as in [Frame rate](#frame-rate). The camera was left at 162 MB/s, 15 ms, trigger `"Off"`.
 

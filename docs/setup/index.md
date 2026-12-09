@@ -8,7 +8,7 @@ Most backends need more than `pip install`: vendor SDKs, system libraries, udev 
     - [Fedora (x86_64 and Asahi arm64)](fedora.md)
     - [Ubuntu LTS](ubuntu.md)
     - [Windows 10/11](windows.md)
-2. **Run `el-devices setup check`.** It lists what each backend still needs on this machine, with a link to the steps that fix it. It never opens a device.
+2. **Run `el-devices setup check`.** It lists each backend's state, then what each one that needs attention is missing, with a link to the steps that fix it. It never opens a device. Output is colored on a terminal; set `NO_COLOR` or pass `--color never` to turn that off.
 
 On another Linux distribution, follow the Fedora or Ubuntu page, whichever is closer. Arch uses the `uucp` group for serial ports where these pages say `dialout`. `el-devices setup check` works anywhere.
 

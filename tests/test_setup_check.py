@@ -1,4 +1,5 @@
 import os
+import re
 import types
 from pathlib import Path
 
@@ -498,8 +499,8 @@ def test_check_exits_zero_when_installed_backends_are_ready(command, capsys):
     command.import_module.module("bleak")
     assert main(["setup", "check"]) == 0
     out = capsys.readouterr().out
-    assert "foldio360: ready" in out
-    assert "gentl: not installed" in out
+    assert re.search(r"foldio360 +ready", out)
+    assert re.search(r"gentl +not installed", out)
 
 
 def test_check_exits_one_when_an_installed_backend_has_a_problem(command, capsys):
@@ -507,7 +508,7 @@ def test_check_exits_one_when_an_installed_backend_has_a_problem(command, capsys
     _fake_genicam(command)
     assert main(["setup", "check"]) == 1
     out = capsys.readouterr().out
-    assert "gentl: not ready" in out
+    assert re.search(r"gentl +not ready", out)
     assert "fix: https://educelab.github.io/educelab-devices/setup/fedora/#gentl" in out
 
 
@@ -515,7 +516,7 @@ def test_check_fails_a_requested_backend_that_isnt_installed(command, capsys):
     _missing_all_sdks(command)
     assert main(["setup", "check", "--backend", "gphoto2"]) == 1
     out = capsys.readouterr().out
-    assert "gphoto2: not installed" in out
+    assert re.search(r"gphoto2 +not installed", out)
     assert "aravis" not in out
 
 
@@ -527,7 +528,7 @@ def test_check_fails_a_backend_blocked_by_a_machine_problem(command, capsys):
     command.group_names = lambda: {"lab"}
     assert main(["setup", "check", "--backend", "misha"]) == 1
     out = capsys.readouterr().out
-    assert "misha: not ready" in out
+    assert re.search(r"misha +not ready", out)
     assert "dialout" in out
     # Machine problems for backends that weren't asked about aren't shown.
     assert "usbfs" not in out
@@ -541,6 +542,37 @@ def test_check_skips_machine_problems_of_backends_not_installed(command, capsys)
     out = capsys.readouterr().out
     assert "usbfs" not in out
     assert "FAIL" not in out
+
+
+def test_check_lists_backends_first_and_details_only_for_problems(command, capsys):
+    _missing_all_sdks(command)
+    _fake_genicam(command)
+    command.import_module.module("bleak")
+    main(["setup", "check"])
+    out = capsys.readouterr().out
+    summary, details = out.split("\n\n", 1)
+    assert summary.startswith("Backends\n")
+    assert re.search(r"foldio360 +ready", summary)
+    assert details.startswith("gentl\n")
+    assert "foldio360" not in details
+
+
+def test_check_is_plain_when_not_a_terminal(command, capsys):
+    _missing_all_sdks(command)
+    main(["setup", "check"])
+    assert "\033" not in capsys.readouterr().out
+
+
+def test_check_colors_when_asked(command, capsys):
+    _missing_all_sdks(command)
+    main(["setup", "check", "--color", "always"])
+    assert "\033[" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("env", [{"NO_COLOR": "1"}, {"TERM": "dumb"}])
+def test_auto_color_respects_no_color_and_dumb_terminals(command, capsys, env):
+    command.environ = env
+    assert setup._use_color(command, "auto") is False
 
 
 def test_check_rejects_unknown_backends(command):

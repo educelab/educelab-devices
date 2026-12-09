@@ -1,9 +1,9 @@
 # Exposure on GenICam cameras
 
-What a GenICam camera (`SpinnakerCamera`, `AravisCamera`, `GenTLCamera`) promises about
-its exposure, and what an app does when it can't keep one. The measurements behind it
+This page says what a [GenICam camera](genicam.md) (`SpinnakerCamera`, `AravisCamera`, `GenTLCamera`) promises about
+its exposure, and what an app does when a promise can't be kept. Read it if you set long exposures, run auto exposure or time captures against exposure changes. The measurements behind it
 are in [spinnaker.md](../hardware/spinnaker.md), [ids-u3-36p0xcp.md](../hardware/ids-u3-36p0xcp.md)
-and the `cm3-exposure_20261120` track. ADR 0008 records the design.
+and the `cm3-exposure_20261120` track. [ADR 0008](../adr/0008-timing-settings-are-held-not-just-written.md) records the design.
 
 ## The guarantees
 
@@ -24,7 +24,7 @@ and the `cm3-exposure_20261120` track. ADR 0008 records the design.
 - **A frame's signal depends only on its exposure and gain**, not on the modes the
   camera went through to get there (checked within 3 % on the CM3-U3-50S5M and the IDS).
 
-Cameras can cut an exposure by themselves when anything that sets their frame period
+Cameras can cut an exposure on their own when anything that sets their frame period
 changes. The CM3 does it silently: a 40 ms exposure read 27.87 ms after a switch to
 Mono8. So after every write that can move the frame period, the driver fits the frame
 rate to the exposure and reads the exposure back. A camera that cut it gets it written
@@ -100,7 +100,7 @@ maximum limit).
 
 The write named would have made the camera keep a shorter exposure than the one set. The
 driver undid it, so the camera is exactly as it was: same setting, same exposure. To make
-the change, shorten the exposure first, or pick a value that fits. For example, set a
+the change, shorten the exposure first or pick a value that fits. For example, set a
 slower `frame_rate` or `AUTO`, or leave an IDS free-running for exposures over about
 0.6 s. An `exposure_time` write the camera would cut raises the same way and leaves the
 exposure as it was.

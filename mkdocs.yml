@@ -76,11 +76,11 @@ nav:
   - Cameras:
       - cameras/index.md
       - Frames: cameras/frames.md
-      - Exposure: cameras/exposure.md
       - Live preview: cameras/preview.md
       - Focus: cameras/focus.md
-      - Several cameras: cameras/multi-camera.md
       - GenICam cameras: cameras/genicam.md
+      - Exposure: cameras/exposure.md
+      - Several cameras: cameras/multi-camera.md
   - Lights: lights.md
   - Stages: stages.md
   - Hubs: hubs.md

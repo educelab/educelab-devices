@@ -1,13 +1,11 @@
 # Several cameras on one rig
 
-How to run several GenICam cameras together: sharing a USB link, keeping idle cameras
-quiet, shooting them together, and what switching modes costs. Exposure on each camera
-follows [exposure.md](exposure.md) whatever the others do.
+This page is for rigs with several [GenICam cameras](genicam.md). It covers sharing a USB link, keeping idle cameras quiet, shooting them together, and what switching modes costs. Each camera keeps the exposure guarantees in [Exposure](exposure.md) whatever the others do.
 
 ## Share the link
 
 Cameras on one hub share its upstream link, about 400 MB/s for USB 3 on the lab rigs. A
-free-running camera sends every frame whether or not anyone captures, so cap each
+free-running camera sends every frame whether or not anyone captures. Cap each
 camera's `throughput_limit` so the caps add up to about 400 MB/s per link: 80 MB/s each
 for five CM3-U3-50S5Ms. The measurements, and how far to go either way, are in
 [usb3-vision.md](../hardware/usb3-vision.md#sharing-a-usb-link).
@@ -24,8 +22,7 @@ for five CM3-U3-50S5Ms. The measurements, and how far to go either way, are in
 
 ## Idle cameras on their trigger
 
-A camera on `trigger = "Software"` sends nothing until it's triggered, so cameras not
-being captured from leave the whole link to the others. Switch a camera to `"Software"`
+A camera on `trigger = "Software"` sends nothing until it's triggered. Cameras you aren't capturing from then leave the whole link to the others. Switch a camera to `"Software"`
 when it goes idle rather than lowering its limit, which silences a CM3 for many frames.
 On its trigger, a CM3 whose limit is lowered and raised again with no frame between
 makes its next frame too bright (the bright state); the driver prevents that by writing
@@ -37,7 +34,7 @@ than about 0.6–0.7 s on its trigger, so switching it with a longer exposure ra
 
 ## Shooting together
 
-On the software trigger, `camera.trigger()` fires a camera now and its next
+On the software trigger, `camera.trigger()` fires a camera now, and its next
 `capture_frame()` collects that frame. Fire every camera, then collect:
 
 ```python
@@ -62,5 +59,5 @@ Measured on the lab Mac through Aravis (2026-11-23):
 Most of a switch is stopping acquisition, which waits out the frame in flight, and the
 first trigger after it. Four cameras switching together took longer because each
 ignored its first trigger. A `throughput_limit` write on a triggered camera adds about
-145 ms. Switching frees nothing until it's done, so switch idle cameras before the
+145 ms. Switching frees no bandwidth until it's done, so switch idle cameras before the
 shot, not as part of it.

@@ -1,9 +1,8 @@
 # Live preview
 
-Preview is a state every camera has, for framing a shot and judging focus
-([ADR 0007](../adr/0007-preview-is-an-explicit-camera-state.md)). `start_preview()` enters
-it, `stop_preview()` and `close()` leave it, and `camera.preview` is the current
-`PreviewGeometry`, or `None`.
+Preview is a live view for framing a shot and judging focus. Every camera has it, as a state the camera is in ([ADR 0007](../adr/0007-preview-is-an-explicit-camera-state.md)). `start_preview()` enters the state, `stop_preview()` and `close()` leave it, and `camera.preview` is the current `PreviewGeometry`, or `None` when the camera isn't previewing.
+
+This page covers what preview does, how each lab camera behaves, and how to build a viewer on it. To drive a lens while you watch, see [Focus](focus.md).
 
 ```python
 camera.start_preview()  # the whole sensor, every pixel
@@ -11,6 +10,10 @@ frame = camera.preview_frame()  # blocks for the next image
 show(frame.pixels, frame.pixel_format)  # scale for display yourself
 camera.stop_preview()
 ```
+
+## Try it
+
+`el-devices preview <backend>` shows a camera's preview in a window. Scroll to zoom, drag to move and press `c` to capture. `el-devices preview simulated` works without hardware. The viewer is a development tool that needs OpenCV (`pip install "educelab-devices[viewer]"`); the subcommand isn't listed without it.
 
 ## How preview works
 
@@ -53,17 +56,9 @@ camera.stop_preview()
   (the CM3) would speed up for a smaller image and shorten a long exposure, so the
   driver fits its frame rate to the exposure instead; where it can't, it crops whole
   frames on the host. With auto exposure on, the exposure is the camera's, and on a
-  CM3 preview reaches as long a one as a capture ([Exposure](exposure.md#auto-exposure)).
+  CM3, preview can reach an exposure as long as a capture's ([Exposure](exposure.md#auto-exposure)).
   Preview never runs the link above the `throughput_limit` set.
-- **Captures refuse during preview**, with `PreviewError`. To capture, stop, capture
-  and start again, and show the captured image meanwhile:
-
-  ```python
-  camera.stop_preview()
-  frame = camera.capture_frame()
-  camera.start_preview(region, max_size)
-  ```
-
+- **Captures refuse during preview**, with `PreviewError`. Stop the preview first; [Capturing from a preview](#6-capturing-from-a-preview) has the pattern.
 - **Settings can change during preview** and apply to the next images. `width` and
   `height` keep describing captures; the preview's size and region are in the
   `PreviewGeometry` that `start_preview()` returns and each frame's `geometry`.
@@ -73,15 +68,34 @@ camera.stop_preview()
 - **On a gphoto2 body** the camera's own screens go blank while live view runs, and on
   the Z7 II they stay blank until `close()`, not `stop_preview()`.
 
-## Looking at a preview
+## Preview on each camera
 
-`el-devices preview <backend>` shows a camera's preview in a window, with scroll to zoom, drag to move and `c` to capture. It's a development tool that needs OpenCV (`pip install "educelab-devices[viewer]"`); the subcommand isn't listed without it.
+| | CM3-U3-50S5M | IDS U3-36PxXCP | Nikon Z7 II |
+|---|---|---|---|
+| Whole view | 2448 × 2048 at 36 frames/s | 5136 × 3856 at 8 frames/s | A JPEG 1024 px wide |
+| Full resolution | Any region | Any region | Zoomed only: regions up to 0.12 of the width in FX |
+| Change the region | Move 4 ms, resize 0.1 s, then a frame or two | Move 6 ms, resize 0.3 s, then a frame or two (through IDS peak, a move is 0.09 s) | About 0.5 s |
+| Deeper formats | `Mono16` (12 bits) | `Mono10g40IDS` | No |
+| Times its frames | Yes | Through Aravis; not through IDS peak | By arrival |
+
+- **Z7 II:** the camera has three zoom levels and the driver picks the tightest that
+  holds the region, then crops, so any region works and always shows all of what was
+  asked for. Detail comes in steps: the whole view and any region wider than a quarter
+  of it are cut from a 1024-pixel image, so a region a third of the width is about 340
+  pixels across, and one just under a quarter is 1024. Ask with `min_size`: a
+  `max_size` just under a frame's width costs half the pixels. Its screens go blank while live
+  view runs and stay blank until `close()`. On macOS, `ptpcamerad` must be killed
+  before opening ([setup](../setup/macos.md#gphoto2)).
+- **GenICam cameras through Aravis:** the smallest regions run at 60 frames/s on the
+  IDS. Drawing can't keep up with that; draw at the display's rate and let frames go.
+- **Details and measurements** are in [USB3 Vision cameras](../hardware/usb3-vision.md#preview)
+  and [gphoto2 cameras](../hardware/gphoto2-cameras.md).
 
 ## Building a preview into an application
 
-For applications that show a camera's preview: a viewfinder for framing, a zoomed view for focusing, thumbnails of several cameras. This part says how to build on the API above. It comes from building `el-devices preview` and running it on the lab's cameras.
+This part is for developers whose application shows a camera's preview: a viewfinder for framing, a zoomed view for focusing, thumbnails of several cameras. It builds on the API above and comes from writing `el-devices preview` and running it on the lab's cameras.
 
-`el-devices preview` is the reference: about 300 lines in [`app/preview.py`](https://github.com/educelab/educelab-devices/blob/main/src/educelab/devices/app/preview.py), with every pattern below in it. Run it against a camera before writing your own (`el-devices preview --help`).
+`el-devices preview` is the reference: about 300 lines in [`app/preview.py`](https://github.com/educelab/educelab-devices/blob/main/src/educelab/devices/app/preview.py), with every pattern below in it. Run it against a camera before you write your own (`el-devices preview --help`).
 
 ### 1. Take frames on a worker thread
 
@@ -288,7 +302,6 @@ feed.resume()
 
 ### 8. Exposure and settings
 
-- **Settings can change during preview** and apply to the next images.
 - **Preview keeps the exposure as captures do** ([exposure.md](exposure.md)). What you
   see is what a capture gets, unless auto exposure is on.
 - **A smaller region can run faster.** On a GenICam camera the driver fits the frame
@@ -317,30 +330,7 @@ feed.resume()
 - **Set a `capture_timeout` that fits a preview.** The default is loose, for captures;
   a viewfinder that hasn't had a frame in 3 s has a problem worth showing.
 
-### 10. What each camera is like
-
-| | CM3-U3-50S5M | IDS U3-36PxXCP | Nikon Z7 II |
-|---|---|---|---|
-| Whole view | 2448 × 2048 at 36 frames/s | 5136 × 3856 at 8 frames/s | A JPEG 1024 px wide |
-| Full resolution | Any region | Any region | Zoomed only: regions up to 0.12 of the width in FX |
-| Change the region | Move 4 ms, resize 0.1 s, then a frame or two | Move 6 ms, resize 0.3 s, then a frame or two (through IDS peak, a move is 0.09 s) | About 0.5 s |
-| Deeper formats | `Mono16` (12 bits) | `Mono10g40IDS` | No |
-| Times its frames | Yes | Through Aravis; not through IDS peak | By arrival |
-
-- **Z7 II:** the camera has three zoom levels and the driver picks the tightest that
-  holds the region, then crops, so any region works and always shows all of what was
-  asked for. Detail comes in steps: the whole view and any region wider than a quarter
-  of it are cut from a 1024-pixel image, so a region a third of the width is about 340
-  pixels across, and one just under a quarter is 1024. Ask with `min_size`: a
-  `max_size` just under a frame's width costs half the pixels. Its screens go blank while live
-  view runs and stay blank until `close()`. On macOS, `ptpcamerad` must be killed
-  before opening ([setup](../setup/macos.md#gphoto2)).
-- **GenICam cameras through Aravis:** the smallest regions run at 60 frames/s on the
-  IDS. Drawing can't keep up with that; draw at the display's rate and let frames go.
-- **Details and measurements** are in [USB3 Vision cameras](../hardware/usb3-vision.md#preview)
-  and [gphoto2 cameras](../hardware/gphoto2-cameras.md).
-
-### 11. Developing off the rig
+### 10. Developing off the rig
 
 The simulated cameras can stand in for the lab's while a viewer is built and tested.
 

@@ -17,15 +17,15 @@ driver treats them as hazards (see [How sure we are](README.md#how-sure-we-are))
 ## Start here
 
 1. Close the official app and power the turntable. Only one BLE central can hold the
-   link, so turn off the app or the phone's Bluetooth. On macOS, give the terminal
-   Bluetooth permission ([macOS setup](../setup/macos.md#foldio360)).
+    link, so turn off the app or the phone's Bluetooth. On macOS, give the terminal
+    Bluetooth permission ([macOS setup](../setup/macos.md#foldio360)).
 2. Run `el-devices foldio scan` to find the address (a UUID on macOS).
 3. Run `el-devices foldio --address <address> status` to read the firmware, position and
-   halo level.
+    halo level.
 4. Run `el-devices foldio --address <address> rotate CW 90 -s 3`. The platter should
-   turn clockwise. The app's Left button is `CW`, so use the wire values, not the app's labels.
+    turn clockwise. The app's Left button is `CW`, so use the wire values, not the app's labels.
 5. After every power-on, align the platter to a fiducial and keep that offset in your own
-   code. The position counter can't hold it ([State and recovery](#state-and-recovery)).
+    code. The position counter can't hold it ([State and recovery](#state-and-recovery)).
 
 Moves block until they finish ([Timing](#timing)). Opening takes seconds
 ([Connecting](#connecting)). The halo is off at power-on. `run` accepts only some frame
@@ -68,18 +68,18 @@ with this turntable).
 ## Hazards
 
 - **Silent position errors.** The counter can't see the platter. A hand-turn, stall or
-  obstruction leaves it wrong with no error, and a power cycle re-zeros it undetectably
-  ([State and recovery](#state-and-recovery)).
+    obstruction leaves it wrong with no error, and a power cycle re-zeros it undetectably
+    ([State and recovery](#state-and-recovery)).
 - **The app's Left/Right labels are inverted** relative to the wire values
-  ([rotate](#rotate)).
+    ([rotate](#rotate)).
 - **`mode` is not validated** by the firmware, so a bad value is silently accepted
-  ([Response grammar](#response-grammar)).
+    ([Response grammar](#response-grammar)).
 - **Untried `run` frame counts wedge** until cancelled
-  ([run / continue / ir_shutter](#run--continue--ir_shutter)).
+    ([run / continue / ir_shutter](#run--continue--ir_shutter)).
 - **A jog outlives the process that started it.** It runs until cancelled. If your app
-  can crash or be killed mid-jog, call `stop()` after opening.
+    can crash or be killed mid-jog, call `stop()` after opening.
 - **Acks are dropped** under back-to-back writes, which throws off a client that waits for
-  every one ([Command/response pairing](#commandresponse-pairing)).
+    every one ([Command/response pairing](#commandresponse-pairing)).
 
 ## Manual check
 
@@ -98,7 +98,7 @@ Without `--address`, each command scans first (8 s by default, `--scan-timeout`)
 command doesn't cache the address; that is the caller's job.
 
 - Directions are the wire values `CW` and `CCW`. The command refuses the app's Left/Right
-  labels because they are inverted.
+    labels because they are inverted.
 - Speeds are the firmware's 1 to 3.
 - Ctrl-C during a move stops the turntable before exiting.
 
@@ -112,90 +112,90 @@ Dated runs are in [Hardware runs](#hardware-runs).
 How `Foldio360` maps the protocol onto the `Stage` role:
 
 - **Axis.** One wrapping rotary axis, `"theta"`, in degrees. Its machine coordinate is
-  the firmware's position counter, so it inherits everything in
-  [State and recovery](#state-and-recovery). `can_home` is false: the counter has no
-  hardware reference.
+    the firmware's position counter, so it inherits everything in
+    [State and recovery](#state-and-recovery). `can_home` is false: the counter has no
+    hardware reference.
 - **Whole degrees.** The counter counts whole degrees. The driver rounds every target
-  and offset to the nearest degree, and `position()` always reports whole degrees.
-  A move counts as arrived when `get_position` reads within ±1° of the target, the
-  counter's resolution ([get_position / get_bright](#get_position--get_bright)). A
-  reading further off raises `PositionError`.
+    and offset to the nearest degree, and `position()` always reports whole degrees.
+    A move counts as arrived when `get_position` reads within ±1° of the target, the
+    counter's resolution ([get_position / get_bright](#get_position--get_bright)). A
+    reading further off raises `PositionError`.
 - **Moves.** `move_to` reads the counter and turns the shorter way. An exact half-turn
-  goes counter-clockwise. `move_by` is literal: `+720` turns twice.
-  - Turns longer than one revolution are sent as rotations of at most 360°. Rotations up
-    to 380° are verified and longer ones untried.
+    goes counter-clockwise. `move_by` is literal: `+720` turns twice.
+    - Turns longer than one revolution are sent as rotations of at most 360°. Rotations up
+        to 380° are verified and longer ones untried.
 - **Timeouts.** With `timeout=None`, each rotation's limit is the watchdog from
-  [Timing](#timing), not `Stage.move_timeout`. If a rotation outlives its limit, the
-  driver cancels it, re-reads the counter, and raises `DeviceTimeout`. `timeout=math.inf`
-  waits indefinitely, as the guide promises for every device.
+    [Timing](#timing), not `Stage.move_timeout`. If a rotation outlives its limit, the
+    driver cancels it, re-reads the counter, and raises `DeviceTimeout`. `timeout=math.inf`
+    waits indefinitely, as the guide promises for every device.
 - **Position.** When no other thread is talking to the turntable, `position()` reads the
-  counter, so it follows a jog. During a move it returns the last value read, without
-  waiting or estimating. The protocol allows one outstanding command, and a move's
-  `rotate` stays outstanding until it finishes.
+    counter, so it follows a jog. During a move it returns the last value read, without
+    waiting or estimating. The protocol allows one outstanding command, and a move's
+    `rotate` stays outstanding until it finishes.
 - **Jog.** `jog()` sends a mode-0 `rotate` and returns on its spin-up ack. Closing the
-  device cancels a jog it started. Moving or jogging again while a jog runs raises
-  `DeviceBusy`, because what the firmware does with a `rotate` during a jog is untested.
+    device cancels a jog it started. Moving or jogging again while a jog runs raises
+    `DeviceBusy`, because what the firmware does with a `rotate` during a jog is untested.
 - **Stop.** `stop()` never waits for the device lock.
-  - When no other thread is talking to the turntable, it sends `cancel(0)` for a jog it
-    started. Otherwise it sends `cancel(0)` and `cancel(1)` 150 ms apart, because motion
-    started elsewhere has an unknown mode. The driver logs a lost cancel ack and doesn't
-    raise.
-  - During a move it sends `cancel(1)` without waiting. The move then waits until the
-    link has been quiet for 300 ms, discarding the OKs the cancel produced. That is one or
-    two OKs: whether a cancelled `rotate` still sends its own OK is **unknown** (see
-    [cancel](#cancel)). The move then re-reads the counter and raises `PositionError`.
-  - `stop()` only cancels motion. It never sends `set_bright`, so the halo keeps its
-    level. The firmware's own `cancel` leaves the halo alone too (**verified**
-    2026-10-19 by `test_stop_leaves_the_halo_alone`, firmware `V1.0.2_1712M02669`).
+    - When no other thread is talking to the turntable, it sends `cancel(0)` for a jog it
+        started. Otherwise it sends `cancel(0)` and `cancel(1)` 150 ms apart, because motion
+        started elsewhere has an unknown mode. The driver logs a lost cancel ack and doesn't
+        raise.
+    - During a move it sends `cancel(1)` without waiting. The move then waits until the
+        link has been quiet for 300 ms, discarding the OKs the cancel produced. That is one or
+        two OKs: whether a cancelled `rotate` still sends its own OK is **unknown** (see
+        [cancel](#cancel)). The move then re-reads the counter and raises `PositionError`.
+    - `stop()` only cancels motion. It never sends `set_bright`, so the halo keeps its
+        level. The firmware's own `cancel` leaves the halo alone too (**verified**
+        2026-10-19 by `test_stop_leaves_the_halo_alone`, firmware `V1.0.2_1712M02669`).
 - **Stray replies.** The driver counts acks nobody waits for, such as the ack of a cancel
-  sent during another command, or a reply that arrives after its timeout. The next command
-  waits for the link to go quiet and discards them. A query that receives an unexpected
-  `OK` skips it.
+    sent during another command, or a reply that arrives after its timeout. The next command
+    waits for the link to go quiet and discards them. A query that receives an unexpected
+    `OK` skips it.
 - **Halo.** `Foldio360.halo` is a `Light` with one mono channel, `"halo"`. It shares the
-  turntable's connection and lock, so a halo command waits for a move.
-  - You can open and close the halo on its own. If the turntable is closed, opening the
-    halo opens it and remembers doing so, and closing the halo then closes the turntable
-    too. Otherwise closing the halo closes only the halo. Closing the turntable always
-    closes the halo.
-  - Levels 0.0 to 1.0 are sent as whole percent (rounded), and `level()` reads
-    `get_bright`.
-  - Writes are at least 50 ms apart, so ramps get their acks.
-  - If an ack still doesn't arrive within 0.5 s, the driver reads the level back. If the
-    level landed, the write counts as done and the ack is counted as a stray and drained.
-    Otherwise the driver raises `DeviceTimeout`.
+    turntable's connection and lock, so a halo command waits for a move.
+    - You can open and close the halo on its own. If the turntable is closed, opening the
+        halo opens it and remembers doing so, and closing the halo then closes the turntable
+        too. Otherwise closing the halo closes only the halo. Closing the turntable always
+        closes the halo.
+    - Levels 0.0 to 1.0 are sent as whole percent (rounded), and `level()` reads
+        `get_bright`.
+    - Writes are at least 50 ms apart, so ramps get their acks.
+    - If an ack still doesn't arrive within 0.5 s, the driver reads the level back. If the
+        level landed, the write counts as done and the ack is counted as a stray and drained.
+        Otherwise the driver raises `DeviceTimeout`.
 - **Capture sequence.** `run(frames, on_frame)` holds the device lock for the whole
-  sequence and calls `on_frame(index)` at each frame.
-  - If `on_frame` returns `False`, the sequence ends early. If it raises, the driver
-    cancels the sequence and propagates the exception.
-  - The steps run at the stage's speed, and each `continue` gets the watchdog for one step
-    (at least 5 s).
-  - Like a move, `stop()` from another thread sends `cancel(1)` and the sequence raises
-    `PositionError`.
-  - Moving or jogging from inside `on_frame` raises `DeviceBusy`.
-  - A front end that offers a frame count should offer `KNOWN_GOOD_FRAMES` and let free
-    entry reach the rest. The driver passes a count outside 24/36/48 through. The wedge
-    surfaces as `DeviceTimeout` after a single `cancel(1)`.
-  - On hardware, only the first three frames of `run(24)` have been run through the
-    driver (2026-10-16; they stepped clockwise). A full sequence and `set_signal()`
-    haven't been run.
+    sequence and calls `on_frame(index)` at each frame.
+    - If `on_frame` returns `False`, the sequence ends early. If it raises, the driver
+        cancels the sequence and propagates the exception.
+    - The steps run at the stage's speed, and each `continue` gets the watchdog for one step
+        (at least 5 s).
+    - Like a move, `stop()` from another thread sends `cancel(1)` and the sequence raises
+        `PositionError`.
+    - Moving or jogging from inside `on_frame` raises `DeviceBusy`.
+    - A front end that offers a frame count should offer `KNOWN_GOOD_FRAMES` and let free
+        entry reach the rest. The driver passes a count outside 24/36/48 through. The wedge
+        surfaces as `DeviceTimeout` after a single `cancel(1)`.
+    - On hardware, only the first three frames of `run(24)` have been run through the
+        driver (2026-10-16; they stepped clockwise). A full sequence and `set_signal()`
+        haven't been run.
 - **Errors.** The driver checks arguments before it sends anything, because `FAIL`
-  doesn't say which argument was wrong.
-  - `CommandRejected` means the device answered `FAIL`.
-  - `UnexpectedResponse` (a `DeviceError`) means a reply that makes no sense for the
-    command. It almost always means lost command/response sync. Stop, and reconnect if it
-    repeats.
-  - Connection failures from bleak are wrapped. A timeout is `DeviceTimeout`, anything
-    else is `DeviceNotFound`, and a failed write is `NotConnected`.
+    doesn't say which argument was wrong.
+    - `CommandRejected` means the device answered `FAIL`.
+    - `UnexpectedResponse` (a `DeviceError`) means a reply that makes no sense for the
+        command. It almost always means lost command/response sync. Stop, and reconnect if it
+        repeats.
+    - Connection failures from bleak are wrapped. A timeout is `DeviceTimeout`, anything
+        else is `DeviceNotFound`, and a failed write is `NotConnected`.
 - **Discovery.** `Foldio360.discover()` scans for the scan window (8 s) and lists
-  advertisers that match by name or service UUID, without connecting. A failed scan, such
-  as no adapter, raises `DeviceError`.
+    advertisers that match by name or service UUID, without connecting. A failed scan, such
+    as no adapter, raises `DeviceError`.
 - **Testing.** `Foldio360(transport=...)` takes anything with `connected`, `address`,
-  `connect()`, `close()`, `send(command)`, `read(timeout)`, and `drain()`. Framing lives in
-  the transport, so `read()` returns whole replies. `tests/fakes/foldio360.py` emulates the
-  firmware for offline tests.
+    `connect()`, `close()`, `send(command)`, `read(timeout)`, and `drain()`. Framing lives in
+    the transport, so `read()` returns whole replies. `tests/fakes/foldio360.py` emulates the
+    firmware for offline tests.
 - **Speed.** `speed()` lists the firmware's three speeds as deg/s, the reciprocal of each
-  speed's timing slope: about 7.30, 9.71, and 14.68 deg/s. Speeds 2 and 3 rest on
-  single-angle fits, which the 2026-10-16 run matched at 90° ([Timing](#timing)).
+    speed's timing slope: about 7.30, 9.71, and 14.68 deg/s. Speeds 2 and 3 rest on
+    single-angle fits, which the 2026-10-16 run matched at 90° ([Timing](#timing)).
 
 ## Notes for a client
 
@@ -205,37 +205,37 @@ The driver follows it, except that its public API is blocking (ADR 0001). So `ru
 per-frame callback instead of being an async iterator.
 
 - **Stack:** `bleak` + `asyncio`. Scan by name `Foldio360` or by service UUID
-  `6e400001-b5a3-f393-e0a9-e50e24dcca9e`. Address characteristics by UUID, not by the
-  handles in this document. Handles are stable for this firmware but not guaranteed.
+    `6e400001-b5a3-f393-e0a9-e50e24dcca9e`. Address characteristics by UUID, not by the
+    handles in this document. Handles are stable for this firmware but not guaranteed.
 - **Enable notifications before the first write.** Call `start_notify` on the TX
-  characteristic, then write commands.
+    characteristic, then write commands.
 - **Write with `response=False`** (`write_gatt_char(..., response=False)`), as the app does.
 - **Chunk at 20 bytes** in the write helper. Only `set_signal` needs it today, but the
-  20-byte ceiling is real.
+    20-byte ceiling is real.
 - **Model the response channel as a queue, not a callback.** Keep one outstanding command
-  and `await` the next notification. Derive the `rotate`/`run` timeout from
-  [Timing](#timing) rather than using a constant.
+    and `await` the next notification. Derive the `rotate`/`run` timeout from
+    [Timing](#timing) rather than using a constant.
 - **Make `rotate` awaitable to completion.** Return when `OK` arrives, since `OK` means
-  "done". Offer a separate fire-and-forget variant.
+    "done". Offer a separate fire-and-forget variant.
 - **Expose `run` as an async iterator** that yields frame indices. The caller can `await`
-  its own capture between steps, and the library sends `continue` on the next iteration.
-  Terminate on index `0`.
+    its own capture between steps, and the library sends `continue` on the next iteration.
+    Terminate on index `0`.
 - **Ask the device where it is.** `get_position` returns a 0–359 angle. It survives
-  reconnects and follows jog motion, but a power cycle re-zeros it
-  ([get_position / get_bright](#get_position--get_bright)). Don't dead-reckon from
-  commanded angles. That is strictly worse.
+    reconnects and follows jog motion, but a power cycle re-zeros it
+    ([get_position / get_bright](#get_position--get_bright)). Don't dead-reckon from
+    commanded angles. That is strictly worse.
 - **Home with the counter.** Read `get_position` and rotate the shorter signed difference.
-  Expect ±1° from the counter's resolution. Don't iterate to close that last degree,
-  because you would chase quantization noise.
+    Expect ±1° from the counter's resolution. Don't iterate to close that last degree,
+    because you would chase quantization noise.
 - **Don't reimplement the app's quirks.** Pass `speed` through for every angle, drop the
-  trailing `cancel`, and implement repeat as a loop.
+    trailing `cancel`, and implement repeat as a loop.
 - **Validate arguments in the client.** The firmware does validate (it answers `FAIL`,
-  [Response grammar](#response-grammar)), but `FAIL` does not say which argument was
-  at fault. Check `dir ∈ {CW, CCW}`, `speed ∈ 1..3`, `brightness ∈ 0..100`, `frames ≥ 1`,
-  `deg ≥ 1` for fixed-angle moves.
+    [Response grammar](#response-grammar)), but `FAIL` does not say which argument was
+    at fault. Check `dir ∈ {CW, CCW}`, `speed ∈ 1..3`, `brightness ∈ 0..100`, `frames ≥ 1`,
+    `deg ≥ 1` for fixed-angle moves.
 - **Name directions by the wire value** (`CW`/`CCW`), not the app's labels, and document
-  that the app calls `CW` "Left". Anyone reading a trace next to your code would be
-  confused by an inherited inversion.
+    that the app calls `CW` "Left". Anyone reading a trace next to your code would be
+    confused by an inherited inversion.
 
 Minimal capture, for reference: enable notifications → `set_bright(60)` →
 `run(36,2)` → loop {await index, expose, send `continue`} until index `0`.
@@ -269,27 +269,27 @@ protocol can.
 Consequences for a client:
 
 - Homing is **repeatable within a power session** and meaningless across one. Even within
-  a session, it holds only as far as the motor keeps up with what it is told.
+    a session, it holds only as far as the motor keeps up with what it is told.
 - A rig that needs the same physical zero every session must establish it outside the
-  protocol. Align to a fiducial after power-on and keep the offset client-side, or find
-  home optically from a reference frame.
-  - There is no `set_position` to fold the offset into the device
-    ([get_position / get_bright](#get_position--get_bright)).
-  - Per ADR 0003 the offset is the consumer's, not the driver's. The driver reports the
-    device counter as machine coordinates and does not home.
+    protocol. Align to a fiducial after power-on and keep the offset client-side, or find
+    home optically from a reference frame.
+    - There is no `set_position` to fold the offset into the device
+        ([get_position / get_bright](#get_position--get_bright)).
+    - Per ADR 0003 the offset is the consumer's, not the driver's. The driver reports the
+        device counter as machine coordinates and does not home.
 - Brightness resets to 0 as well, so the halo is off at power-on whatever its last level.
 - **Don't iterate to close the last degree.** A move to 90 that reads 89 is the counter's
-  quantization, not an error. A correction loop chases noise and never converges. The
-  driver accepts ±1°.
+    quantization, not an error. A correction loop chases noise and never converges. The
+    driver accepts ±1°.
 - **A position is evidence that a move was commanded**, not that it happened.
 - **Don't guess at power cycles.** A position of 0 on connect proves nothing, and a wrong
-  guess is worse than re-pinning after every power-on.
+    guess is worse than re-pinning after every power-on.
 - **A consumer that persists an origin takes on this hazard.** It owes its users a warning
-  wherever it shows a position relative to that origin.
+    wherever it shows a position relative to that origin.
 - **Cache a position only under these conditions.** Hand-turning doesn't change the
-  counter and no second central can hold the link, so only your own commands move it.
-  Drop a cached position after any move and after any `DeviceError`, since a timed-out move
-  may have stopped partway. Don't cache one while a jog is running.
+    counter and no second central can hold the link, so only your own commands move it.
+    Drop a cached position after any move and after any `DeviceError`, since a timed-out move
+    may have stopped partway. Don't cache one while a jog is running.
 
 ## Timing
 
@@ -388,28 +388,28 @@ closed, takes the device away just the same.
 Measured with the original standalone client:
 
 - **Scanning** waits out the scan window (8 s by default), so opening by scan takes about
-  9.5 s. **Connecting to a known address** skips the scan and takes about 1.8 s.
+    9.5 s. **Connecting to a known address** skips the scan and takes about 1.8 s.
 - The BLE address survives a power cycle ([Identity](#identity)), so caching it
-  saves time. Caching is the consumer's job, not the driver's.
+    saves time. Caching is the consumer's job, not the driver's.
 - If you cache an address, pass a short `connect_timeout` (the original CLI used 6 s).
-  Bleak's default is 30 s, which makes a stale address cost far more than it saves. Fall
-  back to a scan when it fails.
+    Bleak's default is 30 s, which makes a stale address cost far more than it saves. Fall
+    back to a scan when it fails.
 - **On macOS an empty scan is ambiguous.** A missing Bluetooth permission (System Settings
-  > Privacy & Security > Bluetooth) and a switched-off turntable both return no devices,
-  with no error. `scan_lines()` lists every advertiser. `EMPTY_SCAN_NOTE` explains this
-  for front ends to show. Setup steps: [macOS](../setup/macos.md#foldio360).
+    > Privacy & Security > Bluetooth) and a switched-off turntable both return no devices,
+    with no error. `scan_lines()` lists every advertiser. `EMPTY_SCAN_NOTE` explains this
+    for front ends to show. Setup steps: [macOS](../setup/macos.md#foldio360).
 
 ### Framing
 
 - Commands are **bare ASCII**: no terminator, no length prefix, no checksum. The closing
-  `)` is the only delimiter. `get_status` and `continue` have no parentheses at all.
+    `)` is the only delimiter. `get_status` and `continue` have no parentheses at all.
 - The app writes only with **ATT Write Command (opcode 0x52, unacknowledged)**. The
-  characteristic also advertises acknowledged Write, which is untested but should work.
+    characteristic also advertises acknowledged Write, which is untested but should work.
 - **No ATT MTU exchange occurs.** The link stays at the 23-byte default, a 20-byte
-  payload ceiling.
+    payload ceiling.
 - One command (`set_signal`) exceeds 20 bytes and is split across two consecutive writes.
-  **The firmware reassembles a byte stream, so one write ≠ one command.** A client must
-  chunk long commands at 20 bytes, and an emulator must buffer until `)`.
+    **The firmware reassembles a byte stream, so one write ≠ one command.** A client must
+    chunk long commands at 20 bytes, and an emulator must buffer until `)`.
 
 ### Connect sequence used by the app
 
@@ -474,12 +474,12 @@ confirm the Left/Right inversion: the notes record *right* as `CCW`. Keep this i
 when you read traces ([Notes for a client](#notes-for-a-client)).
 
 - `OK` fires when the motion **finishes**, not on receipt. A 380° move runs 52 s with no
-  intermediate traffic.
+    intermediate traffic.
 - Angles **> 360 are executed literally**, not reduced modulo a revolution.
-  `rotate(CCW,380,1,1)` ran 52.158 s, which is exactly the 380° prediction of the timing
-  model, not the 20° one.
+    `rotate(CCW,380,1,1)` ran 52.158 s, which is exactly the 380° prediction of the timing
+    model, not the 20° one.
 - `deg = 0` with `mode = 1` is **unknown**. The app suppresses it client-side (see
-  [App quirks](#app-quirks--do-not-replicate)).
+    [App quirks](#app-quirks--do-not-replicate)).
 - `mode` values other than 0 and 1 are **unknown**.
 
 **A jog acks on spin-up, not on cancel (verified).** At t = 213.269 the app sends
@@ -538,17 +538,17 @@ shutter timing.
 ```
 
 - `frames` divides a full revolution: step angle = `360 / frames`. `speed` follows
-  the [timing](#timing) table.
+    the [timing](#timing) table.
 - **`frames` is a whitelist, not an arbitrary integer (verified).** Only **24, 36 and 48**
-  complete.
-  - Every other value tested (2, 4, 6, 8, 12, 16, 18, 25, 30, 60, 72, 96) accepts the
-    command and returns frame `1`, then **never answers `continue`**. The sequence wedges
-    silently, with no error, and stays wedged until `cancel(1)`, which recovers it normally.
-  - This is not a divisibility rule: 12, 60 and 72 are multiples of 12 and all wedge.
-  - **The official app surfaces exactly 24, 36 and 48 and nothing else** (confirmed by
-    the operator). The firmware implements only the paths its own app can reach.
-  - A client should pass `frames` through rather than reject it. It must treat a stalled
-    `continue` as the expected failure for an untried count.
+    complete.
+    - Every other value tested (2, 4, 6, 8, 12, 16, 18, 25, 30, 60, 72, 96) accepts the
+        command and returns frame `1`, then **never answers `continue`**. The sequence wedges
+        silently, with no error, and stays wedged until `cancel(1)`, which recovers it normally.
+    - This is not a divisibility rule: 12, 60 and 72 are multiples of 12 and all wedge.
+    - **The official app surfaces exactly 24, 36 and 48 and nothing else** (confirmed by
+        the operator). The firmware implements only the paths its own app can reach.
+    - A client should pass `frames` through rather than reject it. It must treat a stalled
+        `continue` as the expected failure for an untried count.
 - Frame indices are returned as **bare decimal ASCII**, not `OK`.
 - `0` is the terminator, so indices are 1-based and `0` is never a valid frame.
 - Step timing tracks the same rate model as `rotate` ([Timing](#timing)).
@@ -692,14 +692,14 @@ The protocol has no sequence numbers or command echoes, so responses are matched
 order. Consequences for a client:
 
 - **Keep one command outstanding at a time.** Otherwise you can't correlate an `OK` with a
-  specific command.
+    specific command.
 - `rotate` and `run` block for seconds to a minute. Don't apply a short uniform timeout.
 - `set_bright` acks are unreliable under load ([set_bright](#set_bright)), so a strict
-  "wait for `OK` before the next command" loop stalls on brightness ramps. Either pace
-  brightness writes or treat them as fire-and-forget.
+    "wait for `OK` before the next command" loop stalls on brightness ramps. Either pace
+    brightness writes or treat them as fire-and-forget.
 - During a `run` sequence, `ir_shutter` and `continue` both reply with an index. Only the
-  command you sent tells them apart: `ir_shutter` echoes the current index, `continue`
-  returns the next.
+    command you sent tells them apart: `ir_shutter` echoes the current index, `continue`
+    returns the next.
 
 ### App quirks — do not replicate
 
@@ -760,10 +760,10 @@ not be handled.
 `E8A05472-C1C6-BF86-D37F-32C827F0F04A`), macOS, Python 3.13.15:
 
 - `pytest -m hardware tests/test_foldio360_hardware.py -s`: all 18 tests passed in
-  101.7 s. Measurements are under [Timing](#timing), [cancel](#cancel), and
-  [run / continue / ir_shutter](#run--continue--ir_shutter).
+    101.7 s. Measurements are under [Timing](#timing), [cancel](#cancel), and
+    [run / continue / ir_shutter](#run--continue--ir_shutter).
 - The halo read back 1.0, 0.5, 0.25, and 0.0 exactly, and a 21-step ramp paced at 50 ms
-  landed its last level.
+    landed its last level.
 - `CW` turned the platter clockwise.
 - Nothing surprising beyond the ~0.27 s per-move overhead under [Timing](#timing).
 

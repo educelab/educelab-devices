@@ -15,8 +15,8 @@ No hardware yet? [Get started](get-started/index.md) runs the same code against 
 
 ## Where to go
 
-- **New to the library:** start with [Get started](get-started/index.md), a tutorial with simulated devices, then read [Basics](basics.md) for what every device shares.
 - **Setting up a rig:** start with [Setup](setup/index.md), which gets a machine ready for each backend on macOS, Fedora, Ubuntu or Windows.
+- **New to the library:** start with [Get started](get-started/index.md), a tutorial with simulated devices, then read [Basics](basics.md) for what every device shares.
 - **[Cameras](cameras/index.md), [Lights](lights.md), [Stages](stages.md), [Hubs](hubs.md), [Printers](printers.md):** using each kind of device, from a first example to the details.
 - **[Hardware](hardware/README.md):** what the lab knows about each model, by category: protocols, timings, quirks and what went wrong.
 - **[Developers](developers/index.md):** simulated devices, writing a driver, and the ADRs behind the design.

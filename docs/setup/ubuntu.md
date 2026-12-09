@@ -81,8 +81,8 @@ Kernels from 6.8.0-40 broke large USB3 Vision transfers until SDK 4.2.0.21. SDK 
 
 ```bash
 el-devices setup check --backend spinnaker
-el-devices spinnaker --frames 0
-el-devices spinnaker
+el-devices spinnaker --frames 0      # lists the cameras
+el-devices spinnaker                 # 20 captures from each
 ```
 
 ### If it doesn't work {#spinnaker-problems}
@@ -258,3 +258,11 @@ el-devices ptouch list
 ```bash
 pip install "educelab-devices[viewer]"
 ```
+
+The `preview` command appears once OpenCV is installed.
+
+## Next steps {#next-steps}
+
+Run `el-devices setup check`. It lists what each backend still needs on this machine, with a link to the steps that fix it. It never opens a device.
+
+To try the install without hardware, run `el-devices simulate`. To list what the installed backends can find, run `el-devices discover`. Notes on each device are in the [hardware docs](../hardware/README.md).

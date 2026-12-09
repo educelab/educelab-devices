@@ -21,12 +21,11 @@ This page is for Apple Silicon Macs. Intel Macs aren't supported: Spinnaker 4 an
     source .venv/bin/activate
     pip install "educelab-devices[all]"
     ```
-4. Follow the sections below for your devices, then run:
-    ```bash
-    el-devices setup check
-    ```
+4. Follow the sections below for the devices you use.
 
-macOS needs no udev rules and no USB permission step: every backend opens its devices as an ordinary user.
+## Machine prep {#machine-prep}
+
+None. macOS needs no udev rules and no USB permission step: every backend opens its devices as an ordinary user.
 
 ## Spinnaker {#spinnaker}
 
@@ -260,3 +259,9 @@ pip install "educelab-devices[viewer]"
 ```
 
 The `preview` command appears once OpenCV is installed.
+
+## Next steps {#next-steps}
+
+Run `el-devices setup check`. It lists what each backend still needs on this machine, with a link to the steps that fix it. It never opens a device.
+
+To try the install without hardware, run `el-devices simulate`. To list what the installed backends can find, run `el-devices discover`. Notes on each device are in the [hardware docs](../hardware/README.md).

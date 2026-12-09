@@ -57,3 +57,5 @@ Each cell says whether the backend works on that platform, which Python versions
 - **One program per device.** Close SpinView, IDS peak Cockpit, Image Capture, pgs-scan or another `el-devices` before running.
 
 To check an install without hardware, run `el-devices simulate`. To list what the installed backends can find, run `el-devices discover`.
+
+Once a backend passes the check, see the [hardware docs](../hardware/README.md) for notes on each device.

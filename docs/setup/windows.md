@@ -6,6 +6,7 @@
 This page is for 64-bit Windows 10 and 11. The lab's Windows rig runs Windows 11.
 
 Three backends don't work on Windows:
+
 - **Aravis** runs only through MSYS2, and it conflicts with IDS's driver. Use GenTL.
 - **gphoto2:** libgphoto2 has no Windows build.
 - **The PT-1950/1960:** Brother's Windows driver holds the printer ([#60](https://github.com/educelab/educelab-devices/issues/60)).
@@ -21,6 +22,8 @@ Three backends don't work on Windows:
     .venv\Scripts\activate
     pip install "educelab-devices[all]"
     ```
+
+## Machine prep {#machine-prep}
 
 Windows needs no udev rules or usbfs setting. `el-devices setup install-rules` is for Linux only.
 
@@ -46,8 +49,8 @@ The lab's Windows rig runs Spinnaker, but the steps used to install it there wer
 
 ```powershell
 el-devices setup check --backend spinnaker
-el-devices spinnaker --frames 0
-el-devices spinnaker
+el-devices spinnaker --frames 0      # lists the cameras
+el-devices spinnaker                 # 20 captures from each
 ```
 
 ### If it doesn't work {#spinnaker-problems}
@@ -109,7 +112,11 @@ el-devices setup check --backend acroname
 el-devices hub list
 ```
 
-If you see `could not load its native library`, the Visual C++ redistributable is missing: do step 1.
+### If it doesn't work {#acroname-problems}
+
+| What you see | Cause | Fix |
+|---|---|---|
+| `could not load its native library` | The Visual C++ redistributable is missing | Step 1 |
 
 ## Serial devices {#serial}
 
@@ -163,3 +170,11 @@ Not supported on Windows yet. Brother's Windows driver holds the printer, so lib
 ```powershell
 pip install "educelab-devices[viewer]"
 ```
+
+The `preview` command appears once OpenCV is installed.
+
+## Next steps {#next-steps}
+
+Run `el-devices setup check`. It lists what each backend still needs on this machine, with a link to the steps that fix it. It never opens a device.
+
+To try the install without hardware, run `el-devices simulate`. To list what the installed backends can find, run `el-devices discover`. Notes on each device are in the [hardware docs](../hardware/README.md).

@@ -90,7 +90,7 @@ Fedora's repositories don't carry Aravis, so build it from source. The `emmanuel
     ```
 5. Do the [machine prep](#machine-prep). Aravis's own rules file isn't installed by its build. The package's rules cover the lab's camera vendors.
 
-Step 3's packages were enough on a new Fedora machine with Python 3.14 (2026-10-23); another lab machine needed fewer. Step 1's haven't been checked on a new machine.
+The packages in step 3 were enough on a new Fedora machine with Python 3.14 (2026-10-23); another lab machine needed fewer. The packages in step 1 haven't been checked on a new machine.
 
 ### Check
 
@@ -272,3 +272,11 @@ el-devices ptouch list
 ```bash
 pip install "educelab-devices[viewer]"
 ```
+
+The `preview` command appears once OpenCV is installed.
+
+## Next steps {#next-steps}
+
+Run `el-devices setup check`. It lists what each backend still needs on this machine, with a link to the steps that fix it. It never opens a device.
+
+To try the install without hardware, run `el-devices simulate`. To list what the installed backends can find, run `el-devices discover`. Notes on each device are in the [hardware docs](../hardware/README.md).

@@ -1,13 +1,13 @@
 # Ubuntu LTS
 
 !!! warning "Not yet verified"
-    Nobody has followed this page end to end on a fresh machine yet. It's written from vendor documentation and the lab's Fedora runs, without a run on Ubuntu, so a step may be missing or wrong. If one fails, say so on [#73](https://github.com/educelab/educelab-devices/issues/73).
+    Nobody has followed this page end to end on a new machine yet, so a step may be missing or wrong. If a step fails for you, report it on [issue #73](https://github.com/educelab/educelab-devices/issues/73). The steps come from vendor documentation and the lab's Fedora runs; none of them has been run on Ubuntu.
 
 This page is for Ubuntu 24.04 LTS, on x86_64 or arm64. Steps that differ on 22.04 say so.
 
 ## Before you start {#before-you-start}
 
-1. Choose a Python. Ubuntu 24.04's `python3` is 3.12, which suits every backend, including Spinnaker.
+1. Choose a Python version. Ubuntu 24.04's `python3` is 3.12, which works with every backend, including Spinnaker.
     ```bash
     sudo apt install python3-venv python3-dev
     ```
@@ -21,25 +21,29 @@ This page is for Ubuntu 24.04 LTS, on x86_64 or arm64. Steps that differ on 22.0
 
 ## Machine prep {#machine-prep}
 
-Every USB backend needs this once per machine. Without it, only root can open the cameras, the Acroname hub and the label printer. Aravis and BrainStem then leave the devices out of their lists without an error.
+Do this once per machine, before using any USB device. Without it, only root can open the cameras, the Acroname hub and the label printer, and a camera or hub you can't open is left out of the lists with no error.
 
 1. **Install the udev rules and raise usbfs memory:**
     ```bash
     el-devices setup install-rules
     ```
-    Without root, it prints the `sudo` command to run instead.
+    If you run it without root, it prints the `sudo` command to run instead.
 
     The command does three things:
     - writes `/etc/udev/rules.d/70-educelab-devices.rules`, which lets every user open the lab's USB devices;
     - writes `/etc/tmpfiles.d/educelab-devices-usbfs.conf`, which raises `usbfs_memory_mb` to 1000 at every boot;
     - reloads udev and raises usbfs memory now.
-2. **usbfs memory:** the kernel's default of 16 MB is less than one 20 MP frame, so cameras deliver only incomplete frames until step 1 raises it. Check it with `cat /sys/module/usbcore/parameters/usbfs_memory_mb`; 1000 or 0 (unlimited) are both fine.
-3. **Serial ports:** join the `dialout` group, then **reboot**:
+2. **Check the usbfs memory,** the buffer Linux gives programs for USB transfers. The default, 16 MB, is less than one 20 MP frame, so cameras send only incomplete frames until step 1 raises it:
+    ```bash
+    cat /sys/module/usbcore/parameters/usbfs_memory_mb
+    ```
+    You should see 1000, or 0, which means no limit.
+3. **Join the `dialout` group** for the serial ports, then **reboot**:
     ```bash
     sudo usermod -aG dialout $USER
     ```
-    Logging out may not be enough, because a systemd user session or a tmux server keeps the old groups. Check with `id`, not `getent group dialout`, which shows the group file rather than this login's groups.
-4. **Remove brltty**, which claims the MISHA's and X-Controller's USB-serial bridges as braille displays, so their ports vanish right after they appear:
+    Logging out may not be enough, because a systemd user session or a tmux server keeps the old groups. To check, run `id`: `dialout` should be in its list. `getent group dialout` shows the group file, not your login's groups.
+4. **Remove brltty.** It takes the MISHA's and X-Controller's USB-serial bridges for braille displays, so their ports vanish right after they appear:
     ```bash
     sudo apt remove brltty
     ```
@@ -47,11 +51,11 @@ Every USB backend needs this once per machine. Without it, only root can open th
 
 ## Spinnaker {#spinnaker}
 
-Devices: FLIR (Teledyne) cameras. See [spinnaker.md](../hardware/spinnaker.md).
+Devices: FLIR (Teledyne) cameras. Hardware notes: [Spinnaker cameras](../hardware/spinnaker.md).
 
 ### Install
 
-1. Download the **Spinnaker SDK 4.4.0 or newer** for Ubuntu (your release and architecture) from Teledyne's site and extract it. Ubuntu 18.04 and older are deprecated as of 4.4.0.
+1. Download the **Spinnaker SDK 4.4.0 or newer** for your Ubuntu release and architecture from Teledyne's site, and extract it. 4.4.0 deprecates Ubuntu 18.04 and older.
 2. Install the dependencies its README lists for your release. For 22.04 they're:
     ```bash
     sudo apt-get install libavcodec58 libavformat58 libswscale5 libswresample3 libavutil56 \
@@ -81,7 +85,7 @@ el-devices spinnaker --frames 0
 el-devices spinnaker
 ```
 
-### If something's missing {#spinnaker-problems}
+### If it doesn't work {#spinnaker-problems}
 
 | What you see | Cause | Fix |
 |---|---|---|
@@ -91,7 +95,7 @@ el-devices spinnaker
 
 ## Aravis {#aravis}
 
-Devices: any USB3 Vision camera. See [usb3-vision.md](../hardware/usb3-vision.md).
+Devices: any USB3 Vision camera. Hardware notes: [USB3 Vision](../hardware/usb3-vision.md).
 
 ### Install
 
@@ -106,7 +110,7 @@ Devices: any USB3 Vision camera. See [usb3-vision.md](../hardware/usb3-vision.md
     pip install PyGObject
     ```
     - On 22.04, glib is too old for current PyGObject. Pin it: `pip install "PyGObject<3.51"`.
-    - The alternative is the system `python3-gi`, with a venv made using `--system-site-packages`. That works only with the system Python.
+    - Or use Ubuntu's `python3-gi` package, with a venv made using `--system-site-packages`. That works only with the system Python.
 3. Do the [machine prep](#machine-prep). Ubuntu's Aravis packages don't install a udev rule.
 
 ### Check
@@ -116,7 +120,7 @@ el-devices setup check --backend aravis
 el-devices genicam --backend aravis --frames 0
 ```
 
-### If something's missing {#aravis-problems}
+### If it doesn't work {#aravis-problems}
 
 | What you see | Cause | Fix |
 |---|---|---|
@@ -126,14 +130,14 @@ el-devices genicam --backend aravis --frames 0
 
 ## GenTL {#gentl}
 
-Devices: IDS cameras through IDS peak's producer, or FLIR cameras through Spinnaker's. See [usb3-vision.md](../hardware/usb3-vision.md).
+Devices: IDS cameras through IDS peak's producer, or FLIR cameras through Spinnaker's. Hardware notes: [USB3 Vision](../hardware/usb3-vision.md).
 
 ### Install
 
-1. `pip install "educelab-devices[gentl]"`. genicam has wheels for Python 3.11–3.14, on x86_64 and arm64.
+1. Install the `gentl` extra: `pip install "educelab-devices[gentl]"`. genicam has wheels for Python 3.11–3.14, on x86_64 and arm64.
 2. Install a vendor's producer.
     - **IDS cameras:** install IDS peak, from IDS's apt repository or its archive.
-        - The apt route needs IDS's key in `/etc/apt/keyrings/ids-archive-keyring.gpg`, this source, and your IDS webstore credentials in `/etc/apt/auth.conf.d/`:
+        - To use the apt repository, put IDS's signing key in `/etc/apt/keyrings/ids-archive-keyring.gpg`, your IDS webstore login in `/etc/apt/auth.conf.d/`, and this line in a file in `/etc/apt/sources.list.d/`:
           ```
           deb [signed-by=/etc/apt/keyrings/ids-archive-keyring.gpg] https://repo.ids-imaging.com/ubuntu noble main
           ```
@@ -156,11 +160,11 @@ el-devices genicam --backend gentl --frames 0
 
 ## gphoto2 {#gphoto2}
 
-Devices: cameras libgphoto2 supports, such as the Nikon Z7 II. See [gphoto2-cameras.md](../hardware/gphoto2-cameras.md).
+Devices: cameras libgphoto2 supports, such as the Nikon Z7 II. Hardware notes: [gphoto2 cameras](../hardware/gphoto2-cameras.md).
 
 ### Install
 
-1. `pip install "educelab-devices[gphoto2]"`. The wheel includes libgphoto2.
+1. Install the `gphoto2` extra: `pip install "educelab-devices[gphoto2]"`. The wheel includes libgphoto2.
 2. Do the [machine prep](#machine-prep). The rules cover Nikon cameras (`04b0`).
 3. GNOME mounts a camera when it's plugged in, and holds it. Unmount it in the file manager. To stop it for good, run `systemctl --user mask --now gvfs-gphoto2-volume-monitor.service`.
 
@@ -173,9 +177,11 @@ el-devices dslr
 
 ## Acroname {#acroname}
 
-Devices: the Acroname USBHub3p. See [acroname-usbhub3p.md](../hardware/acroname-usbhub3p.md).
+Devices: the Acroname USBHub3p. Hardware notes: [Acroname USBHub3p](../hardware/acroname-usbhub3p.md).
 
-1. `pip install "educelab-devices[acroname]"`. The SDK bundles native libraries for Ubuntu 18.04–24.04.
+### Install
+
+1. Install the `acroname` extra: `pip install "educelab-devices[acroname]"`. The SDK bundles native libraries for Ubuntu 18.04–24.04.
 2. Do the [machine prep](#machine-prep). Without it, `el-devices hub list` prints `No USBHub3p hubs found.`
 
 ### Check
@@ -187,14 +193,16 @@ el-devices hub list
 
 ## Serial devices {#serial}
 
-Devices: MISHA LED panels, XLC2 lights and the X-Carve's X-Controller. See [misha.md](../hardware/misha.md), [xlc2.md](../hardware/xlc2.md) and [xcarve-grbl.md](../hardware/xcarve-grbl.md).
+Devices: MISHA LED panels, XLC2 lights and the X-Carve's X-Controller. Hardware notes: [MISHA](../hardware/misha.md), [XLC2](../hardware/xlc2.md) and [X-Carve](../hardware/xcarve-grbl.md).
 
-1. `pip install "educelab-devices[serial]"`. The kernel has drivers for all three bridges.
+### Install
+
+1. Install the `serial` extra: `pip install "educelab-devices[serial]"`. The kernel has drivers for all three bridges.
 2. Join `dialout`, remove `brltty` and reboot ([machine prep](#machine-prep), steps 3 and 4).
-3. **MISHA:** a panel is found only once its bridge's USB serial number is set to a MISHA name ([misha.md](../hardware/misha.md)).
+3. **MISHA:** a panel is found only once its bridge's USB serial number is set to a MISHA name. Name each new panel once: see [Naming a panel](../hardware/misha.md#naming-a-panel).
 4. **XLC2:** give each board a unit ID once: `el-devices xlc --port /dev/ttyACM0 --set-id XLC2-01`.
 
-Opening a serial port resets the board behind it. Don't run tools that probe serial ports while a rig is homed.
+Opening a serial port resets the board behind it, and a reset X-Carve loses its homing. While a rig is in use, don't run `el-devices discover` or other tools that open serial ports.
 
 ### Check
 
@@ -205,9 +213,11 @@ el-devices discover
 
 ## Foldio360 {#foldio360}
 
-Devices: the Foldio360 turntable, over Bluetooth LE. See [foldio360.md](../hardware/foldio360.md).
+Devices: the Foldio360 turntable, over Bluetooth LE. Hardware notes: [Foldio360](../hardware/foldio360.md).
 
-1. `pip install "educelab-devices[foldio360]"`.
+### Install
+
+1. Install the `foldio360` extra: `pip install "educelab-devices[foldio360]"`.
 2. Make sure BlueZ is running: `sudo systemctl enable --now bluetooth`.
 3. Close the Foldio phone app, or turn off the phone's Bluetooth.
 
@@ -220,7 +230,9 @@ el-devices foldio scan
 
 ## Brother PT-1950/1960 {#ptouch}
 
-Devices: the Brother PT-1950/1960 label printer. See [pt-1950.md](../hardware/pt-1950.md).
+Devices: the Brother PT-1950/1960 label printer. Hardware notes: [Brother PT-1950/1960](../hardware/pt-1950.md).
+
+### Install
 
 1. Install pyusb and libusb:
     ```bash
@@ -230,7 +242,7 @@ Devices: the Brother PT-1950/1960 label printer. See [pt-1950.md](../hardware/pt
 2. Do the [machine prep](#machine-prep). The rules cover the PT-1950/1960 (`04f9:2019`) only.
 3. If CUPS added a queue for the printer, it can hold the printer. List queues with `lpstat -v`, and remove one with `sudo lpadmin -x QUEUE`.
 
-The driver detaches the kernel's `usblp` driver when it opens the printer. Replug the printer to give it back. To keep `usblp` off for good, put `blacklist usblp` in a file in `/etc/modprobe.d/` (untried). That stops every USB printer from using `usblp`.
+Linux's printer driver, `usblp`, takes the printer when it's plugged in. educelab-devices detaches `usblp` when it opens the printer; replug the printer to give it back. To keep `usblp` off for good, put `blacklist usblp` in a file in `/etc/modprobe.d/` (untried). That stops every USB printer from using `usblp`.
 
 ### Check
 

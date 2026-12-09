@@ -1,14 +1,13 @@
 # Setting up a machine
 
-A backend needs more than `pip install`: vendor SDKs, system libraries, udev rules and OS permissions. When a step is missing, the failure is often silent. A camera, a hub or a turntable is simply left out of the list.
+Most backends need more than `pip install`: vendor SDKs, system libraries, udev rules or OS permissions. When one of those is missing, there's often no error. The camera, hub or turntable doesn't appear in the list.
 
-1. **Read your platform's page** and follow it top to bottom:
+1. **Follow your platform's page** from the top. It installs the package with the [extras](#extras) for your devices.
     - [macOS (Apple Silicon)](macos.md)
     - [Fedora (x86_64 and Asahi arm64)](fedora.md)
     - [Ubuntu LTS](ubuntu.md)
     - [Windows 10/11](windows.md)
-2. **Install the package** with the extras for your devices (below).
-3. **Run `el-devices setup check`.** It reports what each backend needs that the machine lacks, and links to the section that fixes it. It never opens a device.
+2. **Run `el-devices setup check`.** It lists what each backend still needs on this machine, with a link to the steps that fix it. It never opens a device.
 
 On another Linux distribution, follow the Fedora or Ubuntu page, whichever is closer. Arch uses the `uucp` group for serial ports where these pages say `dialout`. `el-devices setup check` works anywhere.
 
@@ -29,7 +28,7 @@ On another Linux distribution, follow the Fedora or Ubuntu page, whichever is cl
 pip install "educelab-devices[all]"
 ```
 
-Spinnaker (PySpin) and Aravis (PyGObject) have no extra. They're installed by hand, as each platform page describes.
+Spinnaker (PySpin) and Aravis (PyGObject) have no extra: you install them by hand, as each platform page describes.
 
 ## Backends by platform
 
@@ -49,7 +48,7 @@ Each cell says whether the backend works on that platform, which Python versions
 
 - **Spinnaker:** Python 3.12 only, because PySpin ships wheels for 3.10 and 3.12 and the package needs 3.11 or newer. A machine that runs Spinnaker with another backend uses 3.12 for both.
 - **GenTL:** Python 3.11–3.14, because genicam has no wheels beyond 3.14.
-- **Dates:** each date is the last time the backend worked on a lab machine of that platform, from the [hardware docs](../hardware/README.md). These guides haven't yet been followed end to end on a fresh machine. Each walkthrough will add its own date here.
+- **Dates:** each date is the last time the backend worked on a lab machine of that platform, from the [hardware docs](../hardware/README.md). No page has been followed end to end on a new machine yet. Each page's banner links the issue that tracks its first full run.
 
 ## What every machine needs
 

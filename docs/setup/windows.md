@@ -1,7 +1,7 @@
 # Windows 10/11
 
 !!! warning "Not yet verified"
-    Nobody has followed this page end to end on a fresh machine yet. It's written from the lab's runs on this platform and vendor documentation, so a step may be missing or wrong. If one fails, say so on [#74](https://github.com/educelab/educelab-devices/issues/74).
+    Nobody has followed this page end to end on a new machine yet, so a step may be missing or wrong. If a step fails for you, report it on [issue #74](https://github.com/educelab/educelab-devices/issues/74). The steps come from the lab's runs on this platform and vendor documentation.
 
 This page is for 64-bit Windows 10 and 11. The lab's Windows rig runs Windows 11.
 
@@ -14,7 +14,7 @@ Three backends don't work on Windows:
 
 1. Install Python from [python.org](https://www.python.org/downloads/windows/):
     - **3.12** if the machine will use Spinnaker, since PySpin has wheels for 3.12 only;
-    - otherwise **3.13 or newer**. Before 3.13, Windows' clock ticks every 15.6 ms, so a `not_before` time taken from `time.time()` can be up to 15.6 ms early. A Spinnaker machine lives with this.
+    - otherwise **3.13 or newer**. Before 3.13, `time.time()` on Windows moves in 15.6 ms steps, so a capture timed with `not_before` can start up to 15.6 ms early. A Spinnaker machine has to accept this.
 2. Make a virtual environment and install the package with the extras you need ([extras](index.md#extras)):
     ```powershell
     py -3.12 -m venv .venv
@@ -24,11 +24,11 @@ Three backends don't work on Windows:
 
 Windows needs no udev rules or usbfs setting. `el-devices setup install-rules` is for Linux only.
 
-A USB device's driver binding is exclusive on Windows, so use one backend per camera.
+Windows gives each USB device to a single driver, so pick one backend for each camera.
 
 ## Spinnaker {#spinnaker}
 
-Devices: FLIR (Teledyne) cameras. See [spinnaker.md](../hardware/spinnaker.md).
+Devices: FLIR (Teledyne) cameras. Hardware notes: [Spinnaker cameras](../hardware/spinnaker.md).
 
 ### Install
 
@@ -50,7 +50,7 @@ el-devices spinnaker --frames 0
 el-devices spinnaker
 ```
 
-### If something's missing {#spinnaker-problems}
+### If it doesn't work {#spinnaker-problems}
 
 | What you see | Cause | Fix |
 |---|---|---|
@@ -64,21 +64,21 @@ Not supported on Windows. Aravis builds only under MSYS2, which pip can't instal
 
 ## GenTL {#gentl}
 
-Devices: IDS cameras through IDS peak's producer, and FLIR cameras through Spinnaker's. See [usb3-vision.md](../hardware/usb3-vision.md).
+Devices: IDS cameras through IDS peak's producer, and FLIR cameras through Spinnaker's. Hardware notes: [USB3 Vision](../hardware/usb3-vision.md).
 
 ### Install
 
-1. `pip install "educelab-devices[gentl]"`. genicam has wheels for Python 3.11–3.14.
+1. Install the `gentl` extra: `pip install "educelab-devices[gentl]"`. genicam has wheels for Python 3.11–3.14.
 2. Install the vendor's software.
     - **IDS cameras:** IDS peak, from IDS's site. Any of its setups (runtime, standard, extended) includes the USB3 Vision camera driver and the producer `C:\Program Files\IDS\ids_peak\ids_u3vgentl\64\ids_u3vgentlk.cti`.
     - **FLIR cameras:** the Spinnaker SDK ([Spinnaker](#spinnaker)), which installs `C:\Program Files\FLIR Systems\Spinnaker\cti64\vs2015\FLIR_GenTL_v140.cti`.
 
     The two producers work side by side.
-3. Check that `GENICAM_GENTL64_PATH` lists the producers' folders. The installers may set it; how the rig's was set wasn't recorded.
+3. Check that `GENICAM_GENTL64_PATH` lists the producers' folders. The installers may set it; nobody recorded how it was set on the lab's rig.
     ```powershell
     echo $env:GENICAM_GENTL64_PATH
     ```
-    If it doesn't, add the folders, separated by `;`, in System Properties > Environment Variables. Then open a new terminal.
+    If it doesn't, add the folders, separated by `;`, in System Properties > Environment Variables, then open a new terminal.
 
 ### Check
 
@@ -93,12 +93,14 @@ Not supported on Windows: libgphoto2 has no Windows build. The `[gphoto2]` extra
 
 ## Acroname {#acroname}
 
-Devices: the Acroname USBHub3p. See [acroname-usbhub3p.md](../hardware/acroname-usbhub3p.md).
+Devices: the Acroname USBHub3p. Hardware notes: [Acroname USBHub3p](../hardware/acroname-usbhub3p.md).
 
 This hasn't been tried on Windows.
 
+### Install
+
 1. Install the Microsoft Visual C++ 2015-or-later redistributable (x64) from [Microsoft](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist), then restart.
-2. `pip install "educelab-devices[acroname]"`.
+2. Install the `acroname` extra: `pip install "educelab-devices[acroname]"`.
 
 ### Check
 
@@ -107,15 +109,15 @@ el-devices setup check --backend acroname
 el-devices hub list
 ```
 
-If brainstem `could not load its native library`, the redistributable is missing.
+If you see `could not load its native library`, the Visual C++ redistributable is missing: do step 1.
 
 ## Serial devices {#serial}
 
-Devices: MISHA LED panels, XLC2 lights and the X-Carve's X-Controller. See [misha.md](../hardware/misha.md), [xlc2.md](../hardware/xlc2.md) and [xcarve-grbl.md](../hardware/xcarve-grbl.md).
+Devices: MISHA LED panels, XLC2 lights and the X-Carve's X-Controller. Hardware notes: [MISHA](../hardware/misha.md), [XLC2](../hardware/xlc2.md) and [X-Carve](../hardware/xcarve-grbl.md).
 
 ### Install
 
-1. `pip install "educelab-devices[serial]"`.
+1. Install the `serial` extra: `pip install "educelab-devices[serial]"`.
 2. Install the drivers each device needs:
     - **MISHA:** install the CP210x Universal Windows Driver from [Silicon Labs](https://www.silabs.com/developer-tools/usb-to-uart-bridge-vcp-drivers), then replug. Simplicity Studio 5 also installs it. Without it, the panel sits under Device Manager's "Other devices" with no COM port.
     - **XLC2:** none. Windows' own USB serial driver binds the board as `USB Serial Device (COMn)`.
@@ -123,7 +125,7 @@ Devices: MISHA LED panels, XLC2 lights and the X-Carve's X-Controller. See [mish
 3. **MISHA names must use only letters, digits and underscores** (`MISHA_2108d7a8`). On Windows, pyserial drops a serial number with any other character, and discovery can't see the panel.
 4. **XLC2:** give each board a unit ID once: `el-devices xlc --port COM4 --set-id XLC2-01`.
 
-Opening a serial port resets the board behind it.
+Opening a serial port resets the board behind it, and a reset X-Carve loses its homing. While a rig is in use, don't run `el-devices discover` or other tools that open serial ports.
 
 ### Check
 
@@ -134,11 +136,13 @@ el-devices discover
 
 ## Foldio360 {#foldio360}
 
-Devices: the Foldio360 turntable, over Bluetooth LE. See [foldio360.md](../hardware/foldio360.md).
+Devices: the Foldio360 turntable, over Bluetooth LE. Hardware notes: [Foldio360](../hardware/foldio360.md).
 
 This hasn't been tried on Windows.
 
-1. `pip install "educelab-devices[foldio360]"`. bleak uses Windows' built-in Bluetooth stack.
+### Install
+
+1. Install the `foldio360` extra: `pip install "educelab-devices[foldio360]"`. bleak uses Windows' built-in Bluetooth stack.
 2. Close the Foldio phone app, or turn off the phone's Bluetooth.
 
 ### Check

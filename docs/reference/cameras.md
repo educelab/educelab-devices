@@ -2,7 +2,9 @@
 
 ::: educelab.devices.cameras
 
-## Drivers outside the package namespace
+## Drivers in their own modules
+
+Import these from their module, e.g. `from educelab.devices.cameras.spinnaker import SpinnakerCamera`.
 
 ::: educelab.devices.cameras.spinnaker.SpinnakerCamera
 

@@ -122,6 +122,18 @@ def test_every_label_starts_with_brothers_controls():
     assert not printed.chained
 
 
+def test_marks_cut_sends_one_job_with_cut_marks_on_every_label():
+    images = [_image(80, 30, 7), _image(80, 20, 8)]
+    jobs = encode_jobs(images, CutMode.MARKS, first_dot=14)
+    assert [pages for _, pages in jobs] == [2]
+    assert jobs[0][0].count(b"\x1biM\x42") == 2
+    [printed] = _printed(jobs)
+    assert [page.mode for page in printed.pages] == [0x42, 0x42]
+    assert not printed.chained
+    for image, page in zip(images, printed.pages, strict=True):
+        assert np.array_equal(page.dots()[14 : 14 + image.shape[0]], image)
+
+
 def test_blank_columns_are_zero_lines():
     image = np.zeros((20, 5), dtype=bool)
     image[:, 2] = True

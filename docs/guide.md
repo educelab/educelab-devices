@@ -528,11 +528,13 @@ sits at the top. Read `media()` before laying out a label; it's read from the pr
 each call, so it follows a swapped cassette, and it's `None` with nothing loaded.
 `capabilities.resolution_dpi` converts millimetres to dots, across and along the media.
 
-`cut` is `CutMode.EACH` (cut after every image) or `CutMode.END` (cut once, after the
-last). A printer refuses a mode it doesn't list in `capabilities.cut_modes` rather than
-approximate it, so the default `EACH` fails on a printer that can only cut at the end;
-pass `cut` explicitly in code meant for any printer. How a printer achieves a mode, and
-what it costs in media, is in its hardware doc.
+`cut` is `CutMode.EACH` (cut after every image), `CutMode.END` (cut once, after the
+last) or `CutMode.MARKS` (cut once, after the last, with cut marks to cut along by
+hand at least between images; a printer may also mark before the first). A printer
+refuses a mode it doesn't list in `capabilities.cut_modes` rather than approximate it,
+so the default `EACH` fails on a printer that can only cut at the end; pass `cut`
+explicitly in code meant for any printer. How a printer achieves a mode, and what it
+costs in media, is in its hardware doc.
 
 Everything is checked before anything is sent: a bad image or cut raises `TypeError` or
 `ValueError` and prints nothing. If the printer fails partway, `PrintError.printed`

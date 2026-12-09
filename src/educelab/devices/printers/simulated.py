@@ -41,7 +41,7 @@ class SimulatedPrinter(Printer):
         media: The loaded media, or ``None`` for none, which makes `print()`
             raise `PrintError`. Change it later with `load()`.
         capabilities: What the printer accepts. The default takes bilevel
-            images at 180 dpi and both cut modes.
+            images at 180 dpi and every cut mode.
     """
 
     def __init__(

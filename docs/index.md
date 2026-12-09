@@ -23,7 +23,7 @@ with SimulatedStage() as stage:
 
 ## Where to go
 
-- **[Get started](get-started.md):** a ten-minute tutorial with simulated devices, then the basics every device shares.
+- **[Get started](get-started/index.md):** a ten-minute tutorial with simulated devices, then the basics every device shares.
 - **[Setup](setup/index.md):** get a machine ready for each backend, on macOS, Fedora, Ubuntu or Windows. Start here on a new rig.
 - **[Cameras](cameras/index.md), [Lights](lights.md), [Stages](stages.md), [Hubs](hubs.md), [Printers](printers.md):** using each kind of device, from a first example to the details.
 - **[Hardware](hardware/README.md):** everything the lab knows about each model, by category: protocols, timings, quirks and what went wrong.

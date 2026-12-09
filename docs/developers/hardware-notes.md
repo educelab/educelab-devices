@@ -2,7 +2,7 @@
 
 Everything the lab learns about a piece of hardware goes in its notes: one file per model in `docs/hardware/`, named `<model>.md` in lowercase (e.g. `foldio360.md`, `misha.md`). They're written to be implemented against, so a driver change isn't done until its notes reflect what the change taught us.
 
-When you add a model's notes, add a row for it to its category's page (`docs/hardware/cameras.md` and so on) and an entry to `mkdocs.yml`'s `nav`. Before a rig relies on a new model, run its category's onboarding checklist.
+When you add a model's notes, add a row for it to its category's page (`docs/hardware/cameras/index.md` and so on) and an entry to `mkdocs.yml`'s `nav`. Before a rig relies on a new model, run its category's onboarding checklist.
 
 ## How sure we are
 

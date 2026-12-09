@@ -63,7 +63,7 @@ Every call waits until the device has finished, so the code reads in the order t
 
 To run the same code on a rig, swap each simulated device for its driver, such as `AravisCamera("<serial number>")` for the camera:
 
-1. Set up the machine for your devices: [Setup](setup/index.md).
-2. Find the driver for each device on its page: [Cameras](cameras/index.md), [Lights](lights.md), [Stages](stages.md), [Hubs](hubs.md), [Printers](printers.md).
+1. Set up the machine for your devices: [Setup](../setup/index.md).
+2. Find the driver for each device on its page: [Cameras](../cameras/index.md), [Lights](../lights.md), [Stages](../stages.md), [Hubs](../hubs.md), [Printers](../printers.md).
 
-Then read [Basics](basics.md): what every device does when it opens and closes, how calls block and share threads, and what each error means.
+Then read [Basics](../basics.md): what every device does when it opens and closes, how calls block and share threads, and what each error means.

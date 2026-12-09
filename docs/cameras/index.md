@@ -52,7 +52,7 @@ with AravisCamera("<serial number>") as camera:
 | GenICam cameras, through a vendor's GenTL producer | `GenTLCamera(serial)` | `educelab.devices.cameras` |
 | DSLRs and mirrorless cameras, through gphoto2 | `GPhoto2Camera(port=None)` | `educelab.devices.cameras.gphoto2` |
 
-`el-devices discover` lists the cameras every installed backend can see. The first three are [GenICam cameras](genicam.md), which share most of their behavior. What's known about each model is in the [hardware notes](../hardware/cameras.md).
+`el-devices discover` lists the cameras every installed backend can see. The first three are [GenICam cameras](genicam.md), which share most of their behavior. What's known about each model is in the [hardware notes](../hardware/cameras/index.md).
 
 ## Settings
 

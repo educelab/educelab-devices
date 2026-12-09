@@ -32,12 +32,12 @@ time: setting a channel above 0 turns the others off, and the getters report the
 Setting an unlit channel to 0 changes nothing. Nothing raises either way, so check
 `concurrency` before planning a capture that lights two channels at once.
 
-## The lab's lights
+## Supported lights
 
 | Light | Class | Hardware notes |
 |---|---|---|
-| MISHA LED panels | [`MishaLight`](reference/lights.md#educelab.devices.lights.misha.MishaLight), from `educelab.devices.lights.misha` | [MISHA](hardware/misha.md) |
-| XLC2 light controller | [`XLC2`](reference/lights.md#educelab.devices.lights.xlc.XLC2), from `educelab.devices.lights.xlc` | [XLC2](hardware/xlc2.md) |
+| MISHA LED panels | [`MishaLight`](reference/lights.md#educelab.devices.lights.misha.MishaLight) | [MISHA](hardware/misha.md) |
+| XLC2 light controller | [`XLC2`](reference/lights.md#educelab.devices.lights.xlc.XLC2) | [XLC2](hardware/xlc2.md) |
 | Foldio360's halo | [`Foldio360.halo`](reference/stages.md#educelab.devices.stages.Foldio360.halo), the turntable's light | [Foldio360](hardware/foldio360.md) |
 
 Both serial lights open by port or by `serial_number=`, and `el-devices discover` lists them. The [API reference](reference/lights.md) has every method.

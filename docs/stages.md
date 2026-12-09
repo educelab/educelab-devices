@@ -45,11 +45,11 @@ Whole turns are relative moves: `move_by({"theta": 720})` turns twice. If you wa
 positions that count turns, use a rotary axis that doesn't wrap. Its position keeps
 counting past 360, at the cost of losing the count on a reconnect or power cycle.
 
-## The lab's stages
+## Supported stages
 
 | Stage | Class | Hardware notes |
 |---|---|---|
-| Foldio360 turntable (Bluetooth) | [`Foldio360`](reference/stages.md#educelab.devices.stages.Foldio360), from `educelab.devices.stages` | [Foldio360](hardware/foldio360.md) |
-| X-Carve gantry (GRBL) | [`XCarve`](reference/stages.md#educelab.devices.stages.XCarve), from `educelab.devices.stages` | [X-Carve](hardware/xcarve-grbl.md) |
+| Foldio360 turntable (Bluetooth) | [`Foldio360`](reference/stages.md#educelab.devices.stages.Foldio360) | [Foldio360](hardware/foldio360.md) |
+| X-Carve gantry (GRBL) | [`XCarve`](reference/stages.md#educelab.devices.stages.XCarve) | [X-Carve](hardware/xcarve-grbl.md) |
 
 The [API reference](reference/stages.md) has every method.

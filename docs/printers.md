@@ -50,10 +50,10 @@ resumed from `images[error.printed:]`, at the risk of a duplicate where the prin
 confirms only whole batches. A `DeviceTimeout` or `NotConnected` partway carries no
 count: how much printed is unknown, so check the output before resuming.
 
-## The lab's printers
+## Supported printers
 
 | Printer | Class | Hardware notes |
 |---|---|---|
-| Brother PT-1950/1960 label printer | [`PTouchPrinter`](reference/printers.md#educelab.devices.printers.ptouch.PTouchPrinter), from `educelab.devices.printers.ptouch` | [Brother PT-1950/1960](hardware/pt-1950.md) |
+| Brother PT-1950/1960 label printer | [`PTouchPrinter`](reference/printers.md#educelab.devices.printers.ptouch.PTouchPrinter) | [Brother PT-1950/1960](hardware/pt-1950.md) |
 
 The [API reference](reference/printers.md) has every method.

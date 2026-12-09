@@ -17,10 +17,10 @@ with SimulatedHub() as hub:
 
 `power_cycle()` turns the port back on even if the wait is interrupted (e.g. by Ctrl-C).
 
-## The lab's hubs
+## Supported hubs
 
 | Hub | Class | Hardware notes |
 |---|---|---|
-| Acroname USBHub3p | [`AcronameHub`](reference/hubs.md#educelab.devices.hubs.AcronameHub), from `educelab.devices.hubs` | [Acroname USBHub3p](hardware/acroname-usbhub3p.md) |
+| Acroname USBHub3p | [`AcronameHub`](reference/hubs.md#educelab.devices.hubs.AcronameHub) | [Acroname USBHub3p](hardware/acroname-usbhub3p.md) |
 
 The [API reference](reference/hubs.md) has every method.

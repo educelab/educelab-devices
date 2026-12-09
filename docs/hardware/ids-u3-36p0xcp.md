@@ -8,7 +8,7 @@ We observed everything here on one unit (serial `4110091493`, firmware `3.90.278
 
 1. Plug the camera into a USB 3 port. It doesn't work on USB 2.0 ([Transport](#transport)).
 2. Run the [manual check](#manual-check) to confirm the camera works on your machine.
-3. Pick the backend for your platform: Aravis on macOS, GenTL on Windows, either on Linux ([Transport](#transport)).
+3. Pick the backend for your platform: Aravis on macOS, GenTL on Windows, either on Linux ([Transport](#transport)). GenTL can't use `not_before` on this camera.
 4. Never set `TLParamsLocked` ([Hazards](#hazards)). If the camera stops streaming, power-cycle it ([State and recovery](#state-and-recovery)).
 5. Expect a few limits: gain comes in fixed steps ([Nodes](#nodes)), there are two pixel formats ([Pixel formats](#pixel-formats)), and frames are dated by arrival unless you use software trigger ([Timestamps](#timestamps)). Long exposures need care ([Frame rate](#frame-rate)).
 
@@ -30,7 +30,7 @@ We observed everything here on one unit (serial `4110091493`, firmware `3.90.278
 - **Aravis's USB mode.** The driver uses async mode everywhere. Verified; see [usb3-vision.md](usb3-vision.md#hazards).
     - In sync mode on Linux, frames arrive incomplete.
     - In async mode on macOS, closing the camera once hung forever (in `arv_uv_stream_finalize`). The next session then got only `missing-packets` frames until a power cycle.
-    - The driver now waits for an async stream to go quiet before dropping it. After that, 10 open/capture/close cycles and the hardware tests (23 passed, 2 skipped, 2026-10-29) closed cleanly.
+    - The driver waits for an async stream to go quiet before dropping it. With that wait, 10 open/capture/close cycles and the hardware tests (23 passed, 2 skipped, 2026-10-29) closed cleanly.
 - **Bandwidth.** Cap the FLIR cameras' throughput when they share a link with this camera. With five uncapped CM3-U3-50S5M cameras on one hub, this camera got only `size-mismatch` frames. The link carried about 5 × 181 MB/s plus 162 MB/s on one USB 3 upstream link. Verified.
 - **Occasional `size-mismatch` frames** (2 of 22 and 4 of 25 frames, in two runs) with only this camera streaming. The cause is **unknown**. The driver drops them as incomplete and takes the next frame.
 - **At 280 MB/s or more beside another streaming camera**, nearly every frame is `size-mismatch`. With one CM3-U3-50S5M free-running at 80 on the same hub, 240 MB/s was clean. See [usb3-vision.md](usb3-vision.md#sharing-a-usb-link). Verified 2026-11-23.
@@ -86,9 +86,9 @@ Other nodes worth knowing:
 - `DeviceClockFrequency`: 171,666,666 Hz, with `DeviceClockSelector = Sensor`.
 - `TestPattern`: `Off`, `ColorBar` or `White`.
 
-Event timestamps exist only for errors, dropped events, a test event and the UART. They don't exist for exposure or frame start. There is no chunk data.
+Event timestamps exist only for errors, dropped events, a test event and the UART. They don't exist for exposure or frame start. There is no chunk data, and the driver leaves chunk mode alone.
 
-**No on-camera processing.** None of the camera's 193 nodes is sharpening, gamma, a lookup table, denoising or edge enhancement, so frames come off the sensor without them. The CM3-U3-50S5M differs: it sharpens `Mono16` (spinnaker.md, On-camera processing). Verified: we read the camera's GenICam XML through Aravis (`4110091493`, 2026-11-16). IDS peak's producer should give the same description, but we haven't checked.
+**No on-camera processing.** None of the camera's 193 nodes is sharpening, gamma, a lookup table, denoising or edge enhancement, so frames come off the sensor without them. The [CM3-U3-50S5M](spinnaker.md) differs: it sharpens `Mono16` (see its On-camera processing section). Verified: we read the camera's GenICam XML through Aravis (`4110091493`, 2026-11-16). IDS peak's producer should give the same description, but we haven't checked.
 
 The processing-related nodes this camera does have:
 
@@ -108,7 +108,6 @@ The driver reports it as frame metadata `black_level` (source `"node"`): the `Bl
 - **Binning doesn't sum it.** With 2 × 2 binning, the median was still 511.
 - **There's no clamp node.** `BlackLevelAuto` reads `ContinuousWithOffset` and isn't writable, even with acquisition stopped. `BlackLevel` stays writable.
 - **No masked pixels.** A room-light frame at the shortest exposure has no edge rows or columns that differ from the rest.
-- **There is no chunk data** (see [Nodes](#nodes)). The driver leaves chunk mode alone, and frames report the settings. A frame in flight at an exposure change is dated by the driver's guess ([exposure.md](../cameras/exposure.md)).
 
 Verified 2026-12-08 (`4110091493`, Aravis, lens capped, alone on the link; probe `camera-processing_20261207`).
 
@@ -132,7 +131,7 @@ The camera has **no timestamp latch**, so the driver can't read the device clock
 
 The driver takes the offset between host and device time as the smallest gap between two times over the last 20 frames (`ARRIVAL_SAMPLES`). The first is the frame's arrival on the host (Aravis's system timestamp, taken when the frame's leader packet arrives). The second is its device timestamp. Verified:
 
-- Offset spread over 5 remeasurements was 1.8 ms in one run and 0.46 ms in another. With a latch, the CM3-U3-50S5M gets 2–30 µs.
+- Offset spread over 5 remeasurements was 1.8 ms in one run and 0.46 ms in another. With a latch, the [CM3-U3-50S5M](spinnaker.md) gets 2–30 µs.
 - Arrival minus stamp moved between +0.5 and −1.1 ms over 10 frames as the window settled, at 5 ms exposure.
 - So frame times relative to the device clock are good to about ±2 ms.
 
@@ -140,7 +139,7 @@ The driver takes the offset between host and device time as the smallest gap bet
 
 - The driver dates such frames by the **first software trigger fired after the leader arrived** (`metadata["timestamp_source"] = "trigger"`). That trigger is the one that exposed the frame. The timestamp is the host time just before the trigger, which is when the exposure begins, give or take the trigger latency.
 - If the camera ignores that trigger and the driver fires again, the ignored trigger dates the frame. It is early by the retry interval (exposure plus three turnarounds, about 0.4 s), but still after `not_before`.
-- Before the driver did this, arrival timing dated every triggered frame before its trigger. Each capture dropped its first frame as stale and fired again (about 660 ms a capture). The frame kept was dated about 270 ms before its exposure.
+- Arrival timing alone dated every triggered frame before its trigger. Each capture dropped its first frame as stale and fired again (about 660 ms a capture). The frame kept was dated about 270 ms before its exposure.
 - `TriggerSelector = ExposureStart` doesn't help: with it, the camera delivered frames without being triggered.
 
 **Free-running, the stamp also comes early, so timestamps are early.** Verified, 2026-10-22, Mono8 at the 162 MB/s limit:
@@ -169,7 +168,7 @@ The driver takes the offset between host and device time as the smallest gap bet
 
 ## Frame rate
 
-Verified 2026-11-04 with `arv-tool-0.8` on macOS and through the driver on Asahi Linux (reported from pgs-scan's PGS Spectral work).
+Verified 2026-11-04 (unless a bullet gives another date) with `arv-tool-0.8` on macOS and through the driver on Asahi Linux (reported from pgs-scan's PGS Spectral work).
 
 - **The camera slows itself down and stays slow.** IDS's node docs for `ExposureTime` and `AcquisitionFrameRate` say: "If you increase ExposureTime and its new value is not applicable with the value of AcquisitionFrameRate, the frame rate will be reduced automatically. If you decrease ExposureTime again, the frame rate stays low and must be manually increased to the desired value." Measured:
 
@@ -185,7 +184,7 @@ Verified 2026-11-04 with `arv-tool-0.8` on macOS and through the driver on Asahi
     - Open raised 4.99971 Hz to 7.987.
     - A 1.9 s exposure dropped it to 0.526.
     - Setting 0.1 s raised it back to 7.987, and `not_before` captures then took 0.25 s each.
-- **A fixed `frame_rate`.** The driver writes it instead, and it caps `exposure_time` at one period. A held rate allows an exposure of one period less 1.0 ms. The camera needs that much past the exposure per frame, which the driver learns from the rate it raises to. Until a long exposure has been seen, its estimate is conservative. The camera takes the rate write while acquiring.
+- **A fixed `frame_rate`.** With a fixed `frame_rate`, the driver writes that rate instead of raising `AcquisitionFrameRate` to its maximum, and it caps `exposure_time` at one period. A held rate allows an exposure of one period less 1.0 ms. The camera needs that much past the exposure per frame, which the driver learns from the rate it raises to. Until a long exposure has been seen, its estimate is conservative. The camera takes the rate write while acquiring.
 - **Writes that would cut the exposure are refused.** This covers a switch to `"Software"` over the triggered ceiling, or a throughput limit whose ceiling is lower. The driver undoes the write and raises `CommandRejected` (cm3-exposure_20261120; [exposure.md](../cameras/exposure.md)). Verified through Aravis by the timing contract and a hands-on preview check, 2026-11-24 to 2026-12-03.
 - **Exposure steps.** The camera keeps 0.1 ms as 95.1 µs, rounding to its exposure step. Over a 4× exposure step, it reads 3.77–3.86× the signal at every level tried, so it is slightly nonlinear (2026-11-24).
 - **The throughput limit trades frame rate against the longest exposure.** A full Mono8 frame is 19.6 MB, so 162 MB/s caps the camera at about 8 frames/s, not the datasheet's 14. With Mono10g40IDS:
@@ -226,7 +225,7 @@ Verified 2026-11-04 with `arv-tool-0.8` on macOS and through the driver on Asahi
 - **Opening.** With no timestamp latch, open times one complete frame to get a first offset, and later frames refine it. Through GenTL, which reports no arrival times, open skips that frame and sets no offset.
 - **Reading and writing one setting.** Verified (Aravis, 4110091493, median of 20 for `exposure_time`, 2026-11-05; `GenICamHardwareTests.test_time_to_read_and_write_one_setting`).
     - `settings()` takes about 35 ms.
-    - Each setting is now a descriptor that reads only its own nodes. `setting()` went from 35.1 to 3.3 ms, and `set_setting()` from 139.4 to 11.1 ms.
+    - Each setting is a descriptor that reads only its own nodes: `setting()` takes 3.3 ms and `set_setting()` 11.1 ms (35.1 and 139.4 ms when each read every node).
 
 ## Transport
 
@@ -241,13 +240,13 @@ Verified 2026-11-04 with `arv-tool-0.8` on macOS and through the driver on Asahi
 
 ### GenTL on Linux
 
-Setup: Fedora on an Apple Silicon Mac (Asahi Linux, arm64), IDS peak 26.06.2's `ids_u3vgentl.cti` (archive install), Python 3.14.8, genicam 1.6.0, 2026-10-22. [V for each point below, on this unit]
+Setup: Fedora on an Apple Silicon Mac (Asahi Linux, arm64), IDS peak 26.06.2's `ids_u3vgentl.cti` (archive install), Python 3.14.8, genicam 1.6.0, 2026-10-22. Verified for each point below, on this unit.
 
 - **Rerun with the hardware tests that allow for it: 17 passed, 7 skipped** (the timing checks, plus no `ExposureAuto`). 300 captures without `not_before` ran at 7.0 per second with no incomplete frames.
 - **Over USB 3 (5000M in `lsusb -t`), it works, untimed.** 12 of 23 hardware tests passed, 1 skipped.
     - Every failure was the driver refusing `not_before`, because through GenTL this camera's frames can't be timed (see [Transport](#transport)).
     - Captures without `not_before`, settings, pixel formats, the throughput limit, reopening and busy detection all worked.
-    - The hardware tests now skip timing checks for a camera that can't be timed, and check the refusal instead.
+    - The hardware tests skip timing checks for a camera that can't be timed, and check the refusal instead.
 - **Over USB 2 it fails badly.** The first runs went through a USB 2 A-to-C adapter. Aravis reported `USB 2.10 (Low bandwidth)`, and its stream completed none of 218 frames.
     - Through GenTL, only 6 of 23 tests passed.
     - The control channel fell out of step (`ListenFailed with 'Input/Output Error'`, `ListenUnexpected command id 0x4356`, `unexpected request id 100<>101`), grabs timed out, and finally the camera disappeared.
@@ -256,11 +255,11 @@ Setup: Fedora on an Apple Silicon Mac (Asahi Linux, arm64), IDS peak 26.06.2's `
 
 ### Aravis on Linux
 
-Setup: the same machine and link, Aravis 0.8 built from source. [V, 2026-10-22]
+Setup: the same machine and link, Aravis 0.8 built from source. Verified, 2026-10-22.
 
-With the driver in sync USB mode, as it then was everywhere, only discovery passed. Opening timed out: every frame arrived incomplete while the driver waited for one complete frame to time the camera's arrivals. `arv-camera-test-0.8` then showed the cause. In sync mode it reported six or more errors, while in async mode the camera streamed cleanly. The driver now uses async mode everywhere (on macOS since 2026-10-29).
+In sync USB mode, only discovery passed. Opening timed out: every frame arrived incomplete while the driver waited for one complete frame to time the camera's arrivals. `arv-camera-test-0.8` then showed the cause. In sync mode it reported six or more errors, while in async mode the camera streamed cleanly. The driver uses async mode everywhere (on macOS from 2026-10-29).
 
-Rerun in async mode: 22 of 23 hardware tests passed, 2 skipped (no `ExposureAuto`; the refusal test, since Aravis times this camera). [V for each point below]
+Rerun in async mode: 22 of 23 hardware tests passed, 2 skipped (no `ExposureAuto`; the refusal test, since Aravis times this camera). Verified for each point below.
 
 - The arrival-timed offset spread over 5 measurements was 0.99 ms.
 - The 20 triggered captures needed no second trigger. Exposures began 1.6–1.7 ms after the request (9.9 ms for the first, with the settle wait).
@@ -269,10 +268,9 @@ Rerun in async mode: 22 of 23 hardware tests passed, 2 skipped (no `ExposureAuto
 
 ## Last run
 
-
 2026-11-24, macOS (arm64), Python 3.12, Aravis 0.8.36, Mono8: the software-trigger ceiling checked through raw Aravis and by signal, as in [Frame rate](#frame-rate). The camera was left at 162 MB/s, 15 ms, trigger `"Off"`.
 
-2026-11-23, macOS (arm64), Python 3.12, Aravis 0.8.36, Mono8, with four CM3-U3-50S5M on the same hub: the exposure-integrity probe (`conductor/tracks/_archive/cm3-exposure_20261120/probe/`, runs `160416` and `160710`), as in [Frame rate](#frame-rate), [Software trigger](#software-trigger) and [Hazards](#hazards). The camera was left at 162 MB/s and 15 ms.
+2026-11-23, macOS (arm64), Python 3.12, Aravis 0.8.36, Mono8, with four [CM3-U3-50S5M](spinnaker.md) on the same hub: the exposure-integrity probe (the `cm3-exposure_20261120` probe in the repository history, runs `160416` and `160710`), as in [Frame rate](#frame-rate), [Software trigger](#software-trigger) and [Hazards](#hazards). The camera was left at 162 MB/s and 15 ms.
 
 2026-11-04, macOS 27 (arm64), Python 3.12.15, Aravis 0.8.36, Mono8 at 162 MB/s, through `AravisCamera` (a script, not the hardware tests): the frame-rate raise, as in [Frame rate](#frame-rate), and `gain` as 49 dB choices, each of which read back exactly; 6.0 dB was refused, and `el-devices genicam --gain 6` set 6.02 dB. `tests/test_aravis_hardware.py`: 24 passed, 2 skipped. The camera was left at 15 ms, 4.99971 Hz, factor 1, as found.
 

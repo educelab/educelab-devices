@@ -10,7 +10,7 @@ Facts marked **assumed** mostly come from `pgs-scan`'s spectral prototype (`Spec
 
 On the Z7 II:
 
-1. Set the mode dial to M so the camera accepts exposure writes ([Nikon Z7 II](#nikon-z7-ii)).
+1. Set the mode dial to M so the camera accepts exposure writes (assumed; [Nikon Z7 II](#nikon-z7-ii)).
 2. For focus control, set `focusmode` to `AF-S` and use a lens with a focus motor ([Focus drive](#focus-drive)).
 3. On macOS, kill `ptpcamerad` once, then open the camera straight away ([macOS: ptpcamerad](#macos-ptpcamerad)). Setup steps: [macOS](../setup/macos.md#gphoto2), [Fedora](../setup/fedora.md#gphoto2), [Ubuntu](../setup/ubuntu.md#gphoto2).
 4. Set `capturetarget` to `Memory card` if every file must survive ([Hazards](#hazards)).
@@ -29,10 +29,10 @@ Expect the first settings read to be slow ([Settings](#settings)). Expect live v
     them `None`.
 - The Z7 II pads its serial with zeros to 32 digits
     (`00000000000000000000000003057001`) and reports firmware `V1.62`. `open()` takes
-    0.13 s including both reads. **verified** (`gphoto2-hw-open-linux-1.log`), before the
-    vendor read below was added.
+    0.13 s including the serial and firmware reads. **verified**
+    (`gphoto2-hw-open-linux-1.log`; the vendor read below wasn't made yet).
 - `vendor` comes from the `manufacturer` widget, read the same way at `open()`, so
-    `open()` now makes three reads. libgphoto2's PTP driver fills it from the camera's
+    `open()` makes three reads. libgphoto2's PTP driver fills it from the camera's
     device info. `discover()` can't report it, because libgphoto2's camera list has no
     vendor.
 - The Z7 II reports `Nikon Corporation`. Each identity read took about 1 ms, and `open()`
@@ -64,8 +64,8 @@ leave it out. Then it runs whichever checks you ask for:
 - `--exposure SECONDS` sets the nearest shutter speed.
 - `--capture DIR` captures once and saves every file under the camera's names. It creates
     `DIR` if needed and refuses to overwrite.
-- `--preview [FRAMES]` previews. It takes `--region X,Y,W,H` and `--max-size PIXELS`, and
-    prints the region and size the camera applied and the frame rate.
+- `--preview [FRAMES]` previews. It takes `--region X,Y,W,H` and `--max-size PIXELS`, and `--min-size PIXELS` (the
+    fewest pixels on the longest side), and prints the region and size the camera applied and the frame rate.
 - `--focus-steps N` moves focus, and reports a limit if it hits one.
 
 Add `-v` (`el-devices -v dslr …`) to log libgphoto2's traffic.
@@ -217,8 +217,8 @@ after another take longer: 3.6–3.7 s, over 10 in a row (body `…03059822`, 20
     trip, which costs a full read first.
 - **Write timing on the Z7 II.** It supports single-widget access. **verified**.
     `set_setting()` takes 0.19–0.27 s for `exposure_time` and 0.02–0.20 s for `iso`, each
-    moving one choice and back, 20 writes each. **verified** (same log). Before single-setting
-    reads, each `set_setting()` also did a full read to validate, so it cost at least 2.8 s.
+    moving one choice and back, 20 writes each. **verified** (same log). A `set_setting()` that also
+    read the whole tree to validate would cost at least 2.8 s.
 - **Canonical settings** are read from these widgets, taking the first one the camera
     has, and replace them in the list:
 
@@ -285,7 +285,7 @@ raw PTP property). `stop_preview()` and `close()` turn live view off again.
 passed, and stamps it with the time it arrived.
 
 The widget names come from the prototype. The Z7 II has `viewfinder`. **verified**. The
-driver no longer turns continuous AF off; that is the caller's setting.
+driver leaves continuous AF to the caller's setting.
 
 On the Z7 II (`Nikon Z7_2`), preview also drives the zoom, using the geometry measured
 later in this section:
@@ -297,8 +297,7 @@ later in this section:
     for a region the `2048` crop can't hold. The driver never picks a level that holds only
     part of the region, even though it would be sharper: a preview shows what was asked for.
     So a region wider than 0.25 of the FX width is cut from the unzoomed image, and one 0.33
-    wide is 338 pixels across. For a short while (2026-11-12) the driver zoomed such regions
-    and showed their middle; the maintainer ruled that out.
+    wide is 338 pixels across.
 - **Centre:** `changeafarea`, set to the region's centre in pixels of the image area. The
     driver writes it after live view is running, and again with every zoom change. A new
     zoom level gets two writes (see Z7 II zoom geometry, later in this section).
@@ -317,14 +316,14 @@ later in this section:
     about that long (0.46 s measured; 0.8 s when the zoom level changes too).
 - **Starting and stopping:** `start_preview()` probes the widgets it needs by name, and
     `stop_preview()` writes one widget at a time. Neither reads the whole config tree. A
-    start takes 0.95–1.1 s, the first in a session included, and a stop 0.6 s. Before, a
-    start that read the tree took 4.0 s, and a stop that wrote two widgets in one call took
-    3.6 s, since that reads the tree first. **verified**. On a camera driver without
+    start takes 0.95–1.1 s, the first in a session included, and a stop 0.6 s. Reading the
+    tree would make a start take 4.0 s, and a stop that wrote two widgets in one call 3.6 s,
+    since that reads the tree first. **verified**. On a camera driver without
     single-widget reads, the probe reads the tree once.
 - **Restore:** `stop_preview()` and `close()` put `liveviewsize` and `liveviewzoomarea`
     back as found. Both read as read-only settings on this body.
 - **Resolution:** full resolution is only available zoomed. `1024` at `XGA` is about one
-    image pixel per sensor pixel. The whole image area is at most 1024 px wide.
+    image pixel per sensor pixel (**assumed**, from the frame sizes). The whole image area is at most 1024 px wide.
 
 Checked on the camera (2026-11-10, macOS). **verified**:
 
@@ -333,7 +332,8 @@ Checked on the camera (2026-11-10, macOS). **verified**:
     frame.
 - In DX it was within 0.006, and within 0.01 for the 0.05 regions. For those, the match
     itself varied by that much between runs.
-- The hardware tests also passed in DX, 5:4 and 1:1, with more regions skipped.
+- The hardware tests, run on the camera, also passed in DX, 5:4 and 1:1, with more regions
+    skipped.
 - In FX, the hardware tests found each zoomed frame within 1 pixel of an unzoomed XGA
     frame (0.0015 of it) of its reported region, at zooms `2048`, `1024` and `512`. That
     includes a region against the top edge. Regions over plain wall or repeating mesh
@@ -342,8 +342,7 @@ Checked on the camera (2026-11-10, macOS). **verified**:
     worked after a zoomed preview.
 - A preview asked for with `not_before` after a focus step came back stamped after it.
 
-The driver's tests check DX, 5:4 and 1:1 against the Image areas measurements below, not
-against the camera.
+The driver's tests check DX, 5:4 and 1:1 against the Image areas measurements below.
 
 Other bodies, and a Z7 II without `imagesize`, keep their live-view settings writable
 and are cropped on the host.
@@ -364,8 +363,8 @@ image area). Over USB, it shows only as the sizes `imagesize` and `rawimagesize`
 
 - Unzoomed live view shows the image area, fitted in a 4:3 box (1024 × 768 at `XGA`).
 - A zoomed frame is always 1024 × 680 at `XGA`. The crop is always `liveviewzoomarea`
-    sensor pixels wide at 3:2, whatever the area's shape: `2048` covered 0.246 of the full
-    sensor's width and height in every area.
+    sensor pixels wide at 3:2, whatever the area's shape: `2048` covered about 0.25 of the full
+    sensor's width and height in every area (0.246 measured; 2048 / 8256 is 0.248).
 - `changeafarea` counts pixels **from the image area's top-left corner**, not the
     sensor's. `2064x1376` centred the crop at (0.25, 0.25) of the full sensor in FX,
     (0.42, 0.42) in DX, (0.33, 0.25) in 5:4 and (0.42, 0.25) in 1:1.
@@ -409,8 +408,7 @@ More live-view behavior:
 
     `liveviewzoomarea` (`0`, `512`, `1024`, `2048`) magnifies without changing the frame
     size. `0` is the whole sensor, `512` the tightest crop, `2048` the loosest. Score a
-    zoomed XGA frame for sharpness. **verified**. The first preview after `open()` takes
-    4–7 s, including a settings read and live-view start.
+    zoomed XGA frame for sharpness. **verified**.
 - **Z7 II zoom geometry** (macOS, 2026-11-10, `z7_live_view.py afmap` and
     `z7_afmap_match.py`, which finds each zoomed XGA frame in a full-sensor XGA frame by
     template matching). **verified** unless marked:
@@ -418,7 +416,7 @@ More live-view behavior:
         `2048` showed 0.248 of the sensor's width and height (2048 / 8256), `1024` 0.124,
         `512` 0.062.
     - So at XGA (1024 px wide), `1024` is about one frame pixel per sensor pixel, `2048`
-        halves, and `512` upsamples by 2. That one-to-one at `1024` is **inferred** from the
+        halves, and `512` upsamples by 2. That one-to-one at `1024` is **assumed**, from the
         sizes, not measured.
     - **`changeafarea` sets the crop's centre**, as `"<x>x<y>"` in pixels of the image
         area (8256 × 5504 in FX, where this was measured; see Image areas in this section).
@@ -528,11 +526,11 @@ Z 24–120 mm f/4 (`dslr-focus-linux-3.log`, `gphoto2-hw-linux-3.log`).
     writes chunks as large as the widget's range allows until it hits the end stop. It gives
     up after `FOCUS_LIMIT_MAX_STEPS` (1,000,000).
 - **Step size**: on the Z7 II with the 24–120 mm, near to far is about 57,000 steps
-    (57 moves of 1000). **verified**
-    - 57 moves take 42 s, about 0.15 s per move plus the 0.6 s settle wait.
-    - Driving to the near stop takes 1.4–4.4 s.
+    (57 moves of 1000).
+    - 57 moves take 42 s, about 0.15 s per move plus the 0.6 s settle wait. **verified** (the 57,000 steps above rest on this count).
+    - Driving to the near stop takes 1.4–4.4 s. **verified**
     - A 30-point sweep from far to near gave a smooth sharpness curve (variance of the
-        Laplacian) with one peak, so steps look consistent within a direction.
+        Laplacian) with one peak. **verified**. So steps look consistent within a direction.
     - Whether steps match in both directions (no backlash) is **unknown**.
     - The a6300's range was never measured.
 - **The camera must be in AF.** With `focusmode` at `Manual` (or the lens switched to M),
@@ -601,10 +599,17 @@ The lab's reference body.
 - Whether files reach the card with `capturetarget` at `Memory card`.
 - Whether the focus settle time is needed on the Z7 II, and whether focus steps match in
     both directions.
-- Whether live-view frames 15–21 ms apart are new frames or repeats.
+- Whether `viewfinder=0` stops the sensor (heat, power).
+- Whether a change made on the body shows up in the next single-setting read.
+- Whether a preview requested during the focus settle wait shows the old lens position.
+- Whether other bodies return `-113` for failures other than a focus end stop.
 - Whether the Z7 II needs the keep-alive, and how many failed pings an unplug produces.
 
 ## Hardware runs
+
+### 2026-11-12
+
+The driver zoomed regions wider than 0.25 of the FX width and showed their middle for a short while; the maintainer ruled that out, and the driver now crops such regions from the unzoomed image on the host.
 
 ### 2026-11-10, macOS
 

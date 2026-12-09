@@ -1,20 +1,19 @@
 # Basics
 
-What every device has in common, whatever its hardware: how to open and close one, how calls block and share threads, what errors and events mean, and what the library leaves to you. The pages for each kind of device ([cameras](cameras/index.md), [lights](lights.md), [stages](stages.md), [hubs](hubs.md) and [printers](printers.md)) build on this one. The hardware notes cover each model, and the [ADRs](adr/README.md) the reasons behind the design.
+This page covers what every device has in common, whatever its hardware: how to open and close one, how calls block and share threads, what errors and events mean, and what the library leaves to you. Read it once after [Get started](get-started/index.md), then come back as a reference. The pages for each kind of device ([cameras](cameras/index.md), [lights](lights.md), [stages](stages.md), [hubs](hubs.md) and [printers](printers.md)) build on it. The hardware notes cover each model, and the [ADRs](adr/README.md) (architecture decision records) give the reasons behind the design.
 
-The short version: a device is a blocking, thread-safe handle on a piece of hardware that remembers only what it learned since `open()`. Most of what follows comes from that.
+The short version: a device is a blocking, thread-safe handle on a piece of hardware. It remembers only what it learned since `open()`. Most of what follows comes from that.
 
 ## Facts that shape every call
 
 1. **Every method blocks until the hardware is done.** For a stage move, "done" means
-   the stage has arrived. There are no futures, coroutines, or Qt signals (ADR 0001). A
-   consumer that needs a responsive UI calls devices from a worker thread.
+   the stage has arrived. There are no futures, coroutines, or Qt signals (ADR 0001). An application that needs a responsive UI calls devices from a worker thread.
 2. **One call at a time per device.** Each device has a lock, and public methods take it,
    so calls from different threads run one after another instead of interleaving. The
    exceptions are `Stage.stop()` and `Stage.position()` ([Threading](#threading)).
 3. **Devices persist nothing.** No cached addresses, origins, or settings files. A device
    forgets everything it learned (homing, focus position) when it closes. If you want
-   something remembered, your application owns that, along with the hazard of it going
+   something remembered, your application owns that, along with the risk of it going
    stale.
 4. **Roles, not vendors.** Code against `Camera`, `Light`, `Stage`, `Hub`, `FocusDrive`, or `Printer`.
    One device can offer several roles. A driver either implements them in one class or
@@ -49,7 +48,7 @@ with SimulatedLight() as light:
 
 Both forms are supported on purpose. A long-lived worker that connects on one event and
 disconnects on another can't use a `with` block, so `open()` and `close()` are public and
-**idempotent**. Calling `open()` on an open device does nothing, and so does `close()` on a
+**idempotent**: calling `open()` on an open device does nothing, and neither does `close()` on a
 closed one. A closed device can be opened again.
 
 - **Constructors never touch hardware.** You can build devices from a config file, pass
@@ -87,7 +86,7 @@ partway, so read `position()` before assuming where the stage is.
 ## Threading
 
 Public methods are thread-safe and serialized by a per-device reentrant lock. Two threads
-can share a device safely. They just take turns.
+can share a device safely. They take turns.
 
 Two `Stage` methods don't take the lock, because they have to work *during* a move:
 
@@ -98,6 +97,45 @@ Two `Stage` methods don't take the lock, because they have to work *during* a mo
 
 A driver may run its own threads or a private asyncio loop (e.g. for BLE). They never
 appear in the public API.
+
+## Settings
+
+Camera settings and a stage's `speed()` are `Setting`s. A `Setting` says what it accepts:
+
+- `choices`: only these values (e.g. a DSLR's shutter speeds, as seconds).
+- `minimum` and `maximum`: any value in range, when there are no choices.
+- `step`: the hardware takes only `minimum + k * step` and rounds anything else itself.
+
+A value is stored as the setting's own type, so an int written to a float setting such as
+`exposure_time` reads back as a float.
+
+A setting's `value` is `None` while the device is in a state the setting can't express as a
+value, such as a DSLR at Bulb (`exposure_time`) or Auto ISO (`iso`). The setting is still
+listed with what it accepts, and writing one of those values leaves that state. Code that
+reads `.value` must handle `None`.
+
+A setting with `accepts_auto` also takes `AUTO` (`educelab.devices.settings`, exported by
+`educelab.devices.cameras`): the library chooses the value, as that setting documents,
+and the setting reads `AUTO` while it does. It isn't an alias for a camera's own auto
+mode. GenICam cameras' `frame_rate` is the first.
+
+Code that searches for a value, like automatic exposure calibration, should use
+`setting.nearest(value)` to get one the camera will keep exactly. It picks the closest
+allowed value, breaking ties toward the lower one. `direction="down"` picks the largest
+allowed value not above `value`, and `direction="up"` the smallest not below it. A value
+outside the allowed range gives the closest allowed value at that end of the range.
+With `strict=True`, a value more than half a step past either end raises `ValueError`
+instead, for rounding a value someone typed without quietly replacing one far off.
+
+A `Setting` is a snapshot. What one setting accepts can depend on others (maximum exposure
+on frame rate, shutter speeds on the exposure mode), so read it again after changing
+anything else.
+
+## Units and numbers
+
+Every device uses the same units: seconds for time, millimetres for linear axes, degrees for rotary axes, and fractions from 0.0 to 1.0 for light levels. Cameras have canonical settings with their own units ([Cameras](cameras/index.md#settings)).
+
+Numeric arguments can be Python numbers or numpy scalars (e.g. values from `np.linspace`).
 
 ## Errors
 
@@ -175,8 +213,9 @@ or run `el-devices -v <command>`.
 
 ## What the library deliberately doesn't do
 
-Each of these is a decision, not an omission. If you need the behavior, it belongs in your
-code.
+Each of these is a decision, not an omission. If you need the behavior, put it in your
+code. The docs call code that uses the library a *consumer*: your script, your
+application, or a framework wrapper around the devices.
 
 | Not done | Why, and where it goes instead |
 |---|---|
@@ -190,45 +229,10 @@ code.
 | Offer framework wrappers | Qt or asyncio wrappers live in consumers until two of them need the same one (ADR 0001) |
 | Lay out or convert images for printing | Printers take finished images of the kinds they list (ADR 0010). Draw text and QR codes, and threshold or dither, in your code, where you can see the result |
 
-## Settings
-
-Camera settings and a stage's `speed()` are `Setting`s. A `Setting` says what it accepts:
-
-- `choices`: only these values (e.g. a DSLR's shutter speeds, as seconds).
-- `minimum` and `maximum`: any value in range, when there are no choices.
-- `step`: the hardware takes only `minimum + k * step` and rounds anything else itself.
-
-A value is stored as the setting's own type, so an int written to a float setting such as
-`exposure_time` reads back as a float.
-
-A setting's `value` is `None` while the device is in a state the setting can't express as a
-value, such as a DSLR at Bulb (`exposure_time`) or Auto ISO (`iso`). The setting is still
-listed with what it accepts, and writing one of those values leaves that state. Code that
-reads `.value` must handle `None`.
-
-A setting with `accepts_auto` also takes `AUTO` (`educelab.devices.settings`, exported by
-`educelab.devices.cameras`): the library chooses the value, as that setting documents,
-and the setting reads `AUTO` while it does. It isn't an alias for a camera's own auto
-mode. GenICam cameras' `frame_rate` is the first.
-
-Code that searches for a value, like automatic exposure calibration, should use
-`setting.nearest(value)` to get one the camera will keep exactly. It picks the closest
-allowed value, breaking ties toward the lower one. `direction="down"` picks the largest
-allowed value not above `value`, and `direction="up"` the smallest not below it. A value
-outside the allowed range gives the closest allowed value at that end of the range.
-With `strict=True`, a value more than half a step past either end raises `ValueError`
-instead, for rounding a value someone typed without quietly replacing one far off.
-
-A `Setting` is a snapshot. What one setting accepts can depend on others (maximum exposure
-on frame rate, shutter speeds on the exposure mode), so read it again after changing
-anything else.
-
-## Units and numbers
-
-Every device uses the same units: seconds for time, millimetres for linear axes, degrees for rotary axes, and fractions from 0.0 to 1.0 for light levels. Cameras have canonical settings with their own units ([Cameras](cameras/index.md#settings)).
-
-Numeric arguments can be Python numbers or numpy scalars (e.g. values from `np.linspace`).
-
 ## Without hardware
 
 Every kind of device has a simulated one that behaves like the real thing, so you can write and test code away from a rig: see [Simulated devices](developers/simulated.md). `el-devices simulate` runs each through a few operations, which is a quick way to check an install.
+
+## Next steps
+
+Pick the page for your device: [Cameras](cameras/index.md), [Lights](lights.md), [Stages](stages.md), [Hubs](hubs.md) or [Printers](printers.md). To get a machine ready first, see [Setup](setup/index.md).

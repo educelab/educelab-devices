@@ -1,12 +1,12 @@
 # Get started
 
-This tutorial needs no hardware and takes about ten minutes. You'll install the package, then use simulated devices the same way you would real ones on a rig: take a picture, turn on a light, and turn a stage.
+This tutorial needs no hardware and takes about ten minutes. You'll install the package, then use simulated devices the way you would use real ones on a rig: take a picture, turn on a light, and turn a stage.
 
 You need Python 3.11 or newer.
 
 ## 1. Install the package
 
-Make a virtual environment and install educelab-devices. Simulated devices need no extras:
+Make a virtual environment and install `educelab-devices`. Simulated devices need no extras:
 
 ```bash
 python3 -m venv .venv
@@ -20,7 +20,7 @@ Check the install:
 el-devices simulate
 ```
 
-You should see each simulated device report what it did, ending with the printer's `printed 2 images`.
+Each simulated device reports what it did. The last line is the printer's `printed 2 images`.
 
 ## 2. Take a picture
 
@@ -34,7 +34,7 @@ with SimulatedCamera() as camera:
 print(frame.pixels.shape, frame.pixel_format)  # (480, 640) Mono8
 ```
 
-The `with` block opens the camera and closes it at the end, even if something fails. `capture_frame()` waits for the picture and returns it, with the image as a numpy array in `frame.pixels`.
+The `with` block opens the camera and closes it at the end, even if something fails. `capture_frame()` waits for the picture and returns a frame. The image is a numpy array in `frame.pixels`.
 
 ## 3. Light it and turn it
 
@@ -57,13 +57,15 @@ with SimulatedCamera() as camera, SimulatedLight() as light, SimulatedStage() as
 print(len(frames))  # 4
 ```
 
-Every call waits until the device has finished, so the code reads in the order things happen. The simulated devices take real time, like the hardware: a move takes as long as the stage needs, and a capture as long as its exposure.
+Every call waits until the device has finished, so the code reads in the order things happen. Simulated devices take real time, like the hardware: a move lasts as long as the stage needs, and a capture as long as its exposure.
 
 ## 4. Use your own hardware
 
-To run the same code on a rig, swap each simulated device for its driver, such as `AravisCamera("<serial number>")` for the camera:
+To run the same code on a rig, replace each simulated device with its driver, such as `AravisCamera("<serial number>")` for the camera:
 
 1. Set up the machine for your devices: [Setup](../setup/index.md).
 2. Find the driver for each device on its page: [Cameras](../cameras/index.md), [Lights](../lights.md), [Stages](../stages.md), [Hubs](../hubs.md), [Printers](../printers.md).
 
-Then read [Basics](../basics.md): what every device does when it opens and closes, how calls block and share threads, and what each error means.
+## Next steps
+
+Read [Basics](../basics.md). It covers what every device does when it opens and closes, how calls block and share threads, and what each error means.

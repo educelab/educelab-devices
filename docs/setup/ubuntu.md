@@ -1,8 +1,9 @@
 # Ubuntu LTS
 
-This page is for Ubuntu 24.04 LTS, on x86_64 or arm64. Steps that differ on 22.04 say so.
+!!! warning "Not yet verified"
+    Nobody has followed this page end to end on a fresh machine yet. It's written from vendor documentation and the lab's Fedora runs, without a run on Ubuntu, so a step may be missing or wrong. If one fails, say so on [#73](https://github.com/educelab/educelab-devices/issues/73).
 
-**Nothing on this page has been tried on a lab machine yet.** It's written from vendor documentation and the lab's Fedora runs.
+This page is for Ubuntu 24.04 LTS, on x86_64 or arm64. Steps that differ on 22.04 say so.
 
 ## Before you start {#before-you-start}
 

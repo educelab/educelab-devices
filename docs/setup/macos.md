@@ -1,5 +1,8 @@
 # macOS (Apple Silicon)
 
+!!! warning "Not yet verified"
+    Nobody has followed this page end to end on a fresh machine yet. It's written from the lab's runs on this platform and vendor documentation, so a step may be missing or wrong. If one fails, say so on [#71](https://github.com/educelab/educelab-devices/issues/71).
+
 This page is for Apple Silicon Macs. Intel Macs aren't supported: Spinnaker 4 and genicam have no Intel builds.
 
 ## Before you start {#before-you-start}

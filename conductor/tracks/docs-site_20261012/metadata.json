@@ -4,14 +4,14 @@
   "type": "feature",
   "status": "in_progress",
   "created": "2026-10-12T00:00:00Z",
-  "updated": "2026-12-08T00:00:00Z",
+  "updated": "2026-12-09T00:00:00Z",
   "phases": {
     "total": 7,
-    "completed": 1
+    "completed": 2
   },
   "tasks": {
     "total": 30,
-    "completed": 24
+    "completed": 28
   },
   "current_phase": 5,
   "current_task": "owed-to-maintainer",
@@ -29,6 +29,8 @@
     "f43dde3: Point the README, guide and CLAUDE.md at the setup guides (docs-site_20261012)",
     "5a25dd4: Add the MkDocs site: config, home page and API reference (docs-site_20261012)",
     "ef8bb8a: Build the docs strictly on PRs and deploy them to Pages from main (docs-site_20261012)",
-    "93f5ad9: Link the docs site and document its commands; fix links outside docs/ (docs-site_20261012)"
+    "93f5ad9: Link the docs site and document its commands; fix links outside docs/ (docs-site_20261012)",
+    "397f04c: Build the docs site with Zensical instead of Material for MkDocs (docs-site_20261012)",
+    "466f4b8: Use Zensical's modern variant for the docs site (docs-site_20261012)"
   ]
 }

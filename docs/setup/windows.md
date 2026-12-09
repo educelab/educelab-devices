@@ -1,5 +1,8 @@
 # Windows 10/11
 
+!!! warning "Not yet verified"
+    Nobody has followed this page end to end on a fresh machine yet. It's written from the lab's runs on this platform and vendor documentation, so a step may be missing or wrong. If one fails, say so on [#74](https://github.com/educelab/educelab-devices/issues/74).
+
 This page is for 64-bit Windows 10 and 11. The lab's Windows rig runs Windows 11.
 
 Three backends don't work on Windows:

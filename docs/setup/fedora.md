@@ -1,5 +1,8 @@
 # Fedora (x86_64 and Asahi arm64)
 
+!!! warning "Not yet verified"
+    Nobody has followed this page end to end on a fresh machine yet. It's written from the lab's runs on this platform and vendor documentation, so a step may be missing or wrong. If one fails, say so on [#72](https://github.com/educelab/educelab-devices/issues/72).
+
 This page covers Fedora Workstation on x86_64, and Fedora Asahi Remix on Apple Silicon (arm64). The steps are the same on both unless a step says otherwise. Most of the lab's Linux runs were on Asahi.
 
 ## Before you start {#before-you-start}

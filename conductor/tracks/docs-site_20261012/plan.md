@@ -24,7 +24,6 @@ First the setup steps scattered through the docs are collected into one inventor
   - `conductor/workflow.md`, a new step at the end of "Branches and pull requests":
     > Before the track's PR is opened, and again before it merges, review the docs site as `CLAUDE.md` ("Docs site") describes.
 - **Phase 4:** review the guides (`docs/setup/`), and the hardware docs' moved sections.
-- **Phase 5:** walk through each guide on a machine without that setup (Tasks 5.1–5.4); each run puts a date in the matrix.
 - **Phase 6:** review the site with `zensical serve`.
 - **Task 7.2:** enable GitHub Pages with the Actions source (Settings > Pages). The README link is dead until then.
 - **Phase 3, the same Linux machine, before the Phase 2 run:**
@@ -148,18 +147,20 @@ Collect every setup step that exists today and settle the spec's open questions.
 
 ## Phase 5: Platform walkthroughs
 
-Manual, with the maintainer at each machine. Each run follows a guide end to end on a machine without that setup, ends with `el-devices setup check` clean and each backend's `el-devices` check passing, and puts a last-checked date in the matrix. Problems found are fixed in the guide, or in `setup check` when it missed them.
+Manual, at each machine. Each run follows a guide end to end on a machine without that setup, ends with `el-devices setup check` clean and each backend's `el-devices` check passing, and puts a last-checked date in the matrix. Problems found are fixed in the guide, or in `setup check` when it missed them.
 
 ### Tasks
 
-- [ ] Task 5.1: Walk through the macOS arm64 guide.
-- [ ] Task 5.2: Walk through the Fedora guide (x86_64 and/or Asahi arm64).
-- [ ] Task 5.3: Walk through the Ubuntu LTS guide.
-- [ ] Task 5.4: Walk through the Windows 10/11 guide.
+- [x] Task 5.1: Walk through the macOS arm64 guide. Moved to #71.
+- [x] Task 5.2: Walk through the Fedora guide (x86_64 and/or Asahi arm64). Moved to #72.
+- [x] Task 5.3: Walk through the Ubuntu LTS guide. Moved to #73.
+- [x] Task 5.4: Walk through the Windows 10/11 guide. Moved to #74.
 
 ### Verification
 
-- [ ] Every row of the matrix has a last-checked date or is marked unchecked, with the reason.
+- [x] Every row of the matrix has a last-checked date or is marked unchecked, with the reason.
+
+The maintainer handed the walkthroughs to a student (2026-12-09), so they don't hold this track open. Each guide opens with a "Not yet verified" banner linking its issue (#71 macOS, #72 Fedora, #73 Ubuntu, #74 Windows). The student follows the page, fixes it, dates the matrix, removes the banner, and opens a PR that closes the issue.
 
 ## Phase 6: Site
 

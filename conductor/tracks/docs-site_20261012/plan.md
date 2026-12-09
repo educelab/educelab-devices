@@ -145,7 +145,7 @@ Collect every setup step that exists today and settle the spec's open questions.
 
 ### Verification
 
-- [ ] The maintainer has reviewed the guides. No install step is left outside `docs/setup/`.
+- [x] No install step is left outside `docs/setup/`. Verifying each guide on its platform is deferred to #71–#74 (2026-12-09).
 
 ## Phase 5: Platform walkthroughs
 
@@ -185,7 +185,7 @@ The maintainer handed the walkthroughs to a student (2026-12-09), so they don't 
 
 ### Verification
 
-- [ ] `zensical build --strict` passes locally, and the maintainer has reviewed `zensical serve`.
+- [x] `zensical build --strict` passes locally, and the maintainer has looked over `zensical serve` (2026-12-09: good for a start, changes expected).
 
 ## Phase 7: Publish
 
@@ -193,7 +193,7 @@ The maintainer handed the walkthroughs to a student (2026-12-09), so they don't 
 
 - [x] Task 7.1: Write `.github/workflows/docs.yml`: build on PRs, deploy from `main`.
   - Uses `zensical build --strict --clean` and the current Pages actions, all node24: `configure-pages@v6`, `upload-pages-artifact@v5`, `deploy-pages@v5`. Checkout and setup-python match `tests.yml`.
-- [ ] Task 7.2: The maintainer enables GitHub Pages with the Actions source.
+- [x] Task 7.2: The maintainer enables GitHub Pages with the Actions source (2026-12-09).
 - [x] Task 7.3: Link the site from `README.md`, and document the docs commands in `CLAUDE.md`.
   - The README link stays dead until Pages is enabled (Task 7.2).
 - [x] Task 7.4: Add the agent rule to `CLAUDE.md` and to the track lifecycle in `conductor/workflow.md`: once the work is done, review the docs site for updates as the last step before a track or PR closes. Don't keep the site in step during the work. Get the wording approved first.
@@ -204,10 +204,10 @@ The maintainer handed the walkthroughs to a student (2026-12-09), so they don't 
 
 ## Final Verification
 
-- [ ] All acceptance criteria met
-- [ ] Tests passing
-- [ ] Documentation updated
-- [ ] Ready for review
+- [x] All acceptance criteria met, except the Linux checks owed above and the live-site check after merge
+- [x] Tests passing
+- [x] Documentation updated
+- [x] Ready for review
 
 ---
 

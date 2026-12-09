@@ -1,7 +1,7 @@
 """PT-1950/1960 tests against a real printer: ``pytest -m hardware tests/test_ptouch_hardware.py``.
 
 Uses the one printer attached, or ``PTOUCH_SERIAL_NUMBER`` to pick one. Load
-tape first; a run prints six strips, about 25 cm of tape. The no-media test is
+tape first; a run prints seven strips, about 30 cm of tape. The no-media test is
 skipped, since it would need the cassette taken out mid-run.
 """
 

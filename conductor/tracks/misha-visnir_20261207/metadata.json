@@ -4,7 +4,7 @@
   "type": "feature",
   "status": "in_progress",
   "created": "2026-12-07T00:00:00Z",
-  "updated": "2026-12-08T00:00:00Z",
+  "updated": "2026-12-09T00:00:00Z",
   "phases": {
     "total": 4,
     "completed": 3
@@ -28,6 +28,7 @@
     "5f81b1d: Run the MISHA hardware tests on either LED set (misha-visnir_20261207)",
     "d431613: Document the MISHA LED sets in the hardware doc (misha-visnir_20261207)",
     "3028b4f: List the VIS-NIR MISHA in the README (misha-visnir_20261207)",
-    "df7b5c1: Record ADR 0011: MISHA LED sets share a firmware and differ by driver class (misha-visnir_20261207)"
+    "df7b5c1: Record ADR 0011: MISHA LED sets share a firmware and differ by driver class (misha-visnir_20261207)",
+    "ee18cbe: Tell the MISHA LED sets apart by one rule everywhere (misha-visnir_20261207)"
   ]
 }

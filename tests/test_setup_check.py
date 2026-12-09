@@ -159,7 +159,7 @@ def test_backends_that_windows_lacks_are_not_supported(tmp_path, backend, reason
 # --- Aravis ------------------------------------------------------------------
 
 
-def _fake_gi(machine, *, typelib=True, library=True):
+def _fake_gi(machine, *, typelib=True, library=True, versions=True):
     def require_version(namespace, version):
         if not typelib:
             raise ValueError(f"Namespace {namespace} not available")
@@ -168,12 +168,16 @@ def _fake_gi(machine, *, typelib=True, library=True):
         "gi", __version__="3.58.1", require_version=require_version
     )
     if library:
-        machine.import_module.module(
-            "gi.repository.Aravis",
-            get_major_version=lambda: 0,
-            get_minor_version=lambda: 8,
-            get_micro_version=lambda: 36,
+        getters = (
+            {
+                "get_major_version": lambda: 0,
+                "get_minor_version": lambda: 8,
+                "get_micro_version": lambda: 36,
+            }
+            if versions
+            else {}
         )
+        machine.import_module.module("gi.repository.Aravis", **getters)
     else:
         machine.import_module.modules["gi.repository.Aravis"] = ImportError(
             "libaravis-0.8.so.0: cannot open shared object file"
@@ -186,6 +190,15 @@ def test_aravis_ready(linux):
     assert report.state is _checks.State.READY
     assert "Aravis 0.8.36" in _texts(report.findings, ok=True)
     assert "PyGObject 3.58.1" in _texts(report.findings, ok=True)
+
+
+def test_aravis_without_version_functions_is_still_ready(linux):
+    _fake_gi(linux, versions=False)
+    report = _checks.check_backend(linux, "aravis")
+    assert report.state is _checks.State.READY
+    assert "Aravis (the typelib doesn't report its version)" in _texts(
+        report.findings, ok=True
+    )
 
 
 def test_aravis_missing_typelib_names_gi_typelib_path(linux):

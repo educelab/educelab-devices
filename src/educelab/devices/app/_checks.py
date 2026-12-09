@@ -230,11 +230,14 @@ def check_aravis(machine: Machine) -> Report:
     except (ImportError, OSError) as exc:
         report.problem(f"the Aravis library didn't load: {exc}", fix)
         return report
-    version = ".".join(
-        str(getattr(aravis, f"get_{part}_version")())
+    getters = [
+        getattr(aravis, f"get_{part}_version", None)
         for part in ("major", "minor", "micro")
-    )
-    report.ok(f"Aravis {version}")
+    ]
+    if all(getters):
+        report.ok("Aravis " + ".".join(str(get()) for get in getters))
+    else:
+        report.ok("Aravis (the typelib doesn't report its version)")
     return report
 
 

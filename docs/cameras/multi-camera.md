@@ -8,14 +8,14 @@ Cameras on one hub share its upstream link, about 400 MB/s for USB 3 on the lab 
 free-running camera sends every frame whether or not anyone captures. Cap each
 camera's `throughput_limit` so the caps add up to about 400 MB/s per link: 80 MB/s each
 for five CM3-U3-50S5Ms. The measurements, and how far to go either way, are in
-[usb3-vision.md](../hardware/usb3-vision.md#sharing-a-usb-link).
+[USB3 Vision, Sharing a USB link](../hardware/usb3-vision.md#sharing-a-usb-link).
 
 - **Set the limit after `pixel_format`.** A CM3 resets its limit to the new format's
   maximum on a format change.
 - **Set limits up front, or while exposures are short.** Lowering a CM3's limit silences
   it for up to about 40 frame periods: over a minute at a 2 s exposure and the minimum
   limit. A capture that times out in that time raises `DeviceTimeout` naming the write
-  ([spinnaker.md](../hardware/spinnaker.md#hazards)).
+  ([Spinnaker cameras, Hazards](../hardware/spinnaker.md#hazards)).
 - **The IDS doesn't fit an 80 MB/s share.** Its minimum is 108 MB/s, and at 280 MB/s or
   more beside a streaming camera its frames come in incomplete. Keep it at 240 MB/s or
   below.
@@ -25,17 +25,17 @@ for five CM3-U3-50S5Ms. The measurements, and how far to go either way, are in
 A camera on `trigger = "Software"` sends nothing until it's triggered. Cameras you aren't capturing from then leave the whole link to the others. Switch a camera to `"Software"`
 when it goes idle rather than lowering its limit, which silences a CM3 for many frames.
 On its trigger, a CM3 whose limit is lowered and raised again with no frame between
-makes its next frame too bright (the bright state); the driver prevents that by writing
-a triggered camera's limit with acquisition paused, at about 145 ms per write.
+makes its next frame too bright. The driver prevents that by writing a triggered
+camera's limit with acquisition paused, at about 145 ms per write.
 
 Exposures are kept through the switch, with one exception: the IDS can't expose longer
 than about 0.6–0.7 s on its trigger, so switching it with a longer exposure raises
-`CommandRejected` and leaves it free-running ([exposure.md](exposure.md)).
+`CommandRejected` and leaves it free-running ([Exposure](exposure.md)).
 
 ## Shooting together
 
 On the software trigger, `camera.trigger()` fires a camera now, and its next
-`capture_frame()` collects that frame. Fire every camera, then collect:
+`capture_frame()` collects that frame. Fire every camera, then collect. Here `cameras` is a list of cameras already on the software trigger:
 
 ```python
 for camera in cameras:

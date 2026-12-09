@@ -2,15 +2,14 @@
 
 This page says what a [GenICam camera](genicam.md) (`SpinnakerCamera`, `AravisCamera`, `GenTLCamera`) promises about
 its exposure, and what an app does when a promise can't be kept. Read it if you set long exposures, run auto exposure or time captures against exposure changes. The measurements behind it
-are in [spinnaker.md](../hardware/spinnaker.md), [ids-u3-36p0xcp.md](../hardware/ids-u3-36p0xcp.md)
-and the `cm3-exposure_20261120` track. [ADR 0008](../adr/0008-timing-settings-are-held-not-just-written.md) records the design.
+are in the [Spinnaker cameras](../hardware/spinnaker.md) and [IDS U3-36P0XCP](../hardware/ids-u3-36p0xcp.md) hardware notes. [ADR 0008](../adr/0008-timing-settings-are-held-not-just-written.md) records the design.
 
 ## The guarantees
 
 - **The exposure you set is the exposure integrated, or the write raises.** This holds
   free-running, on the software trigger and in preview, and after any history of
   switching between them.
-- **`exposure_time`'s range is true now.** Its `maximum` is the longest exposure the
+- **`exposure_time`'s range is current.** Its `maximum` is the longest exposure the
   camera allows in its current state: the pixel format, image size, throughput limit,
   trigger and `frame_rate` all move it.
 - **Frames carry the exposure the camera kept**, read back after every change, in
@@ -60,7 +59,7 @@ With `ExposureAuto` on, the camera picks the exposure. On the CM3s, under
   ceiling goes as 1/limit: on a 50S5M in Mono16, 3.90 s at 10 MB/s, 487.76 ms at
   80 MB/s, 216.89 ms at 181 MB/s. A lower limit lets auto exposure go longer and sends
   frames slower; for the longest auto exposures, lower it
-  ([spinnaker.md](../hardware/spinnaker.md#settings)).
+  ([Spinnaker cameras, Settings](../hardware/spinnaker.md#settings)).
 - **Preview reaches what a capture does.** The ceiling also goes with the line width,
   so a decimated or narrower image lowers it at the same limit. Preview lowers its
   limit by the same factor, about half at 2×2, and bright scenes then preview at about
@@ -92,6 +91,8 @@ The CM3-U3-31S4C behaves as the 50S5M, with its own numbers (32.01 ms in Mono16 
 maximum limit).
 
 ## When a write raises `CommandRejected`
+
+A write that would shorten the exposure raises `CommandRejected`, with a message like this:
 
 ```text
 <AravisCamera 4110091493>: trigger = 'Software' would cut the exposure from 1.5 s to
@@ -133,7 +134,7 @@ period before taking `not_before`. Preview and other uses that only need frames 
 pull them at once.
 
 Cameras that send chunk data (the CM3s) don't need the guess: each frame's
-`ExposureTime` chunk says what it integrated, and dates it (#56). That also settles the
+`ExposureTime` chunk says what it integrated, and dates it ([#56](https://github.com/educelab/educelab-devices/issues/56)). That also settles the
 late camera: a CM3 at 1 Hz did begin a frame after a write and integrate the old
 exposure, so under `not_before` a frame whose chunk differs from the exposure set is
 dropped as stale. The window above applies only to cameras without chunks, such as the

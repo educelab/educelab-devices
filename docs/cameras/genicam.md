@@ -8,9 +8,9 @@ This page lists what they have in common. Their exposure guarantees are in [Expo
 
 Besides the canonical settings, GenICam cameras offer these, each only where the camera has the feature:
 
-- `TRIGGER`: `"Off"` or `"Software"`. With the software trigger, each capture fires a trigger.
-- `THROUGHPUT_LIMIT` in MB/s, or `None` while the camera's limit is off.
-- `FRAME_RATE` in Hz, or `AUTO`, on the models whose rate behavior was verified ([Exposure](exposure.md)).
+- `trigger`: `"Off"` or `"Software"`. With the software trigger, each capture fires a trigger.
+- `throughput_limit` in MB/s, or `None` while the camera's limit is off.
+- `frame_rate` in Hz, or `AUTO` (from `educelab.devices.cameras`), on the models whose rate behavior was verified ([Exposure](exposure.md)).
 - The camera's auto modes, by their native names (`ExposureAuto`, `GainAuto`).
 - The camera's on-board processing, by its native names ([below](#on-camera-processing)).
 - On color cameras, white balance: `BalanceWhiteAuto` (`Off` or `Continuous`), with `balance_ratio_red` and `balance_ratio_blue`. The ratios are gains relative to green and are writable while `BalanceWhiteAuto` is `Off`.
@@ -40,7 +40,7 @@ trigger, the region of interest, and a pixel format it can't shape. It also turn
 chunk mode where the camera has it. It leaves everything else, including a color camera's on-camera processing, as the last program
 set it. The `RGB8` and YCbCr formats are processed on the camera (sharpening, and
 saturation, gamma or hue where they're on); only Bayer formats are what the sensor saw.
-See [spinnaker.md](../hardware/spinnaker.md#color).
+See [Spinnaker cameras, Color](../hardware/spinnaker.md#color).
 
 ## Chunk data
 
@@ -49,7 +49,7 @@ and its metadata reports those rather than the settings. So the frame in flight 
 `exposure_time` changes says what it really integrated, and is dated by it. Chunk mode
 stays on after `close()`, like the trigger. Cameras without it (the IDS) report the
 settings, and the driver guesses the in-flight frame's exposure
-([exposure.md](exposure.md)).
+([Exposure](exposure.md)).
 
 ## Frame metadata
 
@@ -97,12 +97,15 @@ closed ([USB3 Vision, Hazards](../hardware/usb3-vision.md#hazards)). The cause w
 be made to happen again.
 
 The capture then waits out its timeout and raises `StreamStalled`, a `DeviceTimeout`
-whose message and `.counters` hold the camera's `diagnostics()` at that moment. A capture
-that received any frame, even a stale or incomplete one, raises a plain `DeviceTimeout`
-instead, and so does a software-triggered capture, where a lost trigger looks the same,
-and one whose timeout is no longer than the exposure time. So does one with no frame
-since a `throughput_limit` write: a CM3 sends nothing for many frame periods after its
-limit is lowered, then carries on ([multi-camera.md](multi-camera.md)).
+whose message and `.counters` hold the camera's `diagnostics()` at that moment. A plain
+`DeviceTimeout` is raised instead when:
+
+- the capture received any frame, even a stale or incomplete one;
+- the capture is software-triggered, where a lost trigger looks the same;
+- the timeout is no longer than the exposure time; or
+- no frame has come since a `throughput_limit` write. A CM3 sends nothing for many frame
+  periods after its limit is lowered, then carries on ([Several cameras](multi-camera.md)).
+
 The driver doesn't retry (see [what the library deliberately doesn't do](../basics.md#what-the-library-deliberately-doesnt-do)). Whether a scan can wait for a recovery is the
 app's call. Log the counters, then try these steps in order, capturing after each:
 
@@ -142,5 +145,4 @@ def capture(camera, apply_settings):
 
 On the rig, step 1 cleared a stall forced by stopping a camera's acquisition behind the
 driver's back, through GenTL and Spinnaker. Whether it clears a stall like the one that
-happened by itself is unknown. When one happens, record which step cleared it in
-`usb3-vision.md`.
+happened by itself is unknown. If you find which step cleared one, please report it.

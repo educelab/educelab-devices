@@ -4,6 +4,10 @@ Preview is a live view for framing a shot and judging focus. Every camera has it
 
 This page covers what preview does, how each lab camera behaves, and how to build a viewer on it. To drive a lens while you watch, see [Focus](focus.md).
 
+The lab cameras are named by model: the CM3-U3 cameras (FLIR), the IDS U3-36P (IDS) and the Nikon Z7 II (the Z7 II). The [hardware overview](../hardware/cameras/index.md) lists them.
+
+Examples on this page assume an open `camera`:
+
 ```python
 camera.start_preview()  # the whole sensor, every pixel
 frame = camera.preview_frame()  # blocks for the next image
@@ -74,7 +78,7 @@ camera.stop_preview()
 |---|---|---|---|
 | Whole view | 2448 × 2048 at 36 frames/s | 5136 × 3856 at 8 frames/s | A JPEG 1024 px wide |
 | Full resolution | Any region | Any region | Zoomed only: regions up to 0.12 of the width in FX |
-| Change the region | Move 4 ms, resize 0.1 s, then a frame or two | Move 6 ms, resize 0.3 s, then a frame or two (through IDS peak, a move is 0.09 s) | About 0.5 s |
+| Change the region | Move 4 ms, resize 0.1 s, then a frame or two | Move 6 ms, resize 0.3 s, then a frame or two (through IDS peak, a move is a restart, measured at 0.09 s) | About 0.5 s |
 | Deeper formats | `Mono16` (12 bits) | `Mono10g40IDS` | No |
 | Times its frames | Yes | Through Aravis; not through IDS peak | By arrival |
 
@@ -95,17 +99,17 @@ camera.stop_preview()
 
 This part is for developers whose application shows a camera's preview: a viewfinder for framing, a zoomed view for focusing, thumbnails of several cameras. It builds on the API above and comes from writing `el-devices preview` and running it on the lab's cameras.
 
-`el-devices preview` is the reference: about 300 lines in [`app/preview.py`](https://github.com/educelab/educelab-devices/blob/main/src/educelab/devices/app/preview.py), with every pattern below in it. Run it against a camera before you write your own (`el-devices preview --help`).
+`el-devices preview` is the reference: one file, [`app/preview.py`](https://github.com/educelab/educelab-devices/blob/main/src/educelab/devices/app/preview.py), with every pattern below in it. Run it against a camera before you write your own (`el-devices preview --help`).
 
 ### 1. Take frames on a worker thread
 
 `preview_frame()` blocks until the camera has an image, and `start_preview()` blocks
 while the camera changes: about 0.5 s on the Z7 II, up to 0.4 s on the others. Call
-either from the UI thread and the UI stops for that long. With the first version of the
-viewer, a drag lagged by seconds.
+either from the UI thread and the UI stops for that long. A drag then lags by seconds.
 
 So one thread per camera owns every preview call, and the UI thread only reads what it
-publishes:
+publishes. This is a sketch: it omits imports (`threading`, `DeviceError`), starting and
+stopping the thread, and `pause()`/`resume()`, which `_Feed` in the viewer has:
 
 ```python
 class Feed:
@@ -302,7 +306,7 @@ feed.resume()
 
 ### 8. Exposure and settings
 
-- **Preview keeps the exposure as captures do** ([exposure.md](exposure.md)). What you
+- **Preview keeps the exposure as captures do** ([Exposure](exposure.md)). What you
   see is what a capture gets, unless auto exposure is on.
 - **A smaller region can run faster.** On a GenICam camera the driver fits the frame
   rate to the exposure in every region, so with `frame_rate` at `AUTO` a short exposure
@@ -311,7 +315,7 @@ feed.resume()
 - **Auto exposure reaches what a capture does.** With `frame_rate` at `AUTO`, a
   decimated CM3 preview lowers its throughput limit until auto exposure can go as long
   as in a capture, at about half the frame rate the limit would allow
-  ([exposure.md](exposure.md#auto-exposure)). At the limit's minimum it can't, and
+  ([Exposure](exposure.md#auto-exposure)). At the limit's minimum it can't, and
   reaches about half; a preview with no `max_size` or `min_size` always matches. A
   held `frame_rate` keeps the limit and caps auto exposure at one period.
 - **The throughput limit reads what preview uses.** During preview,

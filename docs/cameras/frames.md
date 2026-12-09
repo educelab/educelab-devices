@@ -22,7 +22,7 @@ hasn't been through onboarding reports `None`.
 It's the pedestal the camera adds, not a dark frame. The measured cameras add more at
 high gain (a CM3 at 48 dB adds up to about 700 counts in `Mono16`), and a CM3's black
 clamp makes long exposures at high gain unpredictable (see
-[spinnaker.md](../hardware/spinnaker.md#black-level)). YCbCr frames give the luma's.
+[Spinnaker cameras, Black level](../hardware/spinnaker.md#black-level)). For YCbCr frames it is the luma's black level.
 
 ## Layout and color
 

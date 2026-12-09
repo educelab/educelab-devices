@@ -14,6 +14,7 @@ First the setup steps scattered through the docs are collected into one inventor
 ## Owed to the maintainer
 
 - **Phase 2, Linux machine:**
+  - 2026-12-09, Fedora 45: the maintainer ran `install-rules` (it needs the printed `sudo` command, since `sudo` can't see the venv) and says it works and everything behaves accordingly. The checks below stay owed.
   - Run `el-devices setup install-rules`: first without root (it should print the sudo command), then with the printed command.
   - Then check that a FLIR camera, the Acroname hub and the PT-1950 open without root.
   - Check that `cat /sys/module/usbcore/parameters/usbfs_memory_mb` reads 1000, and still does after a reboot (the `tmpfiles.d` line).

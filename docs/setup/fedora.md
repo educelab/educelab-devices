@@ -13,7 +13,7 @@ This page covers Fedora Workstation on x86_64, and Fedora Asahi Remix on Apple S
     sudo dnf install python3.12 python3.12-devel
     ```
 
-    Fedora 45's default is Python 3.15. The `gentl` extra (and so `[all]`) can't install there, because genicam has no wheels beyond 3.14. Use an older Python for any venv that needs it. The other backends haven't been tried on 3.15.
+    Fedora 45's default is Python 3.15. The `gentl` extra (and so `[all]`) can't install there, because genicam has no wheels beyond 3.14. The `gphoto2` extra has none either, so pip builds it from source, which needs [system packages](#gphoto2). Use Python 3.14 or older for any venv that needs these. The other backends haven't been tried on 3.15.
 
 2. Make a virtual environment and install the package with the extras you need ([extras](index.md#extras)):
 
@@ -175,7 +175,12 @@ Devices: cameras libgphoto2 supports, such as the Nikon Z7 II. Hardware notes: [
 
 ### Install
 
-1. Install the `gphoto2` extra: `pip install "educelab-devices[gphoto2]"`. The wheel includes libgphoto2.
+1. Install the `gphoto2` extra: `pip install "educelab-devices[gphoto2]"`. On Python 3.11–3.14 the wheel includes libgphoto2, so you need nothing else. On 3.15 there is no wheel (checked on PyPI, 2026-12-09), so pip builds from source and needs libgphoto2's headers first (untried):
+
+    ```bash
+    sudo dnf install gcc pkgconf-pkg-config python3-devel libgphoto2-devel
+    ```
+
 2. Do the [machine prep](#machine-prep). The rules cover Nikon cameras (`04b0`).
 3. On GNOME and other desktops that use GVFS, the desktop mounts a camera when it's plugged in and holds it. Unmount it in the file manager. To stop it for good, run `systemctl --user mask --now gvfs-gphoto2-volume-monitor.service` (untried).
 
@@ -190,6 +195,7 @@ el-devices dslr
 
 | What you see | Cause | Fix |
 |---|---|---|
+| pip fails with `pkg-config --modversion libgphoto2` failed | The venv uses Python 3.15 or newer, so pip is building gphoto2 from source | Make the venv with Python 3.11–3.14, or install the packages in Install, step 1 |
 | `-53` (`DeviceBusy`) on every open | GVFS holds the camera | Install, step 3 |
 | The camera isn't found | This user can't open it | [Machine prep](#machine-prep) |
 

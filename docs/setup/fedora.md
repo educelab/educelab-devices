@@ -165,7 +165,7 @@ el-devices genicam --backend gentl --frames 0
 
 | What you see | Cause | Fix |
 |---|---|---|
-| pip can't find a version of `genicam>=1.6` to install | The venv uses Python 3.15 or newer, which genicam has no wheels for (checked on PyPI, 2026-12-09) | Make the venv with Python 3.11–3.14 |
+| pip can't find a version of `genicam>=1.6` to install | The venv uses Python 3.15 or newer, which genicam has no wheels for | Make the venv with Python 3.11–3.14 |
 | `opening failed with an exception on close` | IDS's proxy producer is on the path too | Install, step 3 |
 | `ListenFailed with 'Input/Output Error'`, then timeouts | USB 2 link: IDS's uEye XCP cameras need USB 3 | Use a USB 3 port and cable |
 
@@ -175,7 +175,7 @@ Devices: cameras libgphoto2 supports, such as the Nikon Z7 II. Hardware notes: [
 
 ### Install
 
-1. Install the `gphoto2` extra: `pip install "educelab-devices[gphoto2]"`. On Python 3.11–3.14 the wheel includes libgphoto2, so you need nothing else. On 3.15 there is no wheel (checked on PyPI, 2026-12-09), so pip builds from source and needs libgphoto2's headers first (**verified** on Fedora 45, Python 3.15, 2026-12-09):
+1. Install the `gphoto2` extra: `pip install "educelab-devices[gphoto2]"`. On Python 3.11–3.14 the wheel includes libgphoto2, so you need nothing else. On 3.15 there is no wheel, so pip builds from source and needs libgphoto2's headers first:
 
     ```bash
     sudo dnf install gcc pkgconf-pkg-config python3-devel libgphoto2-devel libexif-devel

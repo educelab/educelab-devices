@@ -8,11 +8,15 @@ This page is for Ubuntu 24.04 LTS, on x86_64 or arm64. Ubuntu 22.04 is unchecked
 ## Before you start {#before-you-start}
 
 1. Choose a Python version. Ubuntu 24.04's `python3` is 3.12, which works with every backend, including Spinnaker.
+
     ```bash
     sudo apt install python3-venv python3-dev
     ```
+
     On 22.04, `python3` is 3.10, which is too old: install 3.12 from the deadsnakes PPA.
+
 2. Make a virtual environment and install the package with the extras you need ([extras](index.md#extras)):
+
     ```bash
     python3 -m venv .venv
     source .venv/bin/activate
@@ -24,29 +28,40 @@ This page is for Ubuntu 24.04 LTS, on x86_64 or arm64. Ubuntu 22.04 is unchecked
 Do this once per machine, before using any USB device. Without it, only root can open the cameras, the Acroname hub and the label printer, and a camera or hub you can't open is left out of the lists with no error.
 
 1. **Install the udev rules and raise usbfs memory:**
+
     ```bash
     el-devices setup install-rules
     ```
+
     If you run it without root, it prints the `sudo` command to run instead.
 
     The command does three things:
+
     - writes `/etc/udev/rules.d/70-educelab-devices.rules`, which lets every user open the lab's USB devices;
     - writes `/etc/tmpfiles.d/educelab-devices-usbfs.conf`, which raises `usbfs_memory_mb` to 1000 at every boot;
     - reloads udev and raises usbfs memory now.
 2. **Check the usbfs memory,** the buffer Linux gives programs for USB transfers. The default, 16 MB, is less than one 20-megapixel frame, so cameras send only incomplete frames until step 1 raises it:
+
     ```bash
     cat /sys/module/usbcore/parameters/usbfs_memory_mb
     ```
+
     You should see 1000, or 0, which means no limit.
+
 3. **Join the `dialout` group** for the serial ports, then **reboot**:
+
     ```bash
     sudo usermod -aG dialout $USER
     ```
+
     Logging out may not be enough, because a systemd user session or a tmux server keeps the old groups. To check, run `id`: `dialout` should be in its list. `getent group dialout` shows the group file, not your login's groups.
+
 4. **Remove brltty.** It takes the MISHA's and X-Controller's USB-serial bridges for braille displays, so their ports vanish right after they appear:
+
     ```bash
     sudo apt remove brltty
     ```
+
 5. Replug any device that was attached before step 1.
 
 ## Spinnaker {#spinnaker}
@@ -57,20 +72,26 @@ Devices: FLIR (Teledyne) cameras. Hardware notes: [Spinnaker cameras](../hardwar
 
 1. Download the **Spinnaker SDK 4.4.0 or newer** for your Ubuntu release and architecture from Teledyne's site, and extract it. 4.4.0 deprecates Ubuntu 18.04 and older.
 2. Install the dependencies its README lists for your release. For 22.04 they're:
+
     ```bash
     sudo apt-get install libavcodec58 libavformat58 libswscale5 libswresample3 libavutil56 \
         libusb-1.0-0 libpcre2-16-0 libdouble-conversion3 libxcb-xinput0 libxcb-xinerama0 \
         qtbase5-dev qtchooser qt5-qmake qtbase5-dev-tools
     ```
+
     These are the 22.04 names; the ffmpeg library numbers differ on 24.04, so use the names your release's README lists.
+
 3. Run the installer from the extracted folder:
+
     ```bash
     sudo sh install_spinnaker.sh
     ```
+
     - Accept its udev rule (`40-flir-spinnaker.rules`, which adds a `flirimaging` group) and its usbfs setting.
     - Both overlap the [machine prep](#machine-prep), and they don't conflict with it.
     - The installer adds you to `flirimaging`. Log out and back in (or reboot) before opening a camera.
 4. Install the PySpin wheel from **the same SDK release** (cp312, your architecture):
+
     ```bash
     pip install ./spinnaker_python-4.4.0.*-cp312-cp312-linux_*.whl
     ```
@@ -100,15 +121,19 @@ Devices: any USB3 Vision camera. Hardware notes: [USB3 Vision](../hardware/usb3-
 ### Install
 
 1. Install Aravis 0.8 from Ubuntu's packages, with what PyGObject builds against:
+
     ```bash
     sudo apt install gir1.2-aravis-0.8 libaravis-0.8-0 aravis-tools-cli \
         libgirepository-2.0-dev libcairo2-dev pkg-config python3-dev gcc
     ```
+
 2. Install pycairo first, **in its own pip command**, then PyGObject:
+
     ```bash
     pip install pycairo
     pip install PyGObject
     ```
+
     - Or use Ubuntu's `python3-gi` package, with a venv made using `--system-site-packages`. That works only with the system Python.
 3. Do the [machine prep](#machine-prep). Ubuntu's Aravis packages don't install a udev rule.
 
@@ -137,19 +162,26 @@ Devices: IDS cameras through IDS peak's producer, or FLIR cameras through Spinna
 
 1. Install the `gentl` extra: `pip install "educelab-devices[gentl]"`. genicam has wheels for Python 3.11–3.14, on x86_64 and arm64.
 2. Install a vendor's producer.
+
     - **IDS cameras:** install IDS peak, from IDS's apt repository or its archive.
+
         - To use the apt repository, put IDS's signing key in `/etc/apt/keyrings/ids-archive-keyring.gpg`, your IDS webstore login in `/etc/apt/auth.conf.d/`, and this line in a file in `/etc/apt/sources.list.d/`:
+
           ```
           deb [signed-by=/etc/apt/keyrings/ids-archive-keyring.gpg] https://repo.ids-imaging.com/ubuntu noble main
           ```
+
           Then `sudo apt install ids-peak`.
+
         - Find the producer with `dpkg -L ids-peak-u3v-gentl | grep cti`, or `find / -name ids_u3vgentl.cti 2>/dev/null` for the archive.
         - IDS's `ids_install_udev_rule.sh` and `ids_set_usb_mem_size.sh` do what the machine prep does; you need one or the other.
     - **FLIR cameras:** not documented on Linux, because nobody has recorded where Spinnaker installs its producer. Use [Aravis](#aravis) or [Spinnaker](#spinnaker) instead.
 3. **IDS only:** point `GENICAM_GENTL64_PATH` at the producer. Name **`ids_u3vgentl.cti` itself**, not its folder, which also holds a proxy producer that loads the camera twice:
+
     ```bash
     echo 'export GENICAM_GENTL64_PATH=/path/to/ids_u3vgentl.cti' >> "$VIRTUAL_ENV/bin/activate"
     ```
+
 4. Do the [machine prep](#machine-prep).
 
 ### Check
@@ -269,10 +301,12 @@ Devices: the Brother PT-1950/1960 label printer. Hardware notes: [Brother PT-195
 ### Install
 
 1. Install pyusb and libusb:
+
     ```bash
     pip install "educelab-devices[usb]"
     sudo apt install libusb-1.0-0
     ```
+
 2. Do the [machine prep](#machine-prep). The rules cover the PT-1950/1960 (`04f9:2019`) only.
 3. If CUPS added a queue for the printer, it can hold the printer. List queues with `lpstat -v`, and remove one with `sudo lpadmin -x QUEUE`.
 

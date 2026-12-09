@@ -14,14 +14,17 @@ Three backends don't work on Windows:
 ## Before you start {#before-you-start}
 
 1. Install Python from [python.org](https://www.python.org/downloads/windows/):
+
     - **3.12** if the machine will use Spinnaker, since PySpin has wheels for 3.12 only;
     - otherwise **3.13 or newer**. Before 3.13, `time.time()` on Windows moves in 15.6 ms steps, so a capture timed with `not_before` can start up to 15.6 ms early. A Spinnaker machine has to accept this.
 2. Make a virtual environment and install the package with the extras you need ([extras](index.md#extras)):
+
     ```powershell
     py -3.12 -m venv .venv
     .venv\Scripts\Activate.ps1
     pip install "educelab-devices[all]"
     ```
+
     Replace `3.12` with the version you installed. If PowerShell refuses to run `Activate.ps1`, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once and try again.
 
 ## Machine prep {#machine-prep}
@@ -37,9 +40,11 @@ Devices: FLIR (Teledyne) cameras. Hardware notes: [Spinnaker cameras](../hardwar
 ### Install
 
 1. Download the **Spinnaker SDK 4.4.0 or newer** for 64-bit Windows from Teledyne's site.
+
     - 4.4.0 deprecates Windows 10 and 32-bit Windows, so prefer 64-bit Windows 11.
 2. Run the installer **as administrator**, and choose the USB3 camera drivers.
 3. Install the PySpin wheel from **the same SDK release** into the Python 3.12 environment:
+
     ```powershell
     pip install .\spinnaker_python-4.4.0.<build>-cp312-cp312-win_amd64.whl
     ```
@@ -74,14 +79,18 @@ Devices: IDS cameras through IDS peak's producer, and FLIR cameras through Spinn
 
 1. Install the `gentl` extra: `pip install "educelab-devices[gentl]"`. genicam has wheels for Python 3.11–3.14.
 2. Install the vendor's software.
+
     - **IDS cameras:** IDS peak, from IDS's site. Any of its setups (runtime, standard, extended) includes the USB3 Vision camera driver and the producer `C:\Program Files\IDS\ids_peak\ids_u3vgentl\64\ids_u3vgentlk.cti`.
     - **FLIR cameras:** the Spinnaker SDK ([Spinnaker](#spinnaker)), which installs `C:\Program Files\FLIR Systems\Spinnaker\cti64\vs2015\FLIR_GenTL_v140.cti`.
 
     The two producers work side by side.
+
 3. Check that `GENICAM_GENTL64_PATH` lists the producers' folders. (Whether it should name a folder or the `.cti` file is not recorded for Windows; Linux needs the file for IDS.) The installers may set it; nobody recorded how it was set on the lab's rig.
+
     ```powershell
     echo $env:GENICAM_GENTL64_PATH
     ```
+
     If it doesn't, add the folders, separated by `;`, in System Properties > Environment Variables, then open a new terminal.
 
 ### Check
@@ -127,6 +136,7 @@ Devices: MISHA LED panels, XLC2 lights and the X-Carve's X-Controller. Hardware 
 
 1. Install the `serial` extra: `pip install "educelab-devices[serial]"`.
 2. Install the drivers each device needs:
+
     - **MISHA:** install the CP210x Universal Windows Driver from [Silicon Labs](https://www.silabs.com/developer-tools/usb-to-uart-bridge-vcp-drivers), then replug. Simplicity Studio 5 also installs it. Without it, the panel sits under Device Manager's "Other devices" with no COM port.
     - **XLC2:** none. Windows' own USB serial driver binds the board as `USB Serial Device (COMn)`.
     - **X-Carve:** its FTDI bridge needs FTDI's VCP driver. Windows Update usually installs it (untried).

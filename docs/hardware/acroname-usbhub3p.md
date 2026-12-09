@@ -59,6 +59,7 @@ Verified facts come from two sources:
 - **On the host**: the hub appears as several USB devices. All have vendor ID `24FF`
     (Acroname Inc.) and the hub's serial number as their USB serial string. **Verified**
     on macOS, `0x1A43352C`, 2026-10-16, with `system_profiler SPUSBHostDataType`:
+
     - `USBHub3p-2[A]`, `USBHub3p-2[0-3]`, `USBHub3p-2[4-7]`: the USB 2 hubs, product ID
         `8013`.
     - `USBHub3p-3[A]`, `USBHub3p-3[0-3]`, `USBHub3p-3[4-7]`: the USB 3 hubs, product ID
@@ -240,6 +241,7 @@ the code, and the code itself.
     (1), USB 3 data enabled (3), connected at USB 2 (11), connected at USB 3 (12),
     error flag (19), and device attached (23).
 - **Seen on `0x1A43352C`** (**verified**, read-only, 2026-10-16):
+
     - Every port was powered with both data lines enabled.
     - Ports 1–5 had USB 3 cameras attached (`0x0080100B`: VBUS, USB 2 and USB 3 data,
         connected at USB 3, attached). Each drew about 440 mA (`usb.getPortCurrent`).
@@ -283,6 +285,7 @@ warns when the port's device is still at USB 2. For details, see
 - **The limit lives in the driver while the hub is open.** At `open()`, the driver
     reads each port's limit from its state bits. Both data lines mean `USB3`, Hi-Speed
     only means `USB2`, and neither means `DATA_OFF`.
+
     - A port that's unpowered at `open()` reads as `USB3`, because `setPortDisable`
         clears the data lines along with power. They say nothing about the limit.
     - A port with SuperSpeed lines but no Hi-Speed lines also reads as `USB3` (logged at
@@ -290,6 +293,7 @@ warns when the port's device is still at USB 2. For details, see
     - Setting a speed on an unpowered port takes effect at `power_on()`.
 - `connected_speed(port)` reads bits 12 and 11 of the port state. It returns `USB3`,
     `USB2`, or `None` if no device has connected.
+
     - A full-speed device reports as USB 2 (**verified** on port 0 of `0x1A43352C`,
         2026-10-16: a HOLTEK USB-to-serial adapter, `04d9:b534`, that macOS listed at
         12 Mb/s read as connected at USB 2).
@@ -311,6 +315,7 @@ about 245 mA, 2026-10-16 (hardware tests):
 - **`DATA_OFF`** without a power cycle: the device disconnected within 0.3 s.
 - **Raising from `USB2` to `USB3`** without a power cycle: the device stayed at USB 2
     (port state `0x0080080B`: VBUS, both data lines enabled, at USB 2, attached).
+
     - It was watched for 15.1 s in one run and 5.1 s in another.
     - It was still at USB 2 another 15.1 s later, after both data lines had been
         re-enabled and `setPortEnable` called on the powered port.
@@ -318,6 +323,7 @@ about 245 mA, 2026-10-16 (hardware tests):
         cycle does (see the last item).
 - **Two restores reached USB 3 without a power cycle**, in the same run. Both
     re-enabled the data lines and then called `setPortEnable`.
+
     - From `DATA_OFF`: back at USB 3 in 0.8 s. With no data lines the device was fully
         disconnected, so it attached fresh.
     - From `USB2`, about half a second after the device dropped: back at USB 3 in
@@ -328,6 +334,7 @@ about 245 mA, 2026-10-16 (hardware tests):
     and then waits for a power cycle (**assumed**, from the USB 3 spec's SS.Disabled
     state). Timing how soon after the drop you raise the limit would test it. Don't
     rely on it: power-cycle after raising to `USB3`.
+
 - **A power cycle brings it back.** After `power_cycle()`, the device reconnected at
     USB 3 in 3.4–3.6 s, including from a fallen-back USB 2 connection with USB 3
     already re-enabled. A port limited to `USB2` reconnected at USB 2 in 3.8 s, so the
@@ -371,6 +378,7 @@ log doesn't name the hub, firmware, or test port. The hub was the only one attac
 when checked later that day.
 
 - **Power and enumeration delay**: 7 passed in 7.79 s.
+
     - The hub identifies as a USBHub3p with a serial number and firmware version in the
         expected formats, and `discover()` lists it.
     - Every port reports its power.
@@ -380,21 +388,25 @@ when checked later that day.
 - **Read-only checks** (`el-devices hub list`, `status`, `speed 7`, a script calling
     only SDK getters, and `system_profiler SPUSBHostDataType`): one hub, serial
     `0x1A43352C`, firmware 2.9.20, enumeration delay 1 s.
+
     - All 8 ports were powered at `USB3`.
     - Ports 1–5 were connected at USB 3, port 0 at USB 2, and ports 6 and 7 were empty.
     - The results are in [Identity](#identity) and [Ports](#ports).
 - **Port speed, port 7 empty**: 12 passed and 3 skipped (the device tests) in
     40.35 s.
+
     - Each limit reads back on a fresh connection.
     - `USB2` and `DATA_OFF` survive `power_off()`/`power_on()` and `power_cycle()`.
     - Read-only checks afterwards found port 7 powered with both data lines enabled,
         nothing attached, drawing 0 µA. Every other port was as before.
 - **Port speed, USB 3 device on port 7** (`ACRONAME_USB3_DEVICE=1`, `-s`), 89.57 s:
+
     - `USB2` applied in 0.5 s.
     - `DATA_OFF` disconnected the device in 0.3 s.
     - Raising to `USB3` without a power cycle left the device at USB 2 for 15.1 s.
     - The two reconnect cases couldn't start, because the device was still at USB 2.
 - **Reconnect and raise-to-USB 3 tests**, same device and port: 3 passed in 31.46 s.
+
     - The device, still at USB 2 from the previous run, reached USB 3 3.6 s after a
         power cycle.
     - Raising from `USB2` to `USB3` without a cycle again left it at USB 2, for the

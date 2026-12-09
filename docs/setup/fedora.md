@@ -8,10 +8,13 @@ This page covers Fedora Workstation on x86_64, and Fedora Asahi Remix on Apple S
 ## Before you start {#before-you-start}
 
 1. Choose a Python version: **3.12** to match the lab's Spinnaker machines, or Fedora's default `python3` (3.11–3.14).
+
     ```bash
     sudo dnf install python3.12 python3.12-devel
     ```
+
 2. Make a virtual environment and install the package with the extras you need ([extras](index.md#extras)):
+
     ```bash
     python3.12 -m venv .venv
     source .venv/bin/activate
@@ -23,25 +26,34 @@ This page covers Fedora Workstation on x86_64, and Fedora Asahi Remix on Apple S
 Do this once per machine, before using any USB device. Without it, only root can open the cameras, the Acroname hub and the label printer, and a camera or hub you can't open is left out of the lists with no error.
 
 1. **Install the udev rules and raise usbfs memory:**
+
     ```bash
     el-devices setup install-rules
     ```
+
     If you run it without root, it prints the `sudo` command to run instead.
 
     The command does three things:
+
     - writes `/etc/udev/rules.d/70-educelab-devices.rules`, which lets every user open the lab's USB devices;
     - writes `/etc/tmpfiles.d/educelab-devices-usbfs.conf`, which raises `usbfs_memory_mb` to 1000 at every boot;
     - reloads udev and raises usbfs memory now.
 2. **Check the usbfs memory,** the buffer Linux gives programs for USB transfers. The default, 16 MB, is less than one 20-megapixel frame, so cameras send only incomplete frames until step 1 raises it:
+
     ```bash
     cat /sys/module/usbcore/parameters/usbfs_memory_mb
     ```
+
     You should see 1000, or 0, which means no limit.
+
 3. **Join the `dialout` group** for the serial ports, then **reboot**:
+
     ```bash
     sudo usermod -aG dialout $USER
     ```
+
     Logging out may not be enough, because a systemd user session or a tmux server keeps the old groups. To check, run `id`: `dialout` should be in its list. `getent group dialout` shows the group file, not your login's groups.
+
 4. Replug any device that was attached before step 1.
 
 ## Spinnaker {#spinnaker}
@@ -59,11 +71,14 @@ Devices: any USB3 Vision camera: FLIR, IDS and others. Hardware notes: [USB3 Vis
 Fedora's repositories don't carry Aravis, so build it from source. The `emmanuelp/Aravis` COPR repository may also work (untried).
 
 1. Install the build dependencies:
+
     ```bash
     sudo dnf install git gcc meson ninja-build pkgconf-pkg-config glib2-devel libxml2-devel zlib-devel \
         libusb1-devel gobject-introspection-devel
     ```
+
 2. Build the latest 0.8.x release (0.9 and 0.10 are development series with a different API) into `/usr`:
+
     ```bash
     git clone https://github.com/AravisProject/aravis.git
     cd aravis
@@ -73,22 +88,29 @@ Fedora's repositories don't carry Aravis, so build it from source. The `emmanuel
     sudo ninja -C build install
     cd ..
     ```
+
     - Installing into `/usr` (as on the lab's Asahi machine) needs nothing else.
     - With the default `/usr/local`, the library and typelib land in `/usr/local/lib64`, which Fedora doesn't search. Fix that with:
+
       ```bash
       echo /usr/local/lib64 | sudo tee /etc/ld.so.conf.d/usr-local.conf && sudo ldconfig
       echo 'export GI_TYPELIB_PATH=/usr/local/lib64/girepository-1.0' >> "$VIRTUAL_ENV/bin/activate"
       ```
+
 3. Install what PyGObject builds against. Use the `-devel` package for your Python, e.g. `python3.12-devel`:
+
     ```bash
     sudo dnf install gcc pkgconf-pkg-config python3-devel cairo-devel cairo-gobject-devel \
         gobject-introspection-devel
     ```
+
 4. Install pycairo first, **in its own pip command**, then PyGObject:
+
     ```bash
     pip install pycairo
     pip install PyGObject
     ```
+
 5. Do the [machine prep](#machine-prep). Aravis's own rules file isn't installed by its build. The package's rules cover the lab's camera vendors.
 
 The packages in step 3 were enough on a new Fedora machine with Python 3.14 (2026-10-23); another lab machine needed fewer. The packages in step 1 haven't been checked on a new machine.
@@ -120,10 +142,13 @@ Devices: IDS cameras, through IDS peak's producer. FLIR's Linux producer comes w
 1. Install the `gentl` extra: `pip install "educelab-devices[gentl]"`. genicam has wheels for Python 3.11–3.14, on x86_64 and arm64.
 2. Download the IDS peak archive (`ids-peak_<version>_<arch>.tgz`) from IDS's site and extract it under `/opt`. IDS doesn't package for Fedora, but the archive ran on Fedora Asahi.
 3. Point `GENICAM_GENTL64_PATH` at **`ids_u3vgentl.cti` itself**, not its folder:
+
     ```bash
     echo 'export GENICAM_GENTL64_PATH=/opt/ids-peak_<version>_<arch>/lib/<arch>/ids-peak/cti/ids_u3vgentl.cti' >> "$VIRTUAL_ENV/bin/activate"
     ```
+
     The folder also holds `ids_proxygentl.cti`, which wraps the other producers. With the whole folder on the path, the camera loads twice and fails to close.
+
 4. If the producer can't find IDS's libraries, add the archive's `lib/<arch>` folder to `LD_LIBRARY_PATH` the same way (untried).
 5. Do the [machine prep](#machine-prep).
 
@@ -245,10 +270,12 @@ Devices: the Brother PT-1950/1960 label printer. Hardware notes: [Brother PT-195
 ### Install
 
 1. Install pyusb and libusb:
+
     ```bash
     pip install "educelab-devices[usb]"
     sudo dnf install libusb1
     ```
+
 2. Do the [machine prep](#machine-prep). The rules cover the PT-1950/1960 (`04f9:2019`) only, not Brother's other devices.
 
 Linux's printer driver, `usblp`, takes the printer when it's plugged in. educelab-devices detaches `usblp` when it opens the printer; replug the printer to give it back. To keep `usblp` off for good, put `blacklist usblp` in a file in `/etc/modprobe.d/` (untried). That stops every USB printer from using `usblp`. Fedora adds no CUPS queue for the printer.

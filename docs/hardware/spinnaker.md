@@ -48,12 +48,14 @@ What to expect:
 - **Models.** The rig checked has five Chameleon3 CM3-U3-50S5M (mono, USB3), firmware
     1.12.3.00, serials 20305113, 20298452, 20305122, 20305114, 20298479 (verified
     2026-10-16).
+
     - It also has one Chameleon3 CM3-U3-31S4C (color, Sony IMX265, 2048 × 1536, `BayerRG`
         mosaic), firmware 1.12.3.00, serial 19299005. Aravis lists it by its USB serial
         `01267ABD`, as it does the 50S5M (verified 2026-11-19).
     - Other `pgs-scan` rigs may have Blackfly S bodies (assumed).
 - **On the host,** the SDK enumerates the cameras, not a serial port or path. The serial
     number is how the driver addresses a camera.
+
     - Each camera reports `DeviceSerialNumber`, `DeviceModelName` and `DeviceVendorName` on
         its transport-layer node map (`cam.TLDevice`).
     - You can read these **without** initializing the camera. Verified on the CM3-U3-50S5M,
@@ -62,6 +64,7 @@ What to expect:
 - **Vendor and model strings.** `discover()` reports `vendor` and `model` from the
     `TLDevice` nodes. An open camera reports them from its own node map instead, through the
     shared GenICam core, as on every backend.
+
     - On the CM3-U3-50S5M both give vendor `Point Grey Research` and model
         `Chameleon3 CM3-U3-50S5M`. These are the strings `pgs-scan` 1.x wrote into EXIF and
         its saved config. GenTL and Aravis give the same strings (verified on all five units,
@@ -73,6 +76,7 @@ What to expect:
 - **Changing a throughput limit and changing it back brightens the next frame on a
     triggered camera** (firmware 1.12.3.00, verified 2026-11-23 through Aravis and
     Spinnaker on a CM3-U3-50S5M, and on the CM3-U3-31S4C in Mono16).
+
     - It happens on a camera on its software trigger. After a frame at one limit, you write
         a lower limit and then the first one back, with no frame between.
     - The next frame then integrates the exposure × (the limit it returned to ÷ the last
@@ -85,6 +89,7 @@ What to expect:
 - **Lowering a throughput limit silences the camera for many frame periods.** Set limits
     up front or at short exposures, and don't lower one on a camera about to capture
     (firmware 1.12.3.00, verified 2026-12-03 through Aravis on five CM3-U3-50S5Ms).
+
     - After any `DeviceLinkThroughputLimit` write, the camera restarts its frame count and
         sends nothing for a number of frame periods. The silence grows as the limit falls.
     - At a 0.5 s exposure, it was about 37 periods at the 5.0 MB/s minimum (18.6 s). At 2 s
@@ -97,6 +102,7 @@ What to expect:
 - **The frame already begun still arrives first when you lower a limit.** Free-running,
     the frame the camera had begun arrives at once. It ended 2-4 ms before the write
     returned, every time. The silence follows it (verified 2026-12-04).
+
     - Captures deliver it like any other frame. Whether to keep it is the caller's choice
         (`not_before`).
     - It doesn't end the silence. Until a frame that began after the write arrives, a
@@ -104,11 +110,13 @@ What to expect:
     - Zoomed preview only raises the limit back, so it costs about one period.
 - **Clearing a camera list while iterating it** (`pgs-scan` #90). `_remove_cameras` called
     `Clear()` inside the loop over the list.
+
     - Only the first camera was de-initialized. The rest stayed initialized, which makes
         `ReleaseInstance()` fail. This is a likely cause of "camera busy" on the next launch.
     - The driver clears lists only after the loop.
 - **Hidden camera references.** Anything that keeps a camera pointer alive blocks
     `ReleaseInstance()`.
+
     - A leftover loop variable does. So does an exception whose traceback passes through a
         frame holding a camera, kept alive by a log record or a chained `raise ... from`.
     - PySpin's Python wrappers are ordinary methods, so a `SpinnakerException` raised by a
@@ -119,6 +127,7 @@ What to expect:
     - The problem has been seen with the fake PySpin in the test suite, not on a rig.
 - **Opening a camera twice in one process** (verified 2026-11-05 on CM3 20305122).
     Pointers from separate `GetCameras()` lists share one camera.
+
     - The second `Init()` succeeds, and only `BeginAcquisition()` fails, with `-1004`
         ("Camera is already streaming").
     - Cleaning up after that failure ended acquisition and de-initialized the camera under
@@ -127,6 +136,7 @@ What to expect:
         the camera.
 - **Unreleased image buffers** (`pgs-scan` #83). `pgs-scan` released only the last frame
     of its stale-frame loop.
+
     - With `NewestOnly` buffering the pool is small, so leaked buffers pile up until
         `GetNextImage()` blocks. That shows up as intermittent capture timeouts partway
         through a long scan.
@@ -141,6 +151,7 @@ What to expect:
 - **A numpy reference-count message at exit.** One `el-devices spinnaker` run ended with
     `*** Reference count error detected: an attempt was made to deallocate the dtype 4 (H)
     ***`.
+
     - It happened on 2026-10-20, after 100 Mono16 software-triggered captures from five
         cameras. It printed after the report. It was one of the eight step 10 runs that day.
     - numpy prints this when something releases a reference to a built-in dtype that it
@@ -174,6 +185,7 @@ and the valid range. `--frames 0` only lists the cameras.
 - `--save-missing-trailer DIR` writes each frame accepted with a missing trailer to
     `DIR/<serial>-missing-trailer-<capture>.png`. It also writes one complete frame per
     camera, `DIR/<serial>-complete.png`, to compare against.
+
     - PNGs are 8- or 16-bit grayscale (or RGB), written without extra dependencies.
     - Bayer frames are saved raw, as grayscale. So are YCbCr frames, each row the pixels'
         bytes in the camera's order.
@@ -217,6 +229,7 @@ On every run:
     add `--pixel-format RGB8`. Record firmware, the timestamp node, the latency and
     exposure-start medians, the dropped counts, and the streaming frame rate and MB/s.
 4. **All cameras together, free-running** (see [USB topology](#timing)).
+
     1. Unthrottled: run `el-devices spinnaker --frames 100 --pixel-format Mono16 --gain 10
         --exposure min` (the settings of `pgs-scan`'s `utils/system_check.py`). Then run it
         again at the rig's usual exposure. Record each camera's latency median and its
@@ -224,14 +237,17 @@ On every run:
     2. Throttled: repeat both runs with `--throughput-limit 80` added, which caps every
         camera at 80 MB/s. Record the same numbers, each camera's streaming frames/s, and
         the "throughput limit" and "resulting frames/s" each camera reports.
+
         - If the command says a camera has no `DeviceLinkThroughputLimit`, set its frame
             rate to about 16 in SpinView instead. Close SpinView, rerun without the option,
             and note that.
 
     Rising latency, incomplete frames, or failed captures with every camera streaming mean
     the USB link is saturated.
+
 5. **USB bandwidth.** Add up the per-camera MB/s from step 4 per USB controller. Compare
     the total with what the controller can carry.
+
     - For one camera, open SpinView's stream statistics while
         `el-devices spinnaker --serial <serial> --frames 200` runs. Compare its frame rate
         and throughput with the command's estimate. That settles the frame-ID assumption
@@ -241,6 +257,7 @@ On every run:
 6. **Which moment the timestamp marks.** For one camera of each model, run
     `el-devices spinnaker --serial <serial> --frames 50 --pixel-format Mono16 --gain 0
     --throughput-limit 190` with `--exposure 0.001`, then with `--exposure 0.045`.
+
     - The frame rate caps the maximum exposure (52 ms at 19 frames/s on the
         CM3-U3-50S5M), so a longer exposure, such as 0.5 s, is refused.
     - The full throughput limit keeps the frame rate and readout the same in both runs.
@@ -253,6 +270,7 @@ On every run:
 7. **Hardware tests.** For one camera of each model, run
     `SPINNAKER_SERIAL=<serial> pytest -m hardware -s -v tests/test_spinnaker_hardware.py`.
     `-s` shows:
+
     - the timestamp node, offset spread and exposure start;
     - the stale and incomplete counts, and dtype reference drift over 300 captures;
     - the throughput limit's range;
@@ -260,6 +278,7 @@ On every run:
 
     Where `AcquisitionResultingFrameRate` is readable, the throughput test also checks
     that the limit is in bytes.
+
 8. **Another program holding a camera.** Open the camera in SpinView, run
     `el-devices spinnaker --serial <serial> --frames 1`, and record the error. On macOS the
     camera opens and the capture times out (`-1011`) after the 5 s timeout. Close
@@ -268,6 +287,7 @@ On every run:
     `el-devices spinnaker --serial <s1> --serial <s2> ... --frames 100 --pixel-format
     Mono16 --gain 10 --exposure 0.02 --throughput-limit 190.912 --save-missing-trailer
     missing-trailer 2>&1 | tee spin-9-missing-trailer.log`.
+
     - Open the PNGs next to each camera's `-complete.png`. Look for torn, shifted, or
         partly blank rows, especially at the bottom of the frame.
     - Record how many were saved and whether they looked right. That settles whether
@@ -278,6 +298,7 @@ On every run:
     10 and 100 captures. Run step 4's four runs again with `--trigger software` added,
     each with its own log (for example `spin-10-trig-min-80.log`). Rerun the free-running
     ones in the same session for a fair comparison.
+
     - Record per camera the latency and exposure-start medians, and the incomplete,
         missing trailer and failed counts.
     - Record the "all cameras per capture" median, against the N × frame size /
@@ -317,6 +338,7 @@ and to `el-devices setup check`.
     `ImportError` naming the installed and required versions. That covers every camera and
     `discover()`. The driver reads the version from `System.GetLibraryVersion()` and
     compares it with `MIN_SPINNAKER_VERSION`.
+
     - 4.4.0 is the only release the driver's PySpin names were checked against (4.4.0.246,
         verified 2026-10-16).
     - It is also the first release with Python 3.12 wheels for macOS and Windows. The
@@ -324,6 +346,7 @@ and to `el-devices setup check`.
 - **Python 3.12.** PySpin ships cp310 and cp312 wheels. This package needs 3.11 or
     newer, so 3.12 is the only overlap.
 - **numpy 2.** The 4.4.0.246 cp312 wheel declares `Requires-Dist: numpy >=2.0`.
+
     - Verified in the macOS arm64 wheel's metadata, 2026-10-16. Assumed the same for the
         Linux and Windows cp312 wheels.
     - PySpin gained numpy 2 support in 4.2.0.46. Release 4.3.0.189 moved the cp310 wheel
@@ -350,6 +373,7 @@ packages: `ffmpeg@6`, `libomp`, `libusb` and `pkgconf`
 ([setup steps](../setup/macos.md#spinnaker)).
 
 - **ffmpeg must be 6.x.** The SDK links to Homebrew libraries by absolute path:
+
     - `libSpinVideo` links `/opt/homebrew/opt/ffmpeg@6/lib/libavcodec.60.dylib` and its
         siblings.
     - `libSpinnaker` links `/opt/homebrew/opt/libomp/lib/libomp.dylib` and
@@ -375,6 +399,7 @@ This comes from Teledyne's guides (see [Sources](#sources)). 4.4.0 deprecates Ub
     different numbers.
 - **The installer,** `install_spinnaker.sh`, installs the Debian packages. It also
     offers two system changes:
+
     - A udev rule (`/etc/udev/rules.d/40-flir-spinnaker.rules`). It puts FLIR USB devices
         in the `flirimaging` group and adds your user to that group, effective at your next
         login. Without a rule, only root can open the cameras.
@@ -457,6 +482,7 @@ settings.
 
 - **`open()` changes the camera.** It sets `StreamBufferHandlingMode=NewestOnly`,
     `AcquisitionMode=Continuous` and `TriggerMode=Off`.
+
     - It changes `PixelFormat` only if the current format isn't one the driver shapes.
         Then it picks RGB8 if offered, else the first format it shapes.
     - Everything else keeps what the camera last had: exposure, gain, the throughput
@@ -464,12 +490,14 @@ settings.
 - **The camera is always acquiring.** `open()` calls `BeginAcquisition()` and `close()`
     calls `EndAcquisition()`. The camera free-runs with newest-only buffering
     ([Acquisition](#acquisition)).
+
     - With `trigger` set to `Software`, each capture fires `TriggerSoftware` instead.
         `trigger()` fires it ahead of the capture.
 - **Some writes pause acquisition.** `pixel_format` and `trigger` do. So does
     `throughput_limit`, when its node isn't writable while acquiring. The driver ends
     acquisition, writes, and begins again.
 - **Values are validated, snapped and clamped.**
+
     - The driver checks values against the setting's range before sending anything
         (`ValueError`, `TypeError`).
     - Inside the range, `throughput_limit` snaps to the node's increment.
@@ -477,6 +505,7 @@ settings.
         an off-increment or out-of-range value.
 - **Timestamps are host time, at the start of exposure.** `Frame.timestamp` is the
     device timestamp plus a measured offset, minus the exposure time.
+
     - The driver reads the offset from `Timestamp`, or else `TimestampLatchValue`.
     - The raw counter marks the end of exposure. It is in metadata as
         `device_timestamp_ns` ([Timestamps](#timestamps)).
@@ -521,6 +550,7 @@ settings.
     `open()` sets `TriggerMode=Off`.
 - Image geometry: setting `Width` and `Height`, offsets, and binning.
 - On-camera processing:
+
     - Writing `BlackLevel` and `BlackLevelClampingEnable`, the LUT's table, and
         `pgrDefectPixelCorrectionTestMode`.
     - `HueAuto` and `SaturationAuto`, which offer only `Off`.
@@ -543,11 +573,13 @@ settings.
 
 - **Capture timeout.** The default is the role's `FrameCamera.capture_timeout` (30 s),
     unless the caller passes one. `pgs-scan` `dev` allowed a rig capture 2 s.
+
     - Each `GetNextImage()` waits for whatever time is left (`EVENT_TIMEOUT_INFINITE` for
         `math.inf`).
     - Measured latencies are in [Hardware runs](#hardware-runs).
 - **Streaming bandwidth.** Every free-running camera sends its full frame rate over USB
     whether or not anyone captures.
+
     - `el-devices spinnaker` estimates the rate from frame IDs and device timestamps
         (frames per second times frame size). This assumes `GetFrameID()` counts every frame
         the camera sent, including the ones newest-only buffering discarded (assumed).
@@ -562,6 +594,7 @@ settings.
     one Acroname USBHub3p, so they share one upstream USB 3 link of 5 Gbit/s. The link
     carried about 380-390 MB/s at most (verified 2026-10-19 and 2026-10-20). Five
     triggered cameras streamed 77.4 MB/s each.
+
     - **Four cameras uncapped saturate the link** (2026-10-19, Mono16). Each streamed
         9.5 frames/s, 95.4 MB/s, and two cameras had frames with missing trailers. A camera
         alone streams 190.8 MB/s.
@@ -590,12 +623,14 @@ settings.
 
     Spinnaker answers node reads without asking the camera each time (assumed, from these
     times). Aravis reads the camera.
+
 - **Error codes.** The driver maps `SPINNAKER_ERR_TIMEOUT` (`-1011`) to `DeviceTimeout`.
     It maps `SPINNAKER_ERR_ACCESS_DENIED` (`-1005`) from `Init()` to `DeviceBusy`. The names
     and values are verified in PySpin 4.4.0.246.
 - **Another program streaming from the camera** (macOS, SpinView, verified 2026-10-19 on
     20305113). `Init()` does **not** fail. The camera opens, and the first capture times
     out with `-1011` ("Failed waiting for EventData on NEW_BUFFER_DATA event").
+
     - The driver raises `DeviceTimeout`. If the camera hasn't sent a frame since it was
         opened, the message hints at another program.
     - When `-1005` occurs is **unknown**. Opening a camera that another process already has
@@ -605,6 +640,7 @@ settings.
 
 - **One `System` per process.** `PySpin.System.GetInstance()` returns a process-wide
     singleton, and `ReleaseInstance()` gives it back.
+
     - Whether PySpin reference-counts repeated `GetInstance()` calls is **unknown**.
         Calling `GetInstance()` twice, releasing once, then enumerating would settle it.
     - The driver never relies on it. `SpinnakerSystem` handles share one instance per
@@ -613,6 +649,7 @@ settings.
     - Each open camera holds its own handle.
 - **Release needs everything else let go first** (assumed, from the PySpin examples and
     `pgs-scan`). Before `ReleaseInstance()`:
+
     - Call `Clear()` on every `CameraList` from `GetCameras()`.
     - Call `DeInit()` on every camera.
     - Drop every Python reference to a camera (`del cam`, including a leftover `for` loop
@@ -622,6 +659,7 @@ settings.
     The driver releases in that order, and it works on the CM3-U3-50S5M. The hardware test
     that opens, captures from and closes a camera three times, then enumerates again,
     passed (2026-10-19 and 2026-10-20).
+
 - **Enumeration doesn't initialize cameras.** `SpinnakerSystem.discover()` reads the
     transport-layer identity nodes. It clears the list once, after visiting every camera.
 
@@ -633,12 +671,14 @@ A camera acquires continuously from `open()` to `close()`, as in `pgs-scan` `dev
 is the fastest way to capture (verified on the CM3-U3-50S5M, 2026-10-16 to 2026-10-20).
 
 1. `open()` runs `Init()`. It then sets:
+
     - `StreamBufferHandlingMode=NewestOnly` (on the stream node map)
     - `AcquisitionMode=Continuous`
     - `TriggerMode=Off`. A camera left in trigger mode, for example by SpinView, would
         never send a frame.
 
     Last, it calls `BeginAcquisition()`.
+
 2. Each capture calls `GetNextImage()`. It rejects frames older than the request (see
     [Timestamps](#timestamps)) and incomplete frames, and it releases every buffer.
 3. `close()` calls `EndAcquisition()`, then `DeInit()`.
@@ -678,12 +718,14 @@ Measure again before choosing a mode for another pixel format.
 - **Switching.** `trigger = "Software"` ends acquisition and sets `TriggerMode=Off`. It
     then sets `TriggerSelector=FrameStart` (if it isn't already) and
     `TriggerSource=Software`, then `TriggerMode=On`, and begins acquisition again.
+
     - This follows Spinnaker's Trigger example. `TriggerSource` is only writable while the
         mode is Off.
     - `"Off"` sets `TriggerMode=Off`. `open()` always starts free-running.
     - Node names and enum entries were checked against PySpin 4.4.0.246 by introspection
         (2026-10-19), and on the CM3-U3-50S5M (2026-10-20).
 - **Each capture** follows these steps:
+
     1. It releases any frames already waiting in the buffer, with
         `GetNextImage(EVENT_TIMEOUT_NONE)` until it times out.
     2. It executes `TriggerSoftware`.
@@ -692,6 +734,7 @@ Measure again before choosing a mode for another pixel format.
     An empty buffer raises `-1011` at once. Verified on the CM3-U3-50S5M 20305122,
     2026-10-20: discarding, firing and the start of exposure together took 2.2-3.2 ms per
     capture.
+
 - **Stale frames.** A frame whose exposure began more than 1 ms before the trigger counts
     as stale (`_TRIGGER_TOLERANCE_S`, room for offset error). An example is a frame from an
     earlier capture that timed out. So no frame that began more than 1 ms before the
@@ -701,6 +744,7 @@ Measure again before choosing a mode for another pixel format.
     already fired counts if it was no more than the same 1 ms before `not_before`.
 - **Why the tolerance exists.** On Windows, Python 3.12's `time.time()` and
     `datetime.now()` tick every 15.6 ms.
+
     - A `not_before` taken just before a trigger often reads the same tick. The rounding
         of `datetime` to the microsecond can put it after the trigger.
     - Without the tolerance, every such capture fired a second trigger (seen in CI,
@@ -713,6 +757,7 @@ Measure again before choosing a mode for another pixel format.
 - **Priming.** On the CM3-U3-50S5M (20305113 and 20305122, 2026-10-20), the first
     capture after switching to `"Software"` got no frame in three hardware-test runs in a
     row. Meanwhile 500 captures per camera from `el-devices spinnaker` missed none.
+
     - Whenever acquisition starts in trigger mode, the driver fires until the camera
         answers and throws that frame away. That happens on the switch itself, and on a
         pause for `pixel_format` or `throughput_limit`. Each time, it waits the exposure plus
@@ -728,6 +773,7 @@ Measure again before choosing a mode for another pixel format.
         matters only if priming stops working.
 - **Missed triggers.** The driver times the answered trigger's turnaround (fire to
     frame).
+
     - A capture waits the exposure plus three turnarounds (`_RETRIGGER_TURNAROUNDS`) for
         its frame. Then it fires again, until its timeout runs out. The metadata counts these
         as `retriggers`.
@@ -760,11 +806,13 @@ bandwidth(in bps) of the data that will be streamed out by the device".
 
 - **Units.** The setting is in MB/s, where MB is 10^6 bytes, as in the reports from
     `el-devices spinnaker`.
+
     - The node counts **bytes** per second, although the header says "bps".
     - Verified on the CM3-U3-50S5M, 2026-10-19: capped at 80.384 MB/s, each camera
         streamed 8.0 frames/s of 10 MB Mono16 frames, 80.4 MB/s. Bits would give an eighth.
 - **Range and rounding.** `minimum`, `maximum` and `step` come from the node's
     `GetMin()`, `GetMax()` and `GetInc()`.
+
     - A written value goes to the nearest `minimum + k * step`, clamped to the range. Half
         a step rounds to the even `k`, as Python's `round()` does.
     - GenICam integer nodes refuse values off their increment, so the driver rounds them
@@ -772,6 +820,7 @@ bandwidth(in bps) of the data that will be streamed out by the device".
     - `setting.nearest()` gives the value that will be kept.
 - **The camera keeps it.** A limit set in one session is still set when the camera is
     next opened.
+
     - Verified on the CM3-U3-50S5M, 2026-10-20: runs without `--throughput-limit` after
         one with it reported 80.384 MB/s.
     - That a power cycle clears it is assumed.
@@ -779,12 +828,14 @@ bandwidth(in bps) of the data that will be streamed out by the device".
         point). Set the limit explicitly whenever it matters.
 - **A pixel format change resets it** to the new format's maximum. Verified on the
     CM3-U3-50S5M through Aravis, 2026-10-29: 80.384 became 180.864 on Mono16 to Mono8.
+
     - Writing the current format, exposure or gain leaves it alone.
     - Set the limit after `pixel_format`.
     - For what share to give each camera on a shared link, see
         [usb3-vision.md](usb3-vision.md#sharing-a-usb-link).
 - **Limit mode.** SDK 4.4.0 also has `DeviceLinkThroughputLimitMode` (Off/On), which
     "Controls if the DeviceLinkThroughputLimit is active".
+
     - On a camera that has it, the setting reads `None` while the mode is Off. Writing a
         value turns the mode On first.
     - Whether the CM3-U3-50S5M has the mode node, and whether the limit node is read-only
@@ -792,11 +843,13 @@ bandwidth(in bps) of the data that will be streamed out by the device".
     - Turning the mode back off isn't exposed. To remove the cap, set the maximum.
 - **While acquiring.** The driver writes the limit straight away if the node is
     writable. Otherwise it pauses acquisition around the write, as for `pixel_format`.
+
     - On the CM3-U3-50S5M the write succeeds while acquiring (hardware test, 2026-10-19
         and 2026-10-20). Which path it took wasn't logged.
 - **Ranges on the CM3-U3-50S5M** (firmware 1.12.3.00, verified 2026-10-19): 10.048 to
     190.912 MB/s in steps of 10.048 on a USB 3 link. On a USB 2 link the maximum drops to
     50.24 MB/s.
+
     - Other models are unknown.
     - If a camera lacks the node, the setting isn't listed, and `el-devices spinnaker
         --throughput-limit` fails naming the camera.
@@ -825,33 +878,39 @@ checked by signal, 2026-11-23). The CM3-U3-31S4C agrees except where noted.
     | Software trigger, any rate mode or limit | 32 s | 32 s | 32 s |
 
 - **The 31S4C flattens near the top.** In `Mono16` at 0 dB, from 12.5 to 500 ms:
+
     - Four times the exposure read 4.02-4.09 times the signal up to about 80 % of full
         scale.
     - It read 3.28-3.80 times between 80 and 90 %.
     - Compare levels below 75 % (2026-12-08, `01267ABD`).
 - **Under trigger, the rate nodes go away.**
+
     - `AcquisitionFrameRate` and `AcquisitionFrameRateEnabled` become unavailable.
     - `AcquisitionFrameRateAuto` reads `Off`.
     - `SensorShutterMode` goes from `Rolling` to `Global`.
     - Back at `"Off"`, the camera brings back the rate mode it had.
 - **Writes that shrink the frame silently cut a longer exposure** when the rate is
     automatic. On the 50S5M:
+
     - Mono8 cut 40 ms to 27.87 ms (35.66 Hz).
     - Half the height cut it to 25.36 ms.
     - Vertical decimation cut it to 14.11 ms.
 
     The node reads the cut value, so the camera doesn't restore it when the frame grows
     back. With the rate held or disabled, 40 ms was kept through every geometry.
+
 - **No range is stale.** Each write moved every dependent range at once. A restart
     after it moved nothing.
 - **The driver holds the exposure and `frame_rate`** on the CM3s (cm3-exposure_20261120;
     [exposure.md](../cameras/exposure.md)).
+
     - Verified through Aravis on five CM3-U3-50S5Ms by the timing contract and a hands-on
         preview check (2026-11-24 to 2026-12-03).
     - Verified on the 31S4C by the timing contract in `Mono16` and `RGB8` (2026-12-08,
         [#53](https://github.com/educelab/educelab-devices/issues/53)).
 - **How the driver sets the rate.** It turns `AcquisitionFrameRateAuto` `Off` and sets
     `AcquisitionFrameRate` itself.
+
     - For `frame_rate = AUTO`, it sets the fastest rate the exposure allows. It measures
         the gap between the period and the longest exposure. It never writes a faster rate
         first, because that would cut the exposure.
@@ -864,12 +923,14 @@ checked by signal, 2026-11-23). The CM3-U3-31S4C agrees except where noted.
 - **Writes that can move the period** are pixel format, throughput limit and trigger.
     After each, the driver reads the exposure back. If the camera would cut it, the driver
     undoes the write and raises `CommandRejected`.
+
     - A lower `throughput_limit` still lowers the fastest rate. Re-read `exposure_time`
         and `frame_rate` after changing it.
 - **The camera's auto exposure stops at its `ExposureTime` maximum.** Reported from
     pgs-scan (2026-12-04): five 50S5Ms on one USB 3 link through Aravis on Linux (arm64),
     Mono16, gain 0 dB with `GainAuto` `Off`, `ExposureAuto` `Continuous`, a dim room, 30
     frames a run.
+
     - With the rate automatic, as the driver then left it under auto exposure, auto
         exposure settled at 124.03 ms free-running at 80 MB/s, one period. In a decimated
         preview (`min_size=512`) it settled at 14.11 ms. It did so from 2 ms and from 30 ms
@@ -892,6 +953,7 @@ checked by signal, 2026-11-23). The CM3-U3-31S4C agrees except where noted.
     | 2×2 decimation | 176.96 MB/s | 109.28 ms | |
 
     Maximum × limit, in MB/s × s:
+
     - 39.2 at 2448 wide, at every limit.
     - 38.5 at 2448 × 1024 and 37.1 at 2448 × 512.
     - 20.2 at 1224 × 2048 and 19.5 at 1224 × 1024.
@@ -901,7 +963,9 @@ checked by signal, 2026-11-23). The CM3-U3-31S4C agrees except where noted.
     lower in short images. It fits a ceiling of about 8,000 line times, with the limit
     setting the time per line (unverified). With a manual exposure the limit caps nothing:
     the maximum with the rate off was 31.97-31.99 s at 40, 80 and 181 MB/s.
+
 - **Writes to the image size move the limit by themselves, unpredictably.**
+
     - With the rate off, `DecimationVertical=2` took `DeviceLinkThroughputLimit` from
         80.38 to its maximum, 176.96 MB/s, one day. The next day it went to 37.92 from both
         80.38 and 180.86 (in one raw process it left 80.38 alone). With the rate on, it went
@@ -912,6 +976,7 @@ checked by signal, 2026-11-23). The CM3-U3-31S4C agrees except where noted.
         for the whole image; 2.528-176.96 in 2.528 at 2×2; 5.056-121.344 in 5.056 at
         1232 × 2048; and 2.56-117.76 in 2.56 at 1232 × 1026.
 - **A limit written off its step leaves the exposure ceiling where it was.**
+
     - A raw write of 180,860,000 B/s was stored as 180,856,000. `ExposureTime`'s maximum,
         and auto exposure with it, stayed at 487.76 ms for 10 frames, paused or streaming,
         with Aravis's register cache off.
@@ -919,6 +984,7 @@ checked by signal, 2026-11-23). The CM3-U3-31S4C agrees except where noted.
         driver and raw (2026-12-04).
     - The driver always writes on the step of the current image.
 - **What the driver does under auto exposure** (`frame_rate = AUTO`):
+
     - The rate is off, switched off from `Continuous`, so the period follows the camera's
         choice.
     - After every write to the image size (open, preview, stop), it lowers the limit back
@@ -957,6 +1023,7 @@ exposure). Each format has its own `throughput_limit` maximum (the "Max MB/s" co
     the first it shapes.
 - **The processed mono formats stop at 36.6 frames/s,** below what their link maximum
     would carry. `BayerRG8` runs at 55.6. The reference explains why:
+
     - A raw (Bayer) format bypasses the camera's FPGA color core, "but allows for faster
         frame rates".
     - Mono on a color camera goes through the core ([Chameleon3 Technical
@@ -964,6 +1031,7 @@ exposure). Each format has its own `throughput_limit` maximum (the "Max MB/s" co
     - The sensor's 55 frames/s is the spec.
 - **12-bit packed formats** unpack to `uint16` with the bits in the low end. Two pixels
     share three bytes, laid out two ways:
+
     - `Mono12Packed` (GigE Vision's): each pixel's high 8 bits in bytes 0 and 2, both low
         nibbles in byte 1, pixel 0's in its low half.
     - `Mono12p` (the PFNC's): LSB first, pixel 0 in byte 0 and byte 1's low nibble.
@@ -974,9 +1042,11 @@ exposure). Each format has its own `throughput_limit` maximum (the "Max MB/s" co
 
     The 12-bit packed Bayer formats (`Bayer{RG,GB,GR,BG}12Packed` and `...12p`) go through
     the same unpackers. No camera checked offers them.
+
 - **`Mono16` is the 12-bit image times 16.** Every Chameleon3 but the 13Y3 has a 12-bit
     ADC. A deeper format gets its value left-aligned with the low bits padded
     ([Chameleon3 Technical Reference](#sources), ADC and Pixel Formats). Measured to match:
+
     - The low 4 bits are always 0.
     - Saturated pixels read 65504 (4094 × 16), one step below the 65520 the reference
         gives as the top.
@@ -986,10 +1056,12 @@ exposure). Each format has its own `throughput_limit` maximum (the "Max MB/s" co
     So `Mono16` carries nothing more, yet costs more: 31.0 frames/s at 195.3 MB/s against
     36.6 at 172.9. Prefer a 12-bit format unless something downstream needs 16-bit words.
     The same holds on the 50S5M.
+
 - **`BayerRG16` isn't padded as the reference says.** It reaches 65535 with odd values,
     so it keeps `full_scale` 65535. Why is **unknown**. The white balance gain applies to
     Bayer output (see [Color](#color)), so it may be applied after the ADC.
 - **YCbCr frames keep the camera's bytes.**
+
     - `YCbCr8_CbYCr` is Cb, Y, Cr per pixel (like GStreamer's `IYU2`).
     - `YCbCr422_8_CbYCrY` is Cb Y Cr Y over each pixel pair (FFmpeg's `uyvy422`, OpenCV's
         `UYVY`). Channel 1 is Y, and channel 0 alternates Cb and Cr.
@@ -999,6 +1071,7 @@ exposure). Each format has its own `throughput_limit` maximum (the "Max MB/s" co
 - **`YCbCr411_8_CbYYCrYY`** (6 bytes per 4 pixels) isn't offered, because it has no
     per-pixel shape ([#43](https://github.com/educelab/educelab-devices/issues/43)).
 - **Buffers carry older codes for YCbCr.**
+
     - PySpin's `GetPixelFormatName()` gives `YUV411_8`, `YUV422Packed` and `YUV444Packed`.
     - Every backend reports the PFNC codes of `YUV411_8_UYYVYY` (0x020C001E),
         `YUV422_8_UYVY` (0x0210001F) and `YUV8_UYV` (0x02180020), not the `YCbCr` ones
@@ -1019,6 +1092,7 @@ On the CM3-U3-31S4C (firmware 1.12.3.00), 2026-11-19, unless noted.
 **The mosaic.** `PixelColorFilter` reads `BayerRG` in every pixel format, Mono included.
 
 - The driver reports it as `GenICamCamera.color_filter`, whatever the format.
+
     - If the camera has no such node, or its node names no mosaic in the format it opens
         in, the value comes from the name of a Bayer format the camera offers.
     - It is `None` on a mono sensor.
@@ -1034,6 +1108,7 @@ On the CM3-U3-31S4C (firmware 1.12.3.00), 2026-11-19, unless noted.
 **White balance.**
 
 - **Nodes:** `BalanceWhiteAuto` and `BalanceRatio`.
+
     - `BalanceWhiteAuto` offers `Off`, `Once` and `Continuous`, and opens at `Continuous`.
     - `BalanceRatio` sits behind `BalanceRatioSelector`. The selector lists `Red`, `Green`
         and `Blue`, but `Green` is unavailable.
@@ -1046,10 +1121,12 @@ On the CM3-U3-31S4C (firmware 1.12.3.00), 2026-11-19, unless noted.
     - Every white balance node is unavailable in the Mono formats.
 - **Settings:** `BalanceWhiteAuto` (`Off` or `Continuous`; `Once` is left out),
     `balance_ratio_red` and `balance_ratio_blue`.
+
     - Each ratio read or write sets the selector and puts it back, even if the access
         fails.
     - The settings appear and disappear with `pixel_format`.
 - **The ratios are relative to green,** and the camera keeps its smallest channel gain at
+
     1. A ratio above 1 raises its channel. A ratio below 1 raises the other two instead.
     - With exposure and gain fixed in `BayerRG16`, red at 2 and 4 gave ×2.01 and ×4.09 of
         red's signal. Blue gave ×2.02 and ×4.07.
@@ -1059,11 +1136,13 @@ On the CM3-U3-31S4C (firmware 1.12.3.00), 2026-11-19, unless noted.
 - **They scale the signal above the black level.** Raw frames carry a pedestal from
     `BlackLevel`, 5.859 % of full scale: 3840 in 16 bits, 15 in 8. A near-dark frame reads
     it.
+
     - The processed formats keep it (`RGB8`'s darkest pixel read 22).
     - The black level isn't exposed
         ([#42](https://github.com/educelab/educelab-devices/issues/42)).
 - **Frame metadata** records `BalanceWhiteAuto` and both ratios. Captures record them;
     preview frames skip them.
+
     - Reading a ratio takes about 1.2 ms. Recording took 4.9 ms per capture through
         Spinnaker and GenTL, and 6.8 ms through Aravis.
     - While auto is `Off`, only the driver's own writes move the ratios. It keeps them and
@@ -1087,10 +1166,12 @@ The findings:
     `cv2.cvtColor(bayer, cv2.COLOR_BayerBG2RGB)` of the `BayerRG8` frame per channel, with
     slope 1.001, offset about 0, and a residual of 1-2 counts, about the noise. The scene
     was static, with fixed exposure, gain and white balance, and 8 frames averaged.
+
     - OpenCV names a pattern by its second row, so the camera's `BayerRG` is OpenCV's
         `BayerBG`. The other three codes fit worse.
 - **Away from identity it isn't.** Each control was taken from identity in turn, and
     `RGB8` compared against the same demosaic (mean difference 1.47 counts at identity):
+
     - `Saturation` 200 doubled chroma (camera ÷ host 1.94), and 0 gave grey (0.004).
         `SaturationEnabled` off is the same as 100.
     - `Gamma` 0.5: mean difference 39.8 counts. `Gamma` is writable only while
@@ -1100,6 +1181,7 @@ The findings:
         or `SharpnessEnabled` off was within the noise of auto, so auto sharpening is mild.
     - Turning `SaturationEnabled` off and back on once left `Saturation` at 85.94 (raw 880
         of 1024), not the 100 it had.
+
         - A repeat on 2026-12-08 changed it once in 27 toggles: through GenTL, the third
             toggle at the as-found `Sharpness` left 125.
         - Through Aravis and Spinnaker, every toggle left 100.
@@ -1109,6 +1191,7 @@ The findings:
 - **The driver opens a camera as found.** It offers these as settings under their node
     names: the switches, `Gamma`, `SharpnessAuto`, `Sharpness`, `Hue`, `Saturation`,
     `LUTEnable` and `pgrDefectPixelCorrectionEnable`.
+
     - Frames record each switch, and each value while its switch is on.
     - The driver reads the processing on the first capture after a setting write. It reads
         `Sharpness` on every capture while `SharpnessAuto` is choosing it.
@@ -1116,11 +1199,13 @@ The findings:
         `RGB8` and YCbCr. Raw Bayer is the only output it can't change.
 - **Which format offers which node** (31S4C and 50S5M, firmware 1.12.3.00, through
     Aravis, 2026-12-08):
+
     - Bayer formats offer only defect correction.
     - `Hue` and `Saturation` exist only in `RGB8` and YCbCr.
     - The 50S5M's `Mono8` has no gamma or sharpening nodes, and it has no LUT in any
         format. The 31S4C's `LUTEnable` is in `Mono8`, `RGB8` and YCbCr.
 - **Each value is writable only while its switch allows it:**
+
     - `Gamma` needs `GammaEnabled` on, `Hue` needs `HueEnabled`, and `Saturation` needs
         `SaturationEnabled`.
     - `Sharpness` needs `SharpnessEnabled` on and `SharpnessAuto` `Off`.
@@ -1130,6 +1215,7 @@ The findings:
     - `SaturationAuto` and `HueAuto` offer only `Off`.
 - **A pixel format change usually resets none of them.** With `SharpnessAuto`
     `Continuous`, the camera picks `Sharpness` again after each change.
+
     - One exception wasn't isolated. With every processing node written away from its
         value, a trip `RGB8` → `Mono8` → `RGB8` on the 31S4C turned `GammaEnabled` off
         through Spinnaker and GenTL.
@@ -1137,6 +1223,7 @@ The findings:
     - Reading a processing node takes about 0.5 ms through Aravis (79 reads took 36-40 ms in total).
 - **Don't write their raw registers** (`SharpnessCtrl_Reg`, `HueCtrl_Reg`,
     `PixelDefectCtrl_Reg` and the like).
+
     - In Bayer formats the camera reports the sharpening enable bit as off. Writing that
         value back turned sharpening off in every format, along with `SharpnessAuto`.
     - A value write while a feature is off is accepted and ignored.
@@ -1160,6 +1247,7 @@ BlackLevel / 100 × 2^bits on the 31S4C and the 50S5M, in every format. At the o
     16 + BlackLevel / 100 × 219 (29 at 5.859 %).
 - **Up to about 16 dB it doesn't follow gain. Above that it rises.** At the shortest
     exposure in `Mono16`, the dark median was:
+
     - 3840 from 0 to 16 dB.
     - 3856-3904 at 24 dB.
     - 3920-4112 at 40 dB.
@@ -1167,9 +1255,11 @@ BlackLevel / 100 × 2^bits on the 31S4C and the 50S5M, in every format. At the o
 
     These values vary between runs and units. `Mono12p` moved the same way in 12-bit codes
     (240 to 281 at 48 dB). `Mono8` stayed at 14-16.
+
 - **At 0 dB it doesn't follow exposure:** 3808-3872 from 100 ms to 3 s.
 - **At high gain and long exposure, the clamp makes it unpredictable.**
     `BlackLevelClampingEnable` is on as found.
+
     - With it on, the dark level climbs with exposure. Then it drops by 5,700-8,000
         `Mono16` counts between consecutive frames at the same settings, and climbs again.
     - The 31S4C dropped after 1.5-2 s at 48 dB and 2-3 s at 24 dB. The 50S5M dropped
@@ -1177,6 +1267,7 @@ BlackLevel / 100 × 2^bits on the 31S4C and the 50S5M, in every format. At the o
     - With the clamp off, the dark level rose steadily with exposure, about 4,800 counts a
         second at 48 dB.
 - **At the shortest exposure the clamp matters only at high gain.**
+
     - At 48 dB, clamp off gave 3184 and 2864 against 4096 and 4544 on (at 5.859 %). It gave
         432 and 272 against 976 and 784 (at 0 %).
     - At 0 dB clamp on and off read the same.
@@ -1225,6 +1316,7 @@ The CM3s send chunks for `CRC`, `FrameCounter`, `OffsetX`/`OffsetY`, `Width`/`He
 - **A frame can begin after a write and integrate the old exposure.** Through Aravis on
     `0135BAD4` at 1 Hz, the exposure went from the minimum to 0.25 s. The next frame's
     chunk said the minimum, it began after the write, and it read black.
+
     - Dating that frame by the new exposure would put it before `not_before` only by
         luck.
     - Under `not_before` with a held exposure, the driver drops any frame whose chunk
@@ -1239,6 +1331,7 @@ Verified 2026-12-08.
     the multi_pyspin project). The rig is consistent with this: on 2026-10-20 the five cameras'
     counters had started within 13 s of each other, as if the hub powered them together.
 - **Comparing a frame with host time** needs an offset, which the driver measures:
+
     1. Execute `TimestampLatch`.
     2. Read the latched value.
     3. Take host time minus the latched value.
@@ -1246,12 +1339,14 @@ Verified 2026-12-08.
     The driver uses the median of 20 samples (`TIMESTAMP_SAMPLES`). The count comes from
     `pgs-scan` `dev`, which took it from the multi_pyspin project. Host time is the midpoint of the
     latch call.
+
     - The offset is measured at `open()`, again after every 5 stale frames in a capture,
         and on `measure_timestamp_offset()`.
     - On the CM3-U3-50S5M, five measurements spread by 37-46 µs (hardware test, 2026-10-19
         and 2026-10-20).
 - **The latched value's node name varies.** It is `Timestamp` on newer cameras and
     `TimestampLatchValue` on older ones.
+
     - The driver reads `Timestamp` and falls back to `TimestampLatchValue`.
         `el-devices spinnaker` prints which (`timestamp_node`).
     - The Chameleon3 CM3-U3-50S5M has `Timestamp` (verified on all five units, firmware
@@ -1263,6 +1358,7 @@ Verified 2026-12-08.
     added the ~44 ms difference.
 - **`Frame.timestamp` is the start of exposure.** It is the device timestamp plus the
     offset, minus the `ExposureTime` read at the start of the capture.
+
     - So `not_before` rejects any frame whose exposure began before it. That is what a rig
         wants after moving a stage or changing a light.
     - The raw end-of-exposure counter stays in the metadata as `device_timestamp_ns`.
@@ -1286,6 +1382,7 @@ The checks:
     `SPINNAKER_IMAGE_STATUS_MISSING_TRAILER` (`IMAGE_MISSING_TRAILER` before 3.0). The
     driver accepts that status as complete and flags it as `missing_trailer` in the
     frame's metadata, as `pgs-scan` `dev` does.
+
     - Missing trailers appear when the USB link is saturated (up to 59 of 100 captures on
         one camera, 2026-10-19). They don't appear when every camera is capped at 80 MB/s.
     - **These frames are intact** (CM3-U3-50S5M, 2026-10-20: 192 frames from five
@@ -1392,6 +1489,7 @@ notes in [Exposure limits](#exposure-limits). Same camera and scene throughout: 
 through Aravis, Fedora Asahi aarch64, Mono16, dim room, 2026-12-04. Newest round first.
 
 - **Third round.** Preview sets its limit under auto exposure:
+
     - **The contract case passed** at 180.86 MB/s: the limit 88.48 in preview (35 steps of
         2.528), preview 217.23 ms against 216.89 free-running. At 80.38: 37.92 in preview,
         506.75 ms against 487.76, since the step below 40.19 is 37.92.
@@ -1401,6 +1499,7 @@ through Aravis, Fedora Asahi aarch64, Mono16, dim room, 2026-12-04. Newest round
         region tests among the skips on the dim scene.
     - Not yet run through Spinnaker or GenTL, nor on a CM3-U3-31S4C.
 - **Second round.** The limit was scaled by width but only lowered:
+
     - **The contract case passed** at 80.38 and 180.86 MB/s: free-running 487.76 and
         216.89 ms, preview 506.75 ms both times, each settled after 9 frames (3.6-7.7 s).
         The limit read 37.92 in preview both times, the camera's own choice, and was back
@@ -1418,6 +1517,7 @@ through Aravis, Fedora Asahi aarch64, Mono16, dim room, 2026-12-04. Newest round
         tests skip a region a second capture doesn't match.
 - **First round.** The limit was fitted from maximum × limit read at the capture
     geometry and in preview:
+
     - **Preview reached a capture's auto exposure:** 506.75 ms in a 2×2 preview at
         37.92 MB/s against 487.76 ms free-running at 80.38. The limit was back at 80.38
         after stopping.
@@ -1442,6 +1542,7 @@ scene moved during the first runs. Only the runs on a static scene count.
 - **`pytest -m hardware`:** Spinnaker 39 passed, 1 skipped. The same suite through Aravis
     and GenTL, 38 passed, 1 skipped each
     ([usb3-vision.md](usb3-vision.md#cm3-u3-31s4c-three-backends)).
+
     - The white balance check failed once in four Spinnaker runs, at red's step ratio at
         the edge of its 1 ± 0.15.
     - Bayer previews correlate about 0.85 with the region they show (Mono8 0.95), close to
@@ -1452,6 +1553,7 @@ scene moved during the first runs. Only the runs on a static scene count.
     differs from `Mono8` by 2.0.
 - **White balance, color and processing:** see [Color](#color).
 - **`link_recoveries`** (`USB3LinkRecoveryCount`):
+
     - It rises by about one with each open and close through Spinnaker or its GenTL
         producer. It rarely rises through Aravis, and it doesn't rise while streaming (300
         captures over three format changes added none). It read 138 at the end.
@@ -1499,12 +1601,14 @@ frames or failed captures.
     Triggering is about 100 ms faster per capture than free-running. It varies by a few
     milliseconds instead of a hundred or more, and drops no frames, in line with the
     estimate.
+
     - Uncapped, each triggered camera streamed about 7.7 frames/s, 77.4 MB/s.
     - Exposure start climbs about 2 ms per camera in the order the CLI fires them (2.4, 4.6,
         6.7, 8.5, 10.4 ms), so each `TriggerSoftware` call takes about 2 ms.
     - One trigger run ended with numpy's reference-count message ([Hazards](#hazards)).
 - **Step 9** (`spin-9b-missing-trailer.log`). A first attempt, `spin-9-missing-trailer.log`,
     inherited the 80 MB/s limit and saved only the five reference frames.
+
     - Free-running, 20 ms, 190.912 MB/s: 24, 15, 32, 61 and 60 missing trailers on
         20305113, 20305114, 20305122, 20298452 and 20298479.
     - All 192 saved frames are intact ([Capturing a frame](#capturing-a-frame)).
@@ -1516,6 +1620,7 @@ frames or failed captures.
     behaves as intended.
 - **Step 7,** 20305113 (`spin-7b-tests.log`, `spin-7c-tests.log`). 15 of 16 hardware
     tests passed in each run.
+
     - Offset spread 37 and 42 µs. 300 captures: 300 stale, 0 incomplete, 0 re-measured,
         dtype reference drift 0.
     - The software-trigger test failed both times, before the driver primed the trigger
@@ -1523,6 +1628,7 @@ frames or failed captures.
         The second got a frame 1.054 s after the request, over the test's 1 s limit, after a
         re-fire.
 - **Step 7, software-trigger test only,** 20305122.
+
     - Without priming (`spin-7d-trigger.log`) it failed. The first capture re-fired once
         and began 1026.9 ms after the request. The other 19 began 1.2-14.4 ms after it,
         except three at 98.2, 108.4 and 110.4 ms (captures 2, 3 and 6) with no re-fire. Those
@@ -1539,11 +1645,13 @@ Chameleon3 CM3-U3-50S5M, firmware 1.12.3.00, all on one Acroname USBHub3p (seria
 (end-of-exposure) timestamp minus the request. Later logs print exposure start.
 
 - **USB 2 camera:** 20305114, on hub port 3, negotiated USB 2 only.
+
     - A power cycle (`el-devices hub cycle 3`) didn't bring it back to USB 3. A bad cable
         is suspected.
     - Its throughput limit maximum was 50.24 MB/s against 190.912 on USB 3.
     - It was left out of the later runs.
 - **Step 4, five cameras** (logs overwritten; numbers from the session), Mono16, gain 10:
+
     - minimum exposure: 20305114 streamed 4.0 frames/s, 40.2 MB/s, latency median
         498.6 ms; the other four ~9.5 frames/s, 95.4 MB/s each. All cameras per capture:
         median 498.9 ms, set by the USB 2 camera. Missing trailers: 61 on 20298479, 4 on
@@ -1562,6 +1670,7 @@ Chameleon3 CM3-U3-50S5M, firmware 1.12.3.00, all on one Acroname USBHub3p (seria
     | 20 ms, capped at 80 | 8.0 frames/s, 80.4 MB/s | 184.3–248.7 ms | median 249.3 ms | 0 |
 
     Stale frames: about 51 per 100 captures uncapped, about 101 capped.
+
 - **Exposure limits:** see [Settings](#settings).
 - **Step 6,** 20305113 alone, Mono16, gain 0, uncapped (19.0 frames/s, 190.8 MB/s),
     50 captures: at 1 ms, latency median 104.9 ms, frame age 48.2 ms, difference 56.7 ms;
@@ -1585,6 +1694,7 @@ USB 3 link). Raw log: `spinnaker.log` (step 3).
 
 - **Step 2:** all five listed with serial and model.
 - **Step 3,** one camera (20305113), 50 captures, Mono8, 10 ms exposure:
+
     - timestamp node `Timestamp`; offset 1792171556.358970 s, which puts the camera's
         counter at zero at 13:25 that day, consistent with a counter that starts at
         power-on;
@@ -1597,6 +1707,7 @@ USB 3 link). Raw log: `spinnaker.log` (step 3).
     - streaming ~35.7 frames/s, ~178.8 MB/s.
 - **Step 4 failed:** every capture thread raised `AttributeError: module 'PySpin' has
     no attribute 'IMAGE_MISSING_TRAILER'` (165 tracebacks).
+
     - The driver then used the pre-3.0 status name. PySpin 4.4.0 calls it
         `SPINNAKER_IMAGE_STATUS_MISSING_TRAILER`.
     - The error only appeared with all five cameras streaming, since incomplete frames

@@ -145,6 +145,7 @@ forever for the stage to reach the unclamped target.)
     `ALARM:8`, 2026-10-29). The driver treats an alarm during a line as that line
     failing, whatever the reply.
 - **Replies are matched by counting.** GRBL answers each line once, in order.
+
     - When the driver gives up waiting for a line (a timeout, an alarm or `stop()`), it
         drops that line's reply when it comes. The reply isn't taken for the next line's.
         Otherwise the late `ok` to a failed `$H` would make the next `home()` return at
@@ -153,12 +154,14 @@ forever for the stage to reach the unclamped target.)
 - **Jog-cancel only cancels a jog GRBL has already read.** GRBL acts on real-time bytes
     as they arrive but reads lines later. A cancel right behind a `$J=` line can arrive
     first and do nothing.
+
     - The driver doesn't send a motion line once `stop()` has been called. If `stop()`
         came while the driver waited for a jog's `ok`, it repeats the cancel after that
         `ok`.
     - A soft reset has no such gap: GRBL discards unread lines when it resets.
 - **A cancelled jog decelerates, and GRBL drops jogs sent meanwhile.** It answers them
     `ok`, then flushes its planner when the cancel completes.
+
     - Before a move, jog or homing, the driver waits for the state to leave `Jog`. During
         a `jog()` it raises `DeviceBusy` instead, until `stop()`.
     - **Verified** that the state stays `Jog` after a cancel (2026-10-29). The dropped
@@ -271,11 +274,13 @@ a controller set to report it would make every move time out. The reports also c
 - `el-devices xcarve check`: all six 10 mm moves at 10 mm/s arrived within 0.05 mm.
 - `pytest -m hardware` with motion allowed: the first `$H` ended in `ALARM:8` (pull-off
     failed to clear the limit switch).
+
     - The **Z limit switch had broken** and read as triggered (`Pn:Z`) from then on.
     - The test fixture homed again for each test, and the driver took the late `ok` to the
         failed `$H` as the next one's reply. The driver now drops that late reply.
     - The other motion tests failed with `error:8` (not idle) and moved nothing.
 - Recovery: with hard limits on, an unlocked jog alarmed at once (`ALARM:1`).
+
     - With the switch unplugged, `Pn:Z` cleared. Z was unlocked with `$X` and jogged down
         10 mm, to −9.998.
     - The maintainer then reported the switch fixed.
@@ -283,6 +288,7 @@ a controller set to report it would make every move time out. The reports also c
     the switch was pressed by hand. `el-devices xcarve home` then homed to X −699,
     Y −699, Z −1.
 - `pytest -m hardware` with motion allowed, after the repair: 11 passed.
+
     - Homing from near home: 6.6 s.
     - 10 mm at 10 mm/s: X 1.16 s, Y 1.15 s, Z 1.37 s; the extra over 1 s is
         acceleration, slower on Z (`$122` 50 mm/s² against 500).
@@ -291,6 +297,7 @@ a controller set to report it would make every move time out. The reports also c
     - A 40 mm X move with a 1 s timeout: cancelled 11.8 mm in, at −687.225.
     - A target past the limit (X +1): refused, nothing moved.
 - After the PR #21 review fixes, the same day:
+
     - `pytest -m hardware` with motion allowed: 11 passed in 22 s.
     - A 0.5 s X jog at 10 mm/s, then `stop()`: stopped 5.0 mm in. The state right after was
         still `Jog`.

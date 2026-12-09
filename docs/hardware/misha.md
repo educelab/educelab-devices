@@ -43,6 +43,7 @@ inspecting a board. The marked ones come from at most three units.
   hardware 1.1 (2026-10-20). So does `MISHA_5d5bbef1` (2026-11-23).
 - **USB-serial bridge**: Silicon Labs CP2102N, VID:PID `10C4:EA60`, with a factory
   unique 128-bit serial number. **Verified** on three units:
+
     - `MISHA_e6a00ad8` and `MISHA_2108d7a8`, 2026-10-13. One had factory serial
       `c6f2674f…`.
     - `MISHA_5d5bbef1`, 2026-11-23, factory serial `d840451d…`.
@@ -58,6 +59,7 @@ This section is from the schematic; units may differ.
   carries I²C and the brightness line.
 - **Band enables**: each board has one MCP23017 I/O expander. Each expander output
   enables one band, and the firmware maps wavelengths to pins.
+
     - The main board's expander is at I²C `0x21`; Arduino pin 4 drives its `A0` high.
     - The second board's is at `0x20`.
     - Arduino pin 7 resets the main board's expander. The cable doesn't carry that
@@ -70,6 +72,7 @@ This section is from the schematic; units may differ.
   [Brightness and exposure](#brightness-and-exposure)).
 - **One band at a time**: all bands share the one brightness line. Each lit band draws
   about 1 A from the panel's 9 V, 4 A supply.
+
     - `MishaLight` declares this as `concurrency = ChannelConcurrency.EXCLUSIVE`.
     - It is expected to stay true for the planned IR1050 variant, which drives several
       LED groups from one channel. That variant isn't built or checked yet.
@@ -120,6 +123,7 @@ description. **Verified** 2026-11-23.
 - **Opening the port resets the board.** The DTR line pulses when a port opens, which
   resets an Arduino-style board. Asking pyserial to keep DTR low doesn't reliably stop
   it on Linux or macOS.
+
     - A reopened MISHA panel resets and comes back dark
       ([State and recovery](#state-and-recovery)). It ignores commands for a while
       ([Timing](#timing)).
@@ -221,6 +225,7 @@ spread at 100%. With 10 frames, differences under about 1% are within noise.
   1/40 s, where flicker shows most. Any flicker at 100% is below that.
 - **Dimming uses a ~60 Hz software PWM.** The firmware drives D3 with the SoftPWM
   library: Timer 2, a period of about 16.7 ms on a 16 MHz part (`SoftPWM.cpp`).
+
     - Below 100% the light blinks at that rate. Exposures that aren't a whole number of
       periods then vary in brightness.
     - Flicker was worst at 1/40 s (about 1.5 periods): 18% at 50%, 2.5% at 90%.
@@ -233,6 +238,7 @@ spread at 100%. With 10 frames, differences under about 1% are within noise.
   51.4%, 90% gave 92.1%, 95% gave 97.8%). Below 25% it falls off: 10% gave 8.4% and 5%
   gave 2.1%.
 - **The LED drivers ramp over about 1.8 ms**, which explains the fall-off.
+
     - Each driver's 22 nF slope capacitor sets its rise and fall time: 800 µs at 10 nF,
       linear in the capacitance (STCS2A datasheet, Rev 3).
     - So each pulse of light is a trapezoid. At low levels the pulses are shorter than
@@ -359,6 +365,7 @@ hardware 1.1: `MISHA_2108d7a8` and `MISHA_e6a00ad8`. Raw logs: `misha-1-check.lo
   lit when opened, every band from 365 to 940 nm acknowledged at 25%, nothing lit after
   all off.
 - Hardware tests: 25 of 25 passed on each panel, about 23 s per run. They cover:
+
     - identification on current firmware
     - every band lit alone and turned off
     - lighting a band turning off the lit one

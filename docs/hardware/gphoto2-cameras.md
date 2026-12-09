@@ -231,7 +231,9 @@ after another take longer: 3.6–3.7 s, over 10 in a row (body `…03059822`, 20
     Choices are the native choices that parse as numbers, in the camera's order. Pick one
     with `Setting.nearest()`. Writes send the camera's own text for the choice, and read
     back as written. **verified** on the Z7 II for `exposure_time`.
+
 - **Z7 II choices.**
+
     - `shutterspeed` gives decimal seconds (`0.3333s`): 55 choices, 53 of them numbers,
         from 1/8000 s to 30 s. The two that aren't are Bulb and Time; their exact text wasn't
         recorded.
@@ -241,6 +243,7 @@ after another take longer: 3.6–3.7 s, over 10 in a row (body `…03059822`, 20
     - `f-number` choices depend on the lens: f/4 to f/22 on the 24–120 mm f/4.
 
     **verified**.
+
 - **Values that aren't numbers** (`Bulb` and `Time` shutter speeds, an `Auto` ISO on
     some bodies) are left out of the canonical choices. While the camera is set to one, the
     canonical setting is still listed with `value` `None`. Writing any of its choices takes
@@ -250,6 +253,7 @@ after another take longer: 3.6–3.7 s, over 10 in a row (body `…03059822`, 20
     while it is on. **verified**.
 - **Native settings** are every other widget, by libgphoto2's name (e.g. `imagequality`,
     `whitebalance`):
+
     - Radio and menu widgets are strings with `choices`.
     - Ranges are floats with `minimum`, `maximum` and `step`.
     - Toggles are booleans.
@@ -387,6 +391,7 @@ More live-view behavior:
     **verified**.
 - **Z7 II displays during live view** (macOS, firmware V1.62, libgphoto2 2.5 via
     python-gphoto2, 2026-11-10, `z7_live_view.py viewfinder`). **verified**:
+
     - At open, `viewfinder` reads `0` and the rear screen and EVF show the scene.
     - The first `capture_preview()` starts live view on the host. `viewfinder` then reads
         `1`, and both displays show "Connected to PC" and go blank. The first preview took
@@ -409,9 +414,11 @@ More live-view behavior:
     `liveviewzoomarea` (`0`, `512`, `1024`, `2048`) magnifies without changing the frame
     size. `0` is the whole sensor, `512` the tightest crop, `2048` the loosest. Score a
     zoomed XGA frame for sharpness. **verified**.
+
 - **Z7 II zoom geometry** (macOS, 2026-11-10, `z7_live_view.py afmap` and
     `z7_afmap_match.py`, which finds each zoomed XGA frame in a full-sensor XGA frame by
     template matching). **verified** unless marked:
+
     - The crop is `liveviewzoomarea` **sensor pixels wide**, at the sensor's 3:2 aspect:
         `2048` showed 0.248 of the sensor's width and height (2048 / 8256), `1024` 0.124,
         `512` 0.062.
@@ -527,6 +534,7 @@ Z 24–120 mm f/4 (`dslr-focus-linux-3.log`, `gphoto2-hw-linux-3.log`).
     up after `FOCUS_LIMIT_MAX_STEPS` (1,000,000).
 - **Step size**: on the Z7 II with the 24–120 mm, near to far is about 57,000 steps
     (57 moves of 1000).
+
     - 57 moves take 42 s, about 0.15 s per move plus the 0.6 s settle wait. **verified** (the 57,000 steps above rest on this count).
     - Driving to the near stop takes 1.4–4.4 s. **verified**
     - A 30-point sweep from far to near gave a smooth sharpness curve (variance of the

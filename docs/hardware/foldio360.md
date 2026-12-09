@@ -123,6 +123,7 @@ How `Foldio360` maps the protocol onto the `Stage` role:
     reading further off raises `PositionError`.
 - **Moves.** `move_to` reads the counter and turns the shorter way. An exact half-turn
     goes counter-clockwise. `move_by` is literal: `+720` turns twice.
+
     - Turns longer than one revolution are sent as rotations of at most 360°. Rotations up
         to 380° are verified and longer ones untried.
 - **Timeouts.** With `timeout=None`, each rotation's limit is the watchdog from
@@ -137,6 +138,7 @@ How `Foldio360` maps the protocol onto the `Stage` role:
     device cancels a jog it started. Moving or jogging again while a jog runs raises
     `DeviceBusy`, because what the firmware does with a `rotate` during a jog is untested.
 - **Stop.** `stop()` never waits for the device lock.
+
     - When no other thread is talking to the turntable, it sends `cancel(0)` for a jog it
         started. Otherwise it sends `cancel(0)` and `cancel(1)` 150 ms apart, because motion
         started elsewhere has an unknown mode. The driver logs a lost cancel ack and doesn't
@@ -154,6 +156,7 @@ How `Foldio360` maps the protocol onto the `Stage` role:
     `OK` skips it.
 - **Halo.** `Foldio360.halo` is a `Light` with one mono channel, `"halo"`. It shares the
     turntable's connection and lock, so a halo command waits for a move.
+
     - You can open and close the halo on its own. If the turntable is closed, opening the
         halo opens it and remembers doing so, and closing the halo then closes the turntable
         too. Otherwise closing the halo closes only the halo. Closing the turntable always
@@ -166,6 +169,7 @@ How `Foldio360` maps the protocol onto the `Stage` role:
         Otherwise the driver raises `DeviceTimeout`.
 - **Capture sequence.** `run(frames, on_frame)` holds the device lock for the whole
     sequence and calls `on_frame(index)` at each frame.
+
     - If `on_frame` returns `False`, the sequence ends early. If it raises, the driver
         cancels the sequence and propagates the exception.
     - The steps run at the stage's speed, and each `continue` gets the watchdog for one step
@@ -181,6 +185,7 @@ How `Foldio360` maps the protocol onto the `Stage` role:
         haven't been run.
 - **Errors.** The driver checks arguments before it sends anything, because `FAIL`
     doesn't say which argument was wrong.
+
     - `CommandRejected` means the device answered `FAIL`.
     - `UnexpectedResponse` (a `DeviceError`) means a reply that makes no sense for the
         command. It almost always means lost command/response sync. Stop, and reconnect if it
@@ -275,6 +280,7 @@ Consequences for a client:
 - A rig that needs the same physical zero every session must establish it outside the
     protocol. Align to a fiducial after power-on and keep the offset client-side, or find
     home optically from a reference frame.
+
     - There is no `set_position` to fold the offset into the device
         ([get_position / get_bright](#get_position--get_bright)).
     - Per ADR 0003 the offset is the consumer's, not the driver's. The driver reports the
@@ -544,6 +550,7 @@ shutter timing.
     the [timing](#timing) table.
 - **`frames` is a whitelist, not an arbitrary integer (verified).** Only **24, 36 and 48**
     complete.
+
     - Every other value tested (2, 4, 6, 8, 12, 16, 18, 25, 30, 60, 72, 96) accepts the
         command and returns frame `1`, then **never answers `continue`**. The sequence wedges
         silently, with no error, and stays wedged until `cancel(1)`, which recovers it normally.

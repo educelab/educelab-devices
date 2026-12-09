@@ -103,6 +103,7 @@ turns an XLC2's lights off. `discover()` never opens a port. `XLC2.probe()` and
     (WCH CH340, which `pgs-scan` searches for; **assumed**, no CH340 unit checked yet).
 - It opens. Every serial port is opened exclusively, so a port another program holds
     is skipped.
+
     - On Windows, the lock stops any program.
     - On Linux and macOS, pyserial takes an advisory `flock`. It only stops programs that
         also lock the port: this package, or pyserial with `exclusive=True`.
@@ -169,6 +170,7 @@ Issue #39 tracks these.
 - Replies end in `\r\n` (Arduino `Serial.println`).
 - **On Windows, changing the port's timeout while a reply is arriving kills the
     link.** **Verified** on Windows 11 with pyserial 3.5, 2026-10-30 and 2026-11-02:
+
     - Setting `Serial.timeout` just after sending `<?>` cut the reply to a few bytes
         plus garbage (`Edu\x16%`, `du\x00\x16%`).
     - After that, the same handle got nothing for at least 6 s.

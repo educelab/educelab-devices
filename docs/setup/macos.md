@@ -9,18 +9,22 @@ This page is for Apple Silicon Macs. Intel Macs aren't supported: Spinnaker 4 an
 
 1. Install [Homebrew](https://brew.sh) in its default location, `/opt/homebrew`. The Spinnaker SDK looks for its libraries there and nowhere else.
 2. Choose a Python version:
+
     - **3.12** if the machine will use Spinnaker, since PySpin has wheels for 3.12 only;
     - otherwise **3.11–3.14**.
 
     ```bash
     brew install python@3.12
     ```
+
 3. Make a virtual environment and install the package with the extras you need ([extras](index.md#extras)):
+
     ```bash
     python3.12 -m venv .venv
     source .venv/bin/activate
     pip install "educelab-devices[all]"
     ```
+
 4. Follow the sections below for the devices you use.
 
 ## Machine prep {#machine-prep}
@@ -34,15 +38,19 @@ Devices: FLIR (Teledyne) cameras, such as the CM3-U3-50S5M and CM3-U3-31S4C. Har
 ### Install
 
 1. Install the libraries the SDK links to:
+
     ```bash
     brew install ffmpeg@6 libomp libusb pkgconf
     ```
+
     - ffmpeg must be 6.x. `ffmpeg@6` needs no `brew link` and can sit beside a newer `ffmpeg`.
     - pkgconf may be needed only by the SDK installer (not yet confirmed).
 2. Download the **Spinnaker SDK 4.4.0 or newer** for macOS (arm64) from Teledyne's site and install it.
+
     - 4.4.0 deprecates macOS 13.2 and older.
     - The download comes with the PySpin wheel for the same release.
 3. Install the PySpin wheel from **the same SDK release** into the Python 3.12 environment:
+
     ```bash
     pip install ./spinnaker_python-4.4.0.*-cp312-cp312-macosx_*_arm64.whl
     ```
@@ -72,12 +80,16 @@ Devices: any USB3 Vision camera, including the IDS U3-36P0XCP, which has no othe
 ### Install
 
 1. Install Aravis 0.8 and the libraries PyGObject builds against:
+
     ```bash
     brew install aravis pkgconf cairo
     ```
+
     Homebrew's glib comes with it.
+
 2. If `cc` isn't found, install the Xcode Command Line Tools: `xcode-select --install`.
 3. Install pycairo first, **in its own pip command**, then PyGObject:
+
     ```bash
     pip install pycairo
     pip install PyGObject
@@ -113,6 +125,7 @@ Devices: FLIR cameras, through the GenTL producer that comes with Spinnaker. IDS
 
 1. Install the `gentl` extra: `pip install "educelab-devices[gentl]"`. genicam has wheels for Python 3.11–3.14.
 2. Install the Spinnaker SDK ([Spinnaker](#spinnaker), steps 1 and 2).
+
     - It puts its producer in `/usr/local/lib/spinnaker-gentl`.
     - It sets `GENICAM_GENTL64_PATH` to that folder.
     - Open a new terminal afterwards.
@@ -139,6 +152,7 @@ Devices: cameras libgphoto2 supports, such as the Nikon Z7 II. Hardware notes: [
 
 1. Install the `gphoto2` extra: `pip install "educelab-devices[gphoto2]"`. The wheel includes libgphoto2.
 2. **Every session**, before opening a camera:
+
     1. Quit Image Capture and Photos.
     2. Run `killall -9 ptpcamerad` **once**.
     3. Open the camera straight away.

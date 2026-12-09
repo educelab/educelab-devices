@@ -3,6 +3,7 @@
 Most backends need more than `pip install`: vendor SDKs, system libraries, udev rules or OS permissions. When one of those is missing, there's often no error. The camera, hub or turntable doesn't appear in the list.
 
 1. **Follow your platform's page** from the top. It installs the package with the [extras](#extras) for your devices.
+
     - [macOS (Apple Silicon)](macos.md)
     - [Fedora (x86_64 and Asahi arm64)](fedora.md)
     - [Ubuntu LTS](ubuntu.md)

@@ -2,20 +2,32 @@
 
 This is the lab's first USB3 Vision camera that isn't a FLIR. The generic GenICam drivers run it: `AravisCamera` (`educelab.devices.cameras.aravis`) and `GenTLCamera` (`educelab.devices.cameras.gentl`). [usb3-vision.md](usb3-vision.md) explains how those drivers work and what they add on top of Aravis and GenTL. The [setup guides](../setup/index.md) install their libraries. This page covers the camera itself.
 
-Everything here was observed on one unit (serial `4110091493`, firmware `3.90.27889`) on the lab Mac (macOS 27, arm64) through Aravis 0.8.36, on 2026-10-22, unless marked otherwise. The [README](README.md#how-sure-we-are) explains what **verified**, **assumed** and **unknown** mean.
+We observed everything here on one unit (serial `4110091493`, firmware `3.90.27889`) on the lab Mac (macOS 27, arm64) through Aravis 0.8.36, on 2026-10-22, unless marked otherwise. The [README](README.md#how-sure-we-are) explains what **verified**, **assumed** and **unknown** mean.
 
 ## Start here
 
-- **Plug it into USB 3.** It doesn't work on USB 2.0 (see [Transport](#transport)).
-- **On a Mac, use Aravis.** IDS's GenTL producer has no macOS build. On Linux, Aravis works in async USB mode, which the driver uses everywhere. On Windows, use GenTL through IDS peak's producer. On Linux, GenTL works but can't date frames, so it refuses `not_before`.
-- **Gain has 49 steps.** The camera rounds a written factor down to one of them ([Nodes](#nodes)).
-- **Pixel formats:** Mono8 and `Mono10g40IDS` only ([Pixel formats](#pixel-formats)).
-- **No timestamp latch.** The driver dates frames by arrival, good to about ±2 ms. Use software trigger when timestamps matter ([Timestamps](#timestamps)).
-- **Long exposures need care.** A software trigger cuts the longest exposure to about 0.6-0.7 s, and a high throughput limit lowers it too ([Frame rate](#frame-rate)).
-- **Never set `TLParamsLocked`.** The camera then needs a power cycle ([Hazards](#hazards)).
-- **No on-camera processing.** The camera has no sharpening, gamma or lookup table, and no chunk data ([Nodes](#nodes)).
+1. Plug the camera into a USB 3 port. It doesn't work on USB 2.0 ([Transport](#transport)).
+2. Run the [manual check](#manual-check) to confirm the camera works on your machine.
+3. Pick the backend for your platform: Aravis on macOS, GenTL on Windows, either on Linux ([Transport](#transport)).
+4. Never set `TLParamsLocked` ([Hazards](#hazards)). If the camera stops streaming, power-cycle it ([State and recovery](#state-and-recovery)).
+5. Expect a few limits: gain comes in fixed steps ([Nodes](#nodes)), there are two pixel formats ([Pixel formats](#pixel-formats)), and frames are dated by arrival unless you use software trigger ([Timestamps](#timestamps)). Long exposures need care ([Frame rate](#frame-rate)).
 
-Run the [manual check](#manual-check) below to confirm the camera works on your machine before anything else. If the camera is wedged, power-cycle it first (on the lab rig, `el-devices hub cycle 6`).
+## Identity
+
+- **Model.** IDS sells it as the U3-36P0XCP-M-GL (monochrome, glass lid). The camera reports its model as `U3-36PxXCP-M` and its vendor as `IDS Imaging Development Systems GmbH`. Verified.
+- **Firmware.** `3.90.27889` on this unit, read from `DeviceFirmwareVersion` (the driver's `info.firmware_version`). IDS lists uEye+ firmware 3.94 with IDS peak 26.06; no changelog was found, and the lab has chosen not to update. Updating needs IDS peak's tools, which run on Linux and Windows only. Verified (version on the unit); assumed (3.94, from IDS's manual pages).
+- **On the host.** USB vendor ID `1409`. Aravis's device ID is `IDS Imaging Development Systems GmbH-1409f4fb04e5-4110091493`, and both Aravis and the driver report serial number `4110091493`, the same serial the camera's `DeviceSerialNumber` gives. Verified.
+- **Sensor.** 5136 × 3856 pixels (`SensorWidth`, `SensorHeight`, equal to `WidthMax`, `HeightMax`). Frames come out at 5112 × 3840: as found, `Width` and `Height` crop the sensor at `OffsetX` = `OffsetY` = 8. Rolling shutter (`SensorShutterMode = Rolling`, the only entry), `SensorOperationMode = Default`. The sensor model is readable from the `SensorInformation` node; not yet recorded. Verified (size and shutter).
+
+## Hazards
+
+- **Never set `TLParamsLocked`.** With it set to 1, the camera streams nothing through Aravis until you power-cycle it, even after you clear the flag. The driver leaves it alone, as Aravis's own tools do. Verified.
+- **Aravis's USB mode.** In sync mode on Linux, frames arrive incomplete. In async mode on macOS, closing the camera once hung forever (in `arv_uv_stream_finalize`), and the next session got only `missing-packets` frames until a power cycle; since the driver waits for an async stream to go quiet before dropping it, 10 open/capture/close cycles and the hardware tests (23 passed, 2 skipped, 2026-10-29) closed cleanly. The driver uses async everywhere. Verified; see [usb3-vision.md](usb3-vision.md#hazards).
+- **Bandwidth.** Cap the FLIR cameras' throughput when they share a link with this camera. With five uncapped CM3-U3-50S5M cameras on one hub, this camera got only `size-mismatch` frames: about 5 × 181 MB/s plus 162 MB/s on one USB 3 upstream link. Verified.
+- **Occasional `size-mismatch` frames** (2 of 22 and 4 of 25 frames, in two runs) with only this camera streaming. The cause is **unknown**. The driver drops them as incomplete and takes the next frame.
+- **At 280 MB/s or more beside another streaming camera**, nearly every frame is `size-mismatch`: with one CM3-U3-50S5M free-running at 80 on the same hub, 240 MB/s was clean. See [usb3-vision.md](usb3-vision.md#sharing-a-usb-link). Verified 2026-11-23.
+- **Exposure writes clamp silently.** The camera accepts an out-of-range `ExposureTime` and clamps it ([Nodes](#nodes)). The driver checks ranges itself, so callers get `ValueError`. Verified.
+- **Switching to software trigger silently cuts a long exposure** to about 0.6–0.7 s ([Frame rate](#frame-rate)). The driver's range check doesn't catch it, because the camera makes the cut. Verified 2026-11-23.
 
 ## Manual check
 
@@ -38,41 +50,6 @@ ARAVIS_SERIAL=4110091493 pytest -m hardware tests/test_aravis_hardware.py -s
 5. Mono10g40IDS, 10 frames: `10-bit pixels`, about 6.7 frames/s.
 6. The hardware tests pass: 20 passed, 1 skipped, with the multi-camera tests deselected or skipped when it is the only camera of its model.
 
-## Identity
-
-- **Model.** IDS sells it as the U3-36P0XCP-M-GL (monochrome, glass lid). The camera reports its model as `U3-36PxXCP-M` and its vendor as `IDS Imaging Development Systems GmbH`. Verified.
-- **Firmware.** `3.90.27889` on this unit, read from `DeviceFirmwareVersion` (the driver's `info.firmware_version`). IDS lists uEye+ firmware 3.94 with IDS peak 26.06; no changelog was found, and the lab has chosen not to update. Updating needs IDS peak's tools, which run on Linux and Windows only. Verified (version on the unit); assumed (3.94, from IDS's manual pages).
-- **On the host.** USB vendor ID `1409`. Aravis's device ID is `IDS Imaging Development Systems GmbH-1409f4fb04e5-4110091493`, and both Aravis and the driver report serial number `4110091493`, the same serial the camera's `DeviceSerialNumber` gives. Verified.
-- **Sensor.** 5136 × 3856 pixels (`SensorWidth`, `SensorHeight`, equal to `WidthMax`, `HeightMax`). Frames come out at 5112 × 3840: as found, `Width` and `Height` crop the sensor at `OffsetX` = `OffsetY` = 8. Rolling shutter (`SensorShutterMode = Rolling`, the only entry), `SensorOperationMode = Default`. The sensor model is readable from the `SensorInformation` node; not yet recorded. Verified (size and shutter).
-
-## Transport
-
-- **Aravis** works on macOS, and on Linux in async USB mode (22 passed, 2 skipped on Fedora; in sync mode it got only incomplete frames, see [Aravis on Linux](#aravis-on-linux)). IDS's GenTL producer, part of IDS peak, has no macOS build, so on the lab Mac Aravis is the only option. Verified (no macOS build, per IDS's readmes).
-- **GenTL** through IDS peak's producer works, untimed, on Linux (`ids_u3vgentl.cti`, see [GenTL on Linux](#gentl-on-linux)) and on Windows (`ids_u3vgentlk.cti`, 17 passed, 7 skipped, 2026-10-23; see [Last run](#last-run)). IDS's producer opens only IDS cameras, and on Windows IDS's kernel driver claims the camera, so Aravis can't open it there. See [usb3-vision.md](usb3-vision.md#backends).
-- **No timestamp through GenTL.** genicam's buffers carry no host arrival time, and this camera has no timestamp latch, so `GenTLCamera` can't relate frames to host time and refuses `not_before` on it. Verified on Linux: every `not_before` capture was refused.
-- **USB 3 only.** IDS's readme says uEye XCP models don't work on USB 2.0. Assumed (IDS readme).
-- **Linux.** usbfs memory must be raised (`usbfs_memory_mb=1000`): one Mono8 frame is 19.6 MB, more than the kernel's 16 MB default. At the default, CM3-U3-50S5Ms got only incomplete frames on Fedora, and 1000 fixed it (verified, [usb3-vision.md](usb3-vision.md#usbfs-memory)); on this camera it's assumed. Setup steps: [Fedora](../setup/fedora.md#machine-prep), [Ubuntu](../setup/ubuntu.md#machine-prep).
-
-### GenTL on Linux
-
-Fedora on an Apple Silicon Mac (Asahi Linux, arm64), IDS peak 26.06.2's `ids_u3vgentl.cti` (archive install), Python 3.14.8, genicam 1.6.0, 2026-10-22. [V for each point below, on this unit]
-
-- **Rerun with the hardware tests that allow for it: 17 passed, 7 skipped** (the timing checks, plus no `ExposureAuto`). 300 captures without `not_before` ran at 7.0 per second with no incomplete frames.
-- **Over USB 3 (5000M in `lsusb -t`): it works, untimed.** 12 of 23 hardware tests passed, 1 skipped. Every failure was the driver refusing `not_before`, because through GenTL this camera's frames can't be timed (see [Transport](#transport)). Captures without `not_before`, settings, pixel formats, the throughput limit, reopening and busy detection all worked. The hardware tests now skip timing checks for a camera that can't be timed, and check the refusal instead.
-- **Over USB 2 it fails badly.** The first runs went through a USB 2 A-to-C adapter: Aravis reported `USB 2.10 (Low bandwidth)`, and its stream completed none of 218 frames. Through GenTL, only 6 of 23 tests passed. The control channel fell out of step (`ListenFailed with 'Input/Output Error'`, `ListenUnexpected command id 0x4356`, `unexpected request id 100<>101`), grabs timed out, and finally the camera disappeared. IDS says uEye XCP cameras don't work on USB 2.0. Check the link with `lsusb -t`: 480M is USB 2, 5000M USB 3.
-- **Discovery** reports model `U3-36PxXCP-M`, serial `4110091493` and address `1409f4fb04e5 U3-36PxXCP-M`. genapi refuses an out-of-range exposure ("must be greater than or equal 31.712621").
-
-### Aravis on Linux
-
-The same machine and link, Aravis 0.8 built from source. With the driver in sync USB mode, as it then was everywhere, only discovery passed: opening timed out, because every frame arrived incomplete while the driver waited for one complete frame to time the camera's arrivals. `arv-camera-test-0.8` then showed the cause: in sync mode it reported six or more errors, while in async mode the camera streamed cleanly. The driver now uses async mode everywhere (on macOS since 2026-10-29). [V, 2026-10-22]
-
-Rerun in async mode: 22 of 23 hardware tests passed, 2 skipped (no `ExposureAuto`; the refusal test, since Aravis times this camera). [V for each point below]
-
-- The arrival-timed offset spread over 5 measurements was 0.99 ms.
-- The 20 triggered captures needed no second trigger, and exposures began 1.6–1.7 ms after the request (9.9 ms for the first, with the settle wait).
-- 300 `not_before` captures met 300 stale frames, at 2.5 captures per second, as on the Mac. After a 1 s pause the frame taken was exposed 278 ms before the call.
-- Both pixel formats captured, and the camera clamped an out-of-range exposure write to 31.7 µs, as on the Mac.
-
 ## Nodes
 
 What the driver reaches, and what's missing. Verified with `arv-tool-0.8 -n <id> features` and the hardware tests.
@@ -90,7 +67,7 @@ What the driver reaches, and what's missing. Verified with `arv-tool-0.8 -n <id>
 | `frame_rate` | `AcquisitionFrameRate` | `AUTO` (as it opens) keeps the rate at its maximum, which the camera lowers to fit the exposure; a number is held and caps `exposure_time` at one period. Read-only under a trigger. See [Frame rate](#frame-rate). |
 | `trigger` | `TriggerSelector`, `TriggerMode`, `TriggerSource`, `TriggerSoftware` | `FrameStart` (used) and `ExposureStart`; sources `Software` and `Line0`. |
 | timestamps | `Timestamp`, `TimestampLatch` | **Missing.** See [Timestamps](#timestamps). |
-| `SharpnessEnabled` | none | **Missing**, with no gamma or lookup table either; see below. |
+| `SharpnessEnabled` | none | **Missing**, with no gamma or lookup table either; see the note after this table. |
 
 Other nodes worth knowing: `TLParamsLocked` (see [Hazards](#hazards)), `TransferControlMode` (read-only, `Automatic`), `DeviceClockFrequency` (171,666,666 Hz, `DeviceClockSelector = Sensor`), and `TestPattern` (`Off`, `ColorBar`, `White`). Event timestamps exist only for errors, dropped events, a test event and the UART, not for exposure or frame start. There is no chunk data.
 
@@ -115,11 +92,9 @@ Other nodes worth knowing: `TLParamsLocked` (see [Hazards](#hazards)), `Transfer
   writable, even with acquisition stopped; `BlackLevel` stays writable.
 - **No masked pixels:** a room-light frame at the shortest exposure has no edge rows or
   columns that differ from the rest.
-- **No chunk data** through Aravis. So the driver leaves chunk mode alone, frames
-  report the settings, and a frame in flight at an exposure change is dated by the
-  driver's guess ([exposure.md](../cameras/exposure.md)).
+- **There is no chunk data** (see [Nodes](#nodes)). The driver leaves chunk mode alone and frames report the settings. A frame in flight at an exposure change is dated by the driver's guess ([exposure.md](../cameras/exposure.md)).
 
-**The driver** reports it as frame metadata `black_level` (source `"node"`): the
+The driver reports it as frame metadata `black_level` (source `"node"`): the
 `BlackLevel` node for the current format, rounded down.
 
 Verified 2026-12-08 (`4110091493`, Aravis, lens capped, alone on the link; probe
@@ -172,13 +147,6 @@ The camera has **no timestamp latch**, so the driver can't read the device clock
 - **Switching.** `set_setting("trigger", ...)` took 323–327 ms to `"Software"` and 96–99 ms to `"Off"`, at 240 MB/s. Of the switch to `"Software"`, stopping acquisition took 185–212 ms (about twice the CM3's), the node writes 2–8 ms, starting 9 ms and priming 109 ms. Verified 2026-11-23.
 - **Exposure is the same either way.** At 20 ms, triggered and free-running frames, and frames after switching between them, read within 0.1 % of each other. Verified 2026-11-23.
 
-## Timing
-
-- **Free-running.** At the 162 MB/s throughput limit, Mono10g40IDS streamed 6.7 frames/s, the limit divided by the frame size. Mono8 should then manage about 8 frames/s (assumed, by the same arithmetic). 300 `not_before` Mono8 captures met 300 stale frames, at 3.2 captures per second. Verified unless marked.
-- **Newest only.** After a 1 s pause, the frame taken was exposed 13 ms before the call in one run and 278 ms in another, so the stream keeps only the newest frame. Verified.
-- **Opening.** Without a latch, open times one complete frame to get a first offset; later frames refine it. Through GenTL, which reports no arrival times, open skips that frame and opens with no offset.
-- **Reading and writing one setting** (Aravis, 4110091493, median of 20 for `exposure_time`, 2026-11-05; `GenICamHardwareTests.test_time_to_read_and_write_one_setting`). `settings()` takes about 35 ms. Since each setting became a descriptor that reads only its own nodes, `setting()` went from 35.1 to 3.3 ms and `set_setting()` from 139.4 to 11.1 ms. Verified.
-
 ## Frame rate
 
 Verified 2026-11-04 with `arv-tool-0.8` on macOS and through the driver on Asahi Linux (reported from pgs-scan's PGS Spectral work).
@@ -213,19 +181,45 @@ Verified 2026-11-04 with `arv-tool-0.8` on macOS and through the driver on Asahi
 
 ## State and recovery
 
-- **A wedged camera needs a power cycle.** After `TLParamsLocked = 1`, or (before the driver waited for an async stream to go quiet) a session closed in Aravis's async USB mode on macOS, the camera streams nothing (or only `missing-packets` frames) until it is power-cycled. Clearing the flag doesn't help. On the lab rig it is on Acroname port 6: `el-devices hub cycle 6`. Verified.
-- **Busy detection works.** A second process's open fails with `LIBUSB_ERROR_ACCESS`, which the driver reports as `DeviceBusy`. Verified.
-- **Reopening after a failed session** failed with `LIBUSB_ERROR_ACCESS` in the first session. The cause was a buffer left in a failed test's traceback, which kept the stream and the USB interface (found on the CM3-U3-50S5M; fixed in the driver). Verified.
+- **A wedged camera needs a power cycle.** It streams nothing, or only `missing-packets` frames, until you power-cycle it. Two things wedged it: `TLParamsLocked = 1` (clearing the flag doesn't help), and, before the driver waited for an async stream to go quiet, a session closed in Aravis's async USB mode on macOS. On the lab rig it is on Acroname port 6: `el-devices hub cycle 6`. Verified.
+- **Busy detection works.** When a second process opens the camera, the open fails with `LIBUSB_ERROR_ACCESS`, and the driver reports `DeviceBusy`. Verified.
+- **Reopening after a failed session** failed with `LIBUSB_ERROR_ACCESS` in the first session. A buffer left in a failed test's traceback kept the stream and the USB interface open. We found this on the CM3-U3-50S5M and fixed it in the driver. Verified.
 
-## Hazards
+## Timing
 
-- **Never set `TLParamsLocked`.** With it set to 1, the camera streams nothing through Aravis, and stays that way after the flag is cleared, until power-cycled. The driver leaves it alone, as Aravis's own tools do. Verified.
-- **Aravis's USB mode.** In sync mode on Linux, frames arrive incomplete. In async mode on macOS, closing the camera once hung forever (in `arv_uv_stream_finalize`), and the next session got only `missing-packets` frames until a power cycle; since the driver waits for an async stream to go quiet before dropping it, 10 open/capture/close cycles and the hardware tests (23 passed, 2 skipped, 2026-10-29) closed cleanly. The driver uses async everywhere. Verified; see [usb3-vision.md](usb3-vision.md#hazards).
-- **Bandwidth.** Streaming this camera with five uncapped CM3-U3-50S5M cameras through one hub gave it only `size-mismatch` frames: about 5 × 181 MB/s plus 162 MB/s on one USB 3 upstream link. Cap the FLIR cameras' throughput when they share a link. Verified.
-- **Occasional `size-mismatch` frames** (2 of 22 and 4 of 25 frames, in two runs) with only this camera streaming. The cause is **unknown**. The driver drops them as incomplete and takes the next frame.
-- **At 280 MB/s or more beside another streaming camera**, nearly every frame is `size-mismatch`: with one CM3-U3-50S5M free-running at 80 on the same hub, 240 MB/s was clean. See [usb3-vision.md](usb3-vision.md#sharing-a-usb-link). Verified 2026-11-23.
-- **Exposure writes clamp silently.** An out-of-range `ExposureTime` write is accepted and clamped by the camera. The driver checks ranges itself, so callers get `ValueError`. Verified.
-- **Switching to software trigger cuts a long exposure silently**, to about 0.6–0.7 s (see [Frame rate](#frame-rate)). The driver's range check doesn't catch it, since the camera cuts it. Verified 2026-11-23.
+- **Free-running.** At the 162 MB/s throughput limit, Mono10g40IDS streamed 6.7 frames/s, the limit divided by the frame size. Mono8 should manage about 8 frames/s (assumed, by the same arithmetic).
+- **`not_before` captures.** 300 Mono8 captures met 300 stale frames, at 3.2 captures per second. Verified.
+- **The stream keeps only the newest frame.** After a 1 s pause, the frame taken was exposed 13 ms before the call in one run and 278 ms in another. Verified.
+- **Opening.** With no timestamp latch, open times one complete frame to get a first offset, and later frames refine it. Through GenTL, which reports no arrival times, open skips that frame and sets no offset.
+- **Reading and writing one setting** (Aravis, 4110091493, median of 20 for `exposure_time`, 2026-11-05; `GenICamHardwareTests.test_time_to_read_and_write_one_setting`). `settings()` takes about 35 ms. Each setting is now a descriptor that reads only its own nodes, so `setting()` went from 35.1 to 3.3 ms and `set_setting()` from 139.4 to 11.1 ms. Verified.
+
+## Transport
+
+- **Aravis** works on macOS, and on Linux in async USB mode (22 passed, 2 skipped on Fedora; in sync mode it got only incomplete frames, see [Aravis on Linux](#aravis-on-linux)). IDS's GenTL producer, part of IDS peak, has no macOS build, so on the lab Mac Aravis is the only option. Verified (no macOS build, per IDS's readmes).
+- **GenTL** through IDS peak's producer works, untimed, on Linux (`ids_u3vgentl.cti`, see [GenTL on Linux](#gentl-on-linux)) and on Windows (`ids_u3vgentlk.cti`, 17 passed, 7 skipped, 2026-10-23; see [Last run](#last-run)). IDS's producer opens only IDS cameras, and on Windows IDS's kernel driver claims the camera, so Aravis can't open it there. See [usb3-vision.md](usb3-vision.md#backends).
+- **GenTL can't date frames.** genicam's buffers carry no host arrival time, and this camera has no timestamp latch, so `GenTLCamera` can't relate frames to host time. It refuses `not_before` on this camera. Verified on Linux: every `not_before` capture was refused.
+- **USB 3 only.** IDS's readme says uEye XCP models don't work on USB 2.0. Assumed (IDS readme); see also [GenTL on Linux](#gentl-on-linux), where a USB 2 link failed.
+- **Linux.** Raise usbfs memory (`usbfs_memory_mb=1000`): one Mono8 frame is 19.6 MB, more than the kernel's 16 MB default. At the default, CM3-U3-50S5Ms got only incomplete frames on Fedora, and 1000 fixed it (verified, [usb3-vision.md](usb3-vision.md#usbfs-memory)); on this camera it's assumed. Setup steps: [Fedora](../setup/fedora.md#machine-prep), [Ubuntu](../setup/ubuntu.md#machine-prep).
+
+### GenTL on Linux
+
+Fedora on an Apple Silicon Mac (Asahi Linux, arm64), IDS peak 26.06.2's `ids_u3vgentl.cti` (archive install), Python 3.14.8, genicam 1.6.0, 2026-10-22. [V for each point below, on this unit]
+
+- **Rerun with the hardware tests that allow for it: 17 passed, 7 skipped** (the timing checks, plus no `ExposureAuto`). 300 captures without `not_before` ran at 7.0 per second with no incomplete frames.
+- **Over USB 3 (5000M in `lsusb -t`): it works, untimed.** 12 of 23 hardware tests passed, 1 skipped. Every failure was the driver refusing `not_before`, because through GenTL this camera's frames can't be timed (see [Transport](#transport)). Captures without `not_before`, settings, pixel formats, the throughput limit, reopening and busy detection all worked. The hardware tests now skip timing checks for a camera that can't be timed, and check the refusal instead.
+- **Over USB 2 it fails badly.** The first runs went through a USB 2 A-to-C adapter: Aravis reported `USB 2.10 (Low bandwidth)`, and its stream completed none of 218 frames. Through GenTL, only 6 of 23 tests passed. The control channel fell out of step (`ListenFailed with 'Input/Output Error'`, `ListenUnexpected command id 0x4356`, `unexpected request id 100<>101`), grabs timed out, and finally the camera disappeared. IDS says uEye XCP cameras don't work on USB 2.0. Check the link with `lsusb -t`: 480M is USB 2, 5000M USB 3.
+- **Discovery** reports model `U3-36PxXCP-M`, serial `4110091493` and address `1409f4fb04e5 U3-36PxXCP-M`. genapi refuses an out-of-range exposure ("must be greater than or equal 31.712621").
+
+### Aravis on Linux
+
+The same machine and link, Aravis 0.8 built from source. With the driver in sync USB mode, as it then was everywhere, only discovery passed: opening timed out, because every frame arrived incomplete while the driver waited for one complete frame to time the camera's arrivals. `arv-camera-test-0.8` then showed the cause: in sync mode it reported six or more errors, while in async mode the camera streamed cleanly. The driver now uses async mode everywhere (on macOS since 2026-10-29). [V, 2026-10-22]
+
+Rerun in async mode: 22 of 23 hardware tests passed, 2 skipped (no `ExposureAuto`; the refusal test, since Aravis times this camera). [V for each point below]
+
+- The arrival-timed offset spread over 5 measurements was 0.99 ms.
+- The 20 triggered captures needed no second trigger, and exposures began 1.6–1.7 ms after the request (9.9 ms for the first, with the settle wait).
+- 300 `not_before` captures met 300 stale frames, at 2.5 captures per second, as on the Mac. After a 1 s pause the frame taken was exposed 278 ms before the call.
+- Both pixel formats captured, and the camera clamped an out-of-range exposure write to 31.7 µs, as on the Mac.
 
 ## Last run
 
@@ -237,7 +231,7 @@ Verified 2026-11-04 with `arv-tool-0.8` on macOS and through the driver on Asahi
 
 2026-10-29, macOS 27 (arm64), Python 3.14.8, Aravis 0.8.36 (Homebrew), firmware `3.90.27889`, async USB mode (the driver's first macOS run in it): `tests/test_aravis_hardware.py` 23 passed, 2 skipped. Ten open/capture/close cycles, alternating Mono10g40IDS and Mono8, each closed in 0.22–0.28 s, with no hang and no incomplete frame in the next session. The five CM3-U3-50S5M on the same hub were idle.
 
-2026-10-29, macOS 27 (arm64), Python 3.12.15, Aravis 0.8.36, sync USB mode (before the switch to async): `test_settings_the_camera_offers` and `test_frame_size_matches_a_frame` passed, with the sizes above. The rest of the suite wasn't rerun.
+2026-10-29, macOS 27 (arm64), Python 3.12.15, Aravis 0.8.36, sync USB mode (before the switch to async): `test_settings_the_camera_offers` and `test_frame_size_matches_a_frame` passed, with the sizes in [Nodes](#nodes). The rest of the suite wasn't rerun.
 
 2026-10-23, Fedora (the second lab machine), Python 3.14.8, Aravis from source, async USB mode with the wait before a stream is dropped: `tests/test_aravis_hardware.py` 22 passed, 2 skipped. The arrival-timed offset spread was 0.92 ms. 300 `not_before` captures met 300 stale frames, at 2.5 captures per second. Switching to software trigger took 0.30 s, with a 139 ms turnaround, and the 20 triggered exposures began 2–10 ms after the request, none needing a second trigger.
 
@@ -252,4 +246,4 @@ Verified 2026-11-04 with `arv-tool-0.8` on macOS and through the driver on Asahi
 
 - `tests/test_aravis_hardware.py`: 20 passed, 1 skipped, 2 deselected (multi-camera), with all 20 triggered captures needing no second trigger.
 - `el-devices genicam`: free-running Mono10g40IDS 10/10 at 6.7 frames/s; software trigger 20/20, median 132 ms, one trigger fired again, two `size-mismatch` frames dropped.
-- History: the first session passed 8 of 23 hardware tests. The fixes that followed (stream only while acquiring, `TLParamsLocked` left alone, sync USB mode (async since 2026-10-29), arrival timing, Mono10g40IDS, dating triggered frames by their trigger, the trigger settle time) are recorded above and in [usb3-vision.md](usb3-vision.md#hardware-runs).
+- History: the first session passed 8 of 23 hardware tests. The fixes that followed (stream only while acquiring, `TLParamsLocked` left alone, sync USB mode (async since 2026-10-29), arrival timing, Mono10g40IDS, dating triggered frames by their trigger, the trigger settle time) are recorded on this page and in [usb3-vision.md](usb3-vision.md#hardware-runs).

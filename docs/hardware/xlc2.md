@@ -15,28 +15,17 @@ Driver: `educelab.devices.lights.xlc.XLC2`. Manual check: `el-devices xlc`.
 
 ## Start here
 
-- **Give each board a unit ID.** Nothing in the USB descriptors identifies an XLC2 or
-  tells two apart (see [Identity](#identity)), so from firmware 2.1.0 each board stores
-  a **unit ID** in EEPROM and reports it in the handshake. The driver reports it as
-  `info.serial_number`. See [Setting a unit ID](#setting-a-unit-id).
-- **Opening a port resets the board.** Both outputs go off, and the strip may flash
-  briefly. Probing resets other boards on the same bridge, so close other programs that
-  use serial ports first ([Finding boards](#finding-boards), [Hazards](#hazards)).
+- **Give each board a unit ID.** Nothing in the USB descriptors tells two XLC2s apart,
+  so firmware 2.1.0 stores an ID you set. See [Setting a unit ID](#setting-a-unit-id).
+- **Close other programs that use serial ports before you probe.** Opening a port
+  resets the board, and probing opens every port with a matching bridge. See
+  [Finding boards](#finding-boards) and [Hazards](#hazards).
 - **Check the firmware.** The driver needs 2.0.0 or newer. Don't reflash a rig's board
   until that rig moves to this package's drivers
   ([Compatibility](#compatibility-with-pgs-scan-dev)).
-- **On Windows, use library 0.3.1 or newer.** 0.3.0 never found an XLC2
-  ([Transport](#transport)).
-
-How the driver finds and opens a board:
-
-- `discover()` lists the ports with a USB-serial bridge seen on XLC2s, without opening
-  them, so their serial numbers are unknown. Other boards with the same bridge are
-  listed too.
-- `XLC2.probe()` sends those ports the handshake and reports each XLC2's unit ID and
-  firmware. Opening a port resets the board behind it, so probing is limited to make
-  that safe; see [Finding boards](#finding-boards).
-- A board is opened by `port=`, or by its unit ID with `serial_number=`, which probes.
+- **Find and open a board.** `discover()` lists candidate ports without opening them.
+  `XLC2.probe()` handshakes with them and reports each XLC2's unit ID and firmware.
+  Open a board with `port=`, or with `serial_number=` set to its unit ID.
 
 ## Where the facts come from
 
@@ -122,6 +111,99 @@ for the handshake) however many there are. A port that doesn't answer with an XL
 handshake is skipped and logged at debug level. `XLC2(serial_number=...)` keeps the
 matching board's port open from the probe, so that board is reset once, not twice.
 
+## Hazards
+
+- **Probing resets other boards on the same bridge**: `XLC2.probe()`,
+  `XLC2(serial_number=...)` and `el-devices xlc` without `--port` open every port with
+  an XLC2's bridge that isn't locked (see [Finding boards](#finding-boards)). Any other
+  CH340 or HT42B534 board on the host is reset too. The X-Controller and MISHA panels
+  aren't, being on other bridges.
+- **Reflashing a board in use**: `pgs-scan` `dev` refuses 2.0.0 boards (see
+  [Compatibility with `pgs-scan` `dev`](#compatibility-with-pgs-scan-dev)). Reflash a
+  rig's board only when that rig moves to this package's drivers.
+
+## Manual check
+
+### Still owed
+
+Tracked in issue #39.
+
+- `el-devices xlc` with no port while the X-Carve is attached and homed: it must stay
+  homed.
+- Exclusive open on Windows (and Linux, if a rig is available), and for MISHA and
+  X-Carve ports.
+- The VID:PID of any unit with a CH340.
+
+### Last run
+
+2026-11-19, macOS 27.2.1, Python 3.12, pyserial 3.5, branch `light-concurrency`. The
+HT42B534 board (VID:PID 04D9:B534) at `/dev/cu.usbmodem00001`, unit ID `XLC2-01`,
+firmware 2.1.0, hardware 1.0, the only USB-serial device attached.
+
+- **White and 940 nm lit together**: `test_channels_stay_lit_together` lights both and
+  holds them for 3 s. At 0.25, and at white 0.1 with 940 nm 0.25, the light was too
+  bright to tell for sure. With both at 0.1, both were on at the same time
+  (maintainer, watching the 940 nm array through a camera). This backs the
+  `INDEPENDENT` declaration. The test's assert only checks that the board acknowledged
+  both commands, so the result rests on watching the rig.
+
+### Run of 2026-11-18
+
+2026-11-18, macOS 27.2, Python 3.12, pyserial 3.5, the HT42B534 board at
+`/dev/cu.usbmodem00001` (serial `0000`), the only USB-serial device attached. Branch
+`xlc2-unit-id`.
+
+On 2.0.0, before reflashing:
+
+- `XLC2.discover()` listed the port without opening it; `XLC2.probe()` found the board
+  (firmware 2.0.0, no unit ID) in 2.0 s.
+- `el-devices xlc` with no port probed, found the board, and lit and cleared both
+  channels.
+- `pytest -m hardware tests/test_xlc_hardware.py`: 9 passed, 2 skipped (unit ID).
+- **Exclusive open**: with the port held by one process, `el-devices xlc --port`
+  in another failed with `Could not exclusively lock port … [Errno 35] Resource
+  temporarily unavailable`, without resetting the board; a probe skipped the port. Once
+  the first process closed it, the port opened normally.
+
+Flashed 2.1.0 from the Arduino IDE (maintainer):
+
+- `el-devices xlc` reported `(no ID)`; `--set-id XLC2-01` was acknowledged, and
+  `--serial-number XLC2-01` then found and opened the board by probing.
+  `--serial-number XLC2-02` failed with `no XLC2 has unit ID 'XLC2-02'; found XLC2-01
+  at /dev/cu.usbmodem00001`.
+- `XLC2_UNIT_ID=XLC2-01 pytest -m hardware tests/test_xlc_hardware.py`: 11 passed.
+- The ID was still `XLC2-01` after a power cycle (unplug and replug; same port name)
+  and after reflashing 2.1.0 from the Arduino IDE.
+
+### Run of 2026-11-02
+
+2026-11-02, Windows 11, Python 3.12, pyserial 3.5, the same board at COM4. This was the
+`fix/serial-fixed-timeout` branch, which never changes the port's timeout.
+
+- `el-devices xlc`: found `XLC2 at COM4, firmware 2.0.0, hardware 1.0`, then set white
+  and 940 nm to 25% and turned all off, with no errors. On 0.3.0 the same check failed
+  with `DeviceNotFound` (see [Transport](#transport)).
+
+### Run of 2026-10-29
+
+2026-10-29, macOS, the XLC2 at `/dev/cu.usbmodem00001` (HT42B534 bridge, serial `0000`),
+flashed with 2.0.0 from the Arduino IDE by the maintainer. Its port kept the same name
+after flashing.
+
+- `el-devices xlc`: handshake `EduceLab XLC2,1.0,2.0.0`; `<B,64>`, `<X,64>` and the
+  zeros each answered with one `OK`.
+- `pytest -m hardware tests/test_xlc_hardware.py` with `XLC2_PORT` set: 8 passed. Each
+  channel and all-off were acknowledged, and `<B,256>`, `<B>`, `<L,222,9>` and `<Q>`
+  were rejected with the documented reasons. **Verified**: the [2.0.0 protocol](#protocol-210).
+
+## State and recovery
+
+- Nothing persists. Both outputs are off after a reset, including the one caused by
+  opening the port.
+- The board can't report its outputs, so the driver's levels are the last ones it set.
+  It turns both outputs off on open and close, as `pgs-scan` does, sending each off
+  command even if the other fails, so a missed reply can't leave the 940 nm array lit.
+
 ## Transport
 
 - 9600 baud, 8N1, through the board's USB virtual COM port.
@@ -142,8 +224,8 @@ matching board's port open from the probe, so that board is reset once, not twic
   (**assumed**). Which part stays wedged is **unknown**: the in-box CDC driver, the
   HT42B534 or the firmware. So the transport opens each port with a fixed 50 ms read
   timeout and never changes it; `read_line` polls up to its own deadline. Library
-  0.3.0 changed the timeout right after sending the handshake, so it never found an
-  XLC2 on Windows.
+  0.3.0 changed the timeout right after sending the handshake, and it never found an
+  XLC2 on Windows (2026-11-02 run, see [Manual check](#run-of-2026-11-02)).
 
 ## Protocol (2.1.0)
 
@@ -231,35 +313,20 @@ and an unknown command looks the same as a failure. Hazards of this firmware, fi
   indices past the strip (**assumed**). `<L>` also shares its brightness variable with
   `<B>`.
 
-## State and recovery
+## Unknowns
 
-- Nothing persists. Both outputs are off after a reset, including the one caused by
-  opening the port.
-- The board can't report its outputs, so the driver's levels are the last ones it set.
-  It turns both outputs off on open and close, as `pgs-scan` does, sending each off
-  command even if the other fails, so a missed reply can't leave the 940 nm array lit.
-
-## Hazards
-
-- **Probing resets other boards on the same bridge**: `XLC2.probe()`,
-  `XLC2(serial_number=...)` and `el-devices xlc` without `--port` open every port with
-  an XLC2's bridge that isn't locked (see [Finding boards](#finding-boards)). Any other
-  CH340 or HT42B534 board on the host is reset too. The X-Controller and MISHA panels
-  aren't, being on other bridges.
-- **Reflashing a board in use**: `pgs-scan` `dev` refuses 2.0.0 boards (see
-  [Compatibility with `pgs-scan` `dev`](#compatibility-with-pgs-scan-dev)). Reflash a
-  rig's board only when that rig moves to this package's drivers.
-
-## Compatibility with `pgs-scan` `dev`
-
-Checked by reading `pgs_scan/components/lights.py` on `dev` against the 2.0.0 replies,
-2026-10-29:
-
-- **Handshake**: `XLC2` matches `EduceLab XLC2 (FW 1.\d.\d)`, which the 2.0.0 reply
-  doesn't, so `dev` logs `Invalid handshake response` and disconnects.
-- **Commands**: `dev` sends only `<B,…>` and `<X,…>`, both still valid. It never reads
-  replies after the handshake, so the `OK` lines would be ignored, as the old debug
-  lines were.
+- The USB-serial bridge in the units not yet checked, and whether they're all Nanos.
+  Settle by plugging in each unit and recording its `list_ports` entry.
+- Whether CH340 units use PID `7523`, the only CH340 PID probed.
+- Whether probing leaves a homed X-Carve homed. It should, since its FTDI bridge isn't
+  on the allowlist, but it hasn't been tried with both attached.
+- Whether exclusive open behaves on Windows and Linux as on macOS.
+- The XL4's current and thermal limits at full duty.
+- Whether any deployed unit runs firmware other than 1.2.0.
+- What a mid-reply timeout change on Windows wedges: the CDC driver, the HT42B534 or
+  the firmware. Reopening the port both resets the board and reconfigures the port,
+  so the probes so far can't tell. It doesn't matter while the transport never
+  changes the timeout.
 
 ## Version history
 
@@ -291,91 +358,13 @@ arduino-cli upload -b arduino:avr:nano -p <port> firmware/xlc2/XLC2_firmware
 Nanos with the old bootloader need `arduino:avr:nano:cpu=atmega328old` instead. Which
 bootloader this one has is **unknown**.
 
-## Unknowns
+## Compatibility with `pgs-scan` `dev`
 
-- The USB-serial bridge in the units not yet checked, and whether they're all Nanos.
-  Settle by plugging in each unit and recording its `list_ports` entry.
-- Whether CH340 units use PID `7523`, the only CH340 PID probed.
-- Whether probing leaves a homed X-Carve homed. It should, since its FTDI bridge isn't
-  on the allowlist, but it hasn't been tried with both attached.
-- Whether exclusive open behaves on Windows and Linux as on macOS.
-- The XL4's current and thermal limits at full duty.
-- Whether any deployed unit runs firmware other than 1.2.0.
-- What a mid-reply timeout change on Windows wedges: the CDC driver, the HT42B534 or
-  the firmware. Reopening the port both resets the board and reconfigures the port,
-  so the probes so far can't tell. It doesn't matter while the transport never
-  changes the timeout.
+Checked by reading `pgs_scan/components/lights.py` on `dev` against the 2.0.0 replies,
+2026-10-29:
 
-## Manual check
-
-### Still owed
-
-Tracked in issue #39.
-
-- `el-devices xlc` with no port while the X-Carve is attached and homed: it must stay
-  homed.
-- Exclusive open on Windows (and Linux, if a rig is available), and for MISHA and
-  X-Carve ports.
-- The VID:PID of any unit with a CH340.
-
-### Last run
-
-2026-11-19, macOS 27.2.1, Python 3.12, pyserial 3.5, branch `light-concurrency`. The
-HT42B534 board (VID:PID 04D9:B534) at `/dev/cu.usbmodem00001`, unit ID `XLC2-01`,
-firmware 2.1.0, hardware 1.0, the only USB-serial device attached.
-
-- **White and 940 nm lit together**: `test_channels_stay_lit_together` lights both and
-  holds them for 3 s. At 0.25, and at white 0.1 with 940 nm 0.25, the light was too
-  bright to tell for sure. With both at 0.1, both were on at the same time
-  (maintainer, watching the 940 nm array through a camera). This backs the
-  `INDEPENDENT` declaration. The test's assert only checks that the board acknowledged
-  both commands, so the result rests on watching the rig.
-
-### Run of 2026-11-18
-
-2026-11-18, macOS 27.2, Python 3.12, pyserial 3.5, the HT42B534 board at
-`/dev/cu.usbmodem00001` (serial `0000`), the only USB-serial device attached. Branch
-`xlc2-unit-id`.
-
-On 2.0.0, before reflashing:
-
-- `XLC2.discover()` listed the port without opening it; `XLC2.probe()` found the board
-  (firmware 2.0.0, no unit ID) in 2.0 s.
-- `el-devices xlc` with no port probed, found the board, and lit and cleared both
-  channels.
-- `pytest -m hardware tests/test_xlc_hardware.py`: 9 passed, 2 skipped (unit ID).
-- **Exclusive open**: with the port held by one process, `el-devices xlc --port`
-  in another failed with `Could not exclusively lock port … [Errno 35] Resource
-  temporarily unavailable`, without resetting the board; a probe skipped the port. Once
-  the first process closed it, the port opened normally.
-
-Flashed 2.1.0 from the Arduino IDE (maintainer):
-
-- `el-devices xlc` reported `(no ID)`; `--set-id XLC2-01` was acknowledged, and
-  `--serial-number XLC2-01` then found and opened the board by probing.
-  `--serial-number XLC2-02` failed with `no XLC2 has unit ID 'XLC2-02'; found XLC2-01
-  at /dev/cu.usbmodem00001`.
-- `XLC2_UNIT_ID=XLC2-01 pytest -m hardware tests/test_xlc_hardware.py`: 11 passed.
-- The ID was still `XLC2-01` after a power cycle (unplug and replug; same port name)
-  and after reflashing 2.1.0 from the Arduino IDE.
-
-### Run of 2026-11-02
-
-2026-11-02, Windows 11, Python 3.12, pyserial 3.5, the same board at COM4. This was the
-`fix/serial-fixed-timeout` branch (0.3.1), which never changes the port's timeout.
-
-- `el-devices xlc`: found `XLC2 at COM4, firmware 2.0.0, hardware 1.0`, then set white
-  and 940 nm to 25% and turned all off, with no errors. On 0.3.0 the same check failed
-  with `DeviceNotFound` (see [Transport](#transport)).
-
-### Run of 2026-10-29
-
-2026-10-29, macOS, the XLC2 at `/dev/cu.usbmodem00001` (HT42B534 bridge, serial `0000`),
-flashed with 2.0.0 from the Arduino IDE by the maintainer. Its port kept the same name
-after flashing.
-
-- `el-devices xlc`: handshake `EduceLab XLC2,1.0,2.0.0`; `<B,64>`, `<X,64>` and the
-  zeros each answered with one `OK`.
-- `pytest -m hardware tests/test_xlc_hardware.py` with `XLC2_PORT` set: 8 passed. Each
-  channel and all-off were acknowledged, and `<B,256>`, `<B>`, `<L,222,9>` and `<Q>`
-  were rejected with the documented reasons. **Verified**: the 2.0.0 protocol above.
+- **Handshake**: `XLC2` matches `EduceLab XLC2 (FW 1.\d.\d)`, which the 2.0.0 reply
+  doesn't, so `dev` logs `Invalid handshake response` and disconnects.
+- **Commands**: `dev` sends only `<B,…>` and `<X,…>`, both still valid. It never reads
+  replies after the handshake, so the `OK` lines would be ignored, as the old debug
+  lines were.

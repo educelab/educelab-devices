@@ -2,26 +2,19 @@
 
 These are DSLR and mirrorless cameras driven over USB through libgphoto2, by way of python-gphoto2. The driver is `educelab.devices.cameras.gphoto2.GPhoto2Camera`. The lab's reference body is a Nikon Z7 II.
 
-Facts below are marked **verified**, **assumed** or **unknown**, as the [README](README.md#how-sure-we-are) describes. Observations on the Z7 II come from two bodies (serials `…03057001` and `…03059822`, firmware `V1.62`) on Linux aarch64 with python-gphoto2 2.6.4 and libgphoto2 2.5.34, 2026-10-20, unless they say otherwise. Facts marked **assumed** mostly come from `pgs-scan`'s spectral prototype (`SpectralCapture.py` on the `spectral-processing-module` branch), which drove a Z7 II. [Nikon Z7 II](#nikon-z7-ii) holds the body-specific facts. Everything else applies to any camera libgphoto2 drives over PTP.
+Facts on this page are marked **verified**, **assumed** or **unknown**, as the [README](README.md#how-sure-we-are) describes. Observations on the Z7 II come from two bodies (serials `…03057001` and `…03059822`, firmware `V1.62`) on Linux aarch64 with python-gphoto2 2.6.4 and libgphoto2 2.5.34, 2026-10-20, unless they say otherwise. Facts marked **assumed** mostly come from `pgs-scan`'s spectral prototype (`SpectralCapture.py` on the `spectral-processing-module` branch), which drove a Z7 II. [Nikon Z7 II](#nikon-z7-ii) holds the body-specific facts. Everything else applies to any camera libgphoto2 drives over PTP.
 
 ## Start here
 
 On the Z7 II:
 
-1. Set the mode dial to M, so `shutterspeed`, `iso` and `f-number` are all writable (**assumed**; every check ran in M).
+1. Set the mode dial to M so the camera accepts exposure writes ([Nikon Z7 II](#nikon-z7-ii)).
 2. For focus control, set `focusmode` to `AF-S` and use a lens with a focus motor ([Focus drive](#focus-drive)).
-3. On macOS, kill `ptpcamerad` once, then open the camera straight away. Otherwise every open fails with `-53` ([macOS: ptpcamerad](#macos-ptpcamerad)). Setup steps: [macOS](../setup/macos.md#gphoto2), [Fedora](../setup/fedora.md#gphoto2), [Ubuntu](../setup/ubuntu.md#gphoto2).
-4. Set `capturetarget` to `Memory card` if every file must survive. The camera opens with `Internal RAM` ([Hazards](#hazards)).
+3. On macOS, kill `ptpcamerad` once, then open the camera straight away ([macOS: ptpcamerad](#macos-ptpcamerad)). Setup steps: [macOS](../setup/macos.md#gphoto2), [Fedora](../setup/fedora.md#gphoto2), [Ubuntu](../setup/ubuntu.md#gphoto2).
+4. Set `capturetarget` to `Memory card` if every file must survive ([Hazards](#hazards)).
 5. Run the [manual check](#manual-check) to confirm the camera works.
 
-### What to expect
-
-- **The first open is quick, the first settings read is not.** `open()` takes 0.13-0.24 s. A full `settings()` read takes 2.6-2.8 s, and `setting(name)` about 1 ms ([Settings](#settings)).
-- **Captures return RAW and JPEG together** when the camera is set to NEF + JPEG. A NEF alone is about 51 MB ([Capturing](#capturing)).
-- **Live view takes over the camera's screens** from the first preview until `close()` ([Live view](#live-view)).
-- **A bare `[-1]` error** can mean manual focus, a lens with no focus motor, or a download right after a long exposure ([Hazards](#hazards)).
-- **Ports change** whenever the camera re-enumerates ([Transport](#transport)).
-- **Open questions** are listed in [Unknowns](#unknowns).
+Expect the first settings read to be slow ([Settings](#settings)) and live view to take over the camera's screens ([Live view](#live-view)). Open questions are in [Unknowns](#unknowns).
 
 ## Identity
 
@@ -42,28 +35,46 @@ On the Z7 II:
   with all three took 0.24 s. **verified** (body `…03057001`, macOS 27, python-gphoto2
   2.6.4, 2026-10-29, after `killall -9 ptpcamerad`).
 
-## Transport
+## Hazards
 
-- **SDK**: python-gphoto2 (the `[gphoto2]` extra), whose wheels bundle libgphoto2 on
-  macOS and Linux. There is no Windows build, so the extra installs only Pillow there
-  and the driver raises `ImportError` on first use. Setup steps:
-  [macOS](../setup/macos.md#gphoto2), [Fedora](../setup/fedora.md#gphoto2),
-  [Ubuntu](../setup/ubuntu.md#gphoto2).
-- **Logging**: libgphoto2's own log goes to the Python logger
-  `educelab.devices.cameras.gphoto2.libgphoto2` (its errors as warnings, its verbose and
-  debug output as info and debug). It matters: libgphoto2 often reports a failure to the
-  caller as a bare `[-1] Unspecified error` and logs the real cause only there. On the
-  Z7 II, a refused focus move surfaces as `[-1]` with only
-  `'camera->functions->set_config (camera, window, context)' failed: -1` in the log, so
-  the log doesn't always know more either. **verified**.
-- **Ports**: cameras are addressed by libgphoto2 port, `usb:BBB,DDD` (bus, device), on
-  both Linux and macOS. The device number changes whenever the camera re-enumerates
-  (replug, power cycle, reset), so a port is only good for the current plug-in. One Z7 II
-  showed up as `usb:001,007`, `usb:001,010`, and `usb:001,012` across a day of
-  replugging. **verified**.
-- **Discovery** uses libgphoto2's autodetect, which reads USB descriptors without
-  claiming the camera, so it works while another process holds it. **verified** on
-  macOS: autodetect found the Z7 II at `usb:001,001` while `ptpcamerad` held it.
+- **Discarded files under `Internal RAM`.** A file that arrives after its capture has
+  returned is logged and not downloaded; with `capturetarget` set to `Internal RAM` (the
+  Z7 II's state on open) it is then gone. Set `Memory card` if every file must survive.
+- **`-113` is a generic error.** The focus drive treats it as an end stop. If a body
+  returns `-113` for another failure, `FocusLimitReached` is wrong and the step count
+  resets to a limit the lens isn't at ([Focus drive](#focus-drive)).
+- **A bare `-1` from a focus move** means manual focus or a lens with no focus motor on
+  the Z7 II. Each one takes about 3.7 s to come back ([Focus drive](#focus-drive)).
+- **Stale ports.** A port from `discover()` works only until the camera re-enumerates
+  ([Transport](#transport)).
+- **Killing `ptpcamerad` repeatedly** can wedge the USB port, so every claim blocks for
+  about 25 s ([macOS: ptpcamerad](#macos-ptpcamerad)).
+
+## Manual check
+
+`el-devices dslr` opens the camera (`--port`, or the only one attached), lists its
+settings and whether it has a focus drive, then runs whichever checks are asked for:
+`--exposure SECONDS` sets the nearest shutter speed, `--capture DIR` captures once and
+saves every file under the camera's names (creating `DIR` if needed, refusing to
+overwrite), `--preview [FRAMES]` previews (with `--region X,Y,W,H` and `--max-size PIXELS`) and
+prints the region and size the camera applied and the frame rate, and
+`--focus-steps N` moves focus, reporting a limit if it hits one. Add `-v`
+(`el-devices -v dslr …`) to log libgphoto2's traffic. The `hardware`-marked tests in
+`tests/test_gphoto2_hardware.py` cover identity, settings, exposure, Bulb, capture (RAW
+and RAW + JPEG, repeated, after an idle gap), preview (whole sensor, zoomed regions
+against an unzoomed frame, restore, capture afterwards, `not_before` after a focus
+step), aperture with live view, and focus. The zoom tests need a still scene with
+distinct shapes all over the frame.
+
+Run 2026-11-10 on macOS 27 (Python 3.12, firmware V1.62), image area FX: 19 passed, 7
+skipped (Bulb, which needs the shutter at Bulb, and six zoom regions over plain wall).
+
+Last run 2026-10-20 on Linux aarch64 (Python 3.14, python-gphoto2 2.6.4, libgphoto2
+2.5.34), Z7 II `…03057001` with a Nikkor Z 24–120 mm f/4 in M and AF-S:
+`el-devices dslr --exposure … --preview --capture … --focus-steps 2000` captured a JPEG,
+returned a 640×424 preview, and moved focus. All 13 hardware tests passed (12 in the full
+run, Bulb separately with the shutter at Bulb; `gphoto2-hw-linux-3.log`,
+`gphoto2-hw-bulb-linux-1.log`).
 
 ## Opening a session
 
@@ -126,8 +137,8 @@ machine never returned `-53`. Setup steps: [Fedora](../setup/fedora.md#gphoto2),
 `capture_files()` uses libgphoto2's blocking `gp_camera_capture()`, which releases the
 shutter, waits out the exposure, and returns the first file the release produced.
 
-- **Use the blocking capture, not `trigger_capture()` + event polling.** The prototype's
-  async version was what made the Z7 II drop out of PC mode between shots; the blocking
+- **Use the blocking capture, not `trigger_capture()` plus event polling.** The
+  prototype's async version made the Z7 II drop out of PC mode between shots; the blocking
   call (what `gphoto2 --capture-image-and-download` uses) handled a 10 s exposure
   repeatedly on the same camera, cable, and host. **assumed**, from the prototype's
   side-by-side test. With the blocking capture, ten captures in a row and a capture
@@ -248,7 +259,7 @@ These widget names are the prototype's. The Z7 II has `viewfinder`. **verified**
 driver no longer turns continuous AF off; it's the caller's setting.
 
 On the Z7 II (`Nikon Z7_2`), preview also drives the zoom, from the geometry measured
-below:
+later in this section:
 
 - **Region:** a fraction of the **image area** (FX, DX, 5:4, 1:1 or 16:9), which is
   what captures and unzoomed live view cover. The driver reads the area's size in
@@ -261,7 +272,7 @@ below:
   such regions and showed their middle; the maintainer ruled that out.
 - **Centre:** `changeafarea`, at the region's centre in pixels of the image area. It's
   written after live view is running, and again with every zoom change. With a new
-  zoom level it's written twice (see the zoom geometry below).
+  zoom level it's written twice (see Z7 II zoom geometry, later in this section).
 - **Scale:** the geometry's `capture_size` is the selected `imagesize` (8256 × 5504
   for FX at L), read each time preview starts, so `scale` compares a preview with the
   capture the camera would take now. Checked on the camera in FX at L: 0.124 for the
@@ -302,7 +313,7 @@ Checked on the camera (2026-11-10, macOS). **verified**:
   worked after a zoomed preview.
 - A preview asked for with `not_before` after a focus step came back stamped after it.
 
-DX, 5:4 and 1:1 are checked against the measurements below in the driver's tests, not
+DX, 5:4 and 1:1 are checked against the Image areas measurements in the driver's tests, not
 on the camera.
 
 Other bodies, and a Z7 II without `imagesize`, keep their live-view settings writable
@@ -336,9 +347,9 @@ offer. **verified**:
 - The size choices also set the JPEG's pixel size (large, medium, small). The driver
   uses only the largest, which is the area itself.
 
-- **Best effort.** Most bodies return previews without live view being switched on
-  explicitly, so a failure to enable it is logged as a warning and not retried until the
-  next `open()`. **assumed**, from the prototype.
+- **Enabling live view is best effort.** Most bodies return previews without live view
+  being switched on explicitly, so a failure to enable it is logged as a warning and not
+  retried until the next `open()`. **assumed**, from the prototype.
 - `close()` turns live view off again if the driver turned it on, so the sensor isn't
   left running. A failure there is logged, not raised.
 - Preview images are JPEG on Nikon and Canon bodies. On the Z7 II, previews come back
@@ -377,7 +388,7 @@ offer. **verified**:
     pixel, `2048` halves, and `512` upsamples by 2. That one-to-one at `1024` is
     **inferred** from the sizes, not measured.
   - **`changeafarea` sets the crop's centre**, as `"<x>x<y>"` in pixels of the image
-    area (8256 × 5504 in FX, where this was measured; see Image areas above): `2064x2752` centred the crop at (0.25, 0.50) of the frame,
+    area (8256 × 5504 in FX, where this was measured; see Image areas in this section): `2064x2752` centred the crop at (0.25, 0.50) of the frame,
     `6192x5504` at (0.75, near the bottom), for every zoom level. Near an edge the
     crop is clamped to stay on the sensor (`0x0` gave a crop at the top-left corner).
   - `changeafarea` is write-only in effect: it reads back `0x0` after every write.
@@ -503,7 +514,7 @@ The lab's reference body.
 
 - **Exposure**: set the mode dial to M so `shutterspeed`, `iso`, and `f-number` are all
   writable. In other modes the camera owns some of them and rejects writes. **assumed**,
-  from libgphoto2's Nikon driver; all checks ran in M.
+  from libgphoto2's Nikon driver; every check ran in M.
 - **Widgets the driver uses**: `shutterspeed` (exposure time), `iso`, `f-number`,
   `viewfinder` (live view), and `manualfocusdrive` (focus drive, range type).
   `imagequality` chooses among JPEG Basic, Normal, and Fine (each also with `*`), NEF
@@ -520,18 +531,28 @@ The lab's reference body.
   PC mode, `-1` for a download right after a long exposure, and `-10` for a port wedged
   by repeated `ptpcamerad` kills. **assumed**.
 
-## Hazards
+## Transport
 
-- **Discarded files under `Internal RAM`.** A file that arrives after its capture has
-  returned is logged and not downloaded; with `capturetarget` set to `Internal RAM` (the
-  Z7 II's state on open) it is then gone. Set `Memory card` if every file must survive.
-- **`-113` is a generic error.** The focus drive treats it as an end stop. If a body
-  returns `-113` for another failure, `FocusLimitReached` is wrong and the step count
-  resets to a limit the lens isn't at.
-- **A bare `-1` from a focus move** means manual focus or a lens with no focus motor on
-  the Z7 II, and each one takes about 3.7 s to come back.
-- **Stale ports.** A port from `discover()` is only good until the camera re-enumerates.
-- **Killing `ptpcamerad` repeatedly** can wedge the USB port for about 25 s per claim.
+- **SDK**: python-gphoto2 (the `[gphoto2]` extra), whose wheels bundle libgphoto2 on
+  macOS and Linux. There is no Windows build, so the extra installs only Pillow there
+  and the driver raises `ImportError` on first use. Setup steps:
+  [macOS](../setup/macos.md#gphoto2), [Fedora](../setup/fedora.md#gphoto2),
+  [Ubuntu](../setup/ubuntu.md#gphoto2).
+- **Logging**: libgphoto2's own log goes to the Python logger
+  `educelab.devices.cameras.gphoto2.libgphoto2` (its errors as warnings, its verbose and
+  debug output as info and debug). It matters: libgphoto2 often reports a failure to the
+  caller as a bare `[-1] Unspecified error` and logs the real cause only there. On the
+  Z7 II, a refused focus move surfaces as `[-1]` with only
+  `'camera->functions->set_config (camera, window, context)' failed: -1` in the log, so
+  the log doesn't always know more either. **verified**.
+- **Ports**: cameras are addressed by libgphoto2 port, `usb:BBB,DDD` (bus, device), on
+  both Linux and macOS. The device number changes whenever the camera re-enumerates
+  (replug, power cycle, reset), so a port is only good for the current plug-in. One Z7 II
+  showed up as `usb:001,007`, `usb:001,010`, and `usb:001,012` across a day of
+  replugging. **verified**.
+- **Discovery** uses libgphoto2's autodetect, which reads USB descriptors without
+  claiming the camera, so it works while another process holds it. **verified** on
+  macOS: autodetect found the Z7 II at `usb:001,001` while `ptpcamerad` held it.
 
 ## Unknowns
 
@@ -542,29 +563,3 @@ The lab's reference body.
   both directions.
 - Whether live-view frames 15–21 ms apart are new frames or repeats.
 - Whether the Z7 II needs the keep-alive, and how many failed pings an unplug produces.
-
-## Manual check
-
-`el-devices dslr` opens the camera (`--port`, or the only one attached), lists its
-settings and whether it has a focus drive, then runs whichever checks are asked for:
-`--exposure SECONDS` sets the nearest shutter speed, `--capture DIR` captures once and
-saves every file under the camera's names (creating `DIR` if needed, refusing to
-overwrite), `--preview [FRAMES]` previews (with `--region X,Y,W,H` and `--max-size PIXELS`) and
-prints the region and size the camera applied and the frame rate, and
-`--focus-steps N` moves focus, reporting a limit if it hits one. Add `-v`
-(`el-devices -v dslr …`) to log libgphoto2's traffic. The `hardware`-marked tests in
-`tests/test_gphoto2_hardware.py` cover identity, settings, exposure, Bulb, capture (RAW
-and RAW + JPEG, repeated, after an idle gap), preview (whole sensor, zoomed regions
-against an unzoomed frame, restore, capture afterwards, `not_before` after a focus
-step), aperture with live view, and focus. The zoom tests need a still scene with
-distinct shapes all over the frame.
-
-Run 2026-11-10 on macOS 27 (Python 3.12, firmware V1.62), image area FX: 19 passed, 7
-skipped (Bulb, which needs the shutter at Bulb, and six zoom regions over plain wall).
-
-Last run 2026-10-20 on Linux aarch64 (Python 3.14, python-gphoto2 2.6.4, libgphoto2
-2.5.34), Z7 II `…03057001` with a Nikkor Z 24–120 mm f/4 in M and AF-S:
-`el-devices dslr --exposure … --preview --capture … --focus-steps 2000` captured a JPEG,
-returned a 640×424 preview, and moved focus. All 13 hardware tests passed (12 in the full
-run, Bulb separately with the shutter at Bulb; `gphoto2-hw-linux-3.log`,
-`gphoto2-hw-bulb-linux-1.log`).

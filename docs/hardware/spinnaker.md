@@ -20,31 +20,25 @@ run through `AravisCamera` and `GenTLCamera`, without PySpin; those runs are in
 
 ## Start here
 
-Read this first if you own one of these cameras. Each point links to the measurements.
+If you own one of these cameras, do these first.
 
-- **The camera streams from `open()` to `close()`.** A capture drops about one stale
-  frame first, so it takes about two frame periods: a median 55.9 ms at 35.7 frames/s on
-  the CM3-U3-50S5M ([Capturing a frame](#capturing-a-frame)).
-- **The camera keeps its settings between sessions.** `open()` changes only a few
-  (see [Behaviour](#behaviour)), so pin `pixel_format`, `gain` and `throughput_limit`
-  at the start of every run ([Rig check steps](#rig-check-steps)).
-- **Several cameras on one USB 3 link saturate it.** The rig's link carries about
-  380–390 MB/s. Cap each camera with `throughput_limit` (80 MB/s removed the missing
-  trailers) or switch the rig to the software `trigger`, which was about 100 ms faster
-  per capture ([Timing](#timing), [Software trigger](#software-trigger-opt-in)).
-- **Set the throughput limit up front.** Lowering it on a camera silences the camera
-  for many frame periods, and a pixel format change resets it ([Hazards](#hazards),
-  [Settings](#settings)).
-- **`Mono16` is a 12-bit image times 16,** it saturates at 65504, and the camera sharpens
-  it by default ([Pixel formats](#pixel-formats),
-  [Saturation and sharpening](#saturation-and-sharpening-on-the-cm3-u3-50s5m)).
-- **Another program streaming from the camera does not block `open()`.** The first
-  capture times out instead (`DeviceTimeout`). Close SpinView first
-  ([Timing](#timing)).
+1. Install the SDK and a matching PySpin wheel ([Installing PySpin](#installing-pyspin)).
+2. Run `el-devices spinnaker --frames 0` to list the cameras. Close SpinView first:
+   another program streaming from a camera doesn't block `open()`, but your first
+   capture then times out ([Timing](#timing)).
+3. Work through the [rig check steps](#rig-check-steps) before a rig relies on a model.
 
-First steps: install the SDK and a matching PySpin wheel ([Installing PySpin](#installing-pyspin)),
-run `el-devices spinnaker --frames 0` to list the cameras, then work through the
-[rig check steps](#rig-check-steps) before a rig relies on a model.
+What to expect:
+
+- **The camera streams from `open()` to `close()`.** A capture takes about two frame
+  periods ([Capturing a frame](#capturing-a-frame)).
+- **The camera keeps its settings between sessions.** Pin `pixel_format`, `gain` and
+  `throughput_limit` at the start of every run ([Behaviour](#behaviour)).
+- **Several cameras on one USB 3 link can saturate it.** Cap each camera with
+  `throughput_limit`, set before streaming, or use the software `trigger`
+  ([Timing](#timing), [Hazards](#hazards), [Software trigger](#software-trigger-opt-in)).
+- **`Mono16` is not a full 16-bit image.** Read [Pixel formats](#pixel-formats) before
+  you rely on its values.
 
 ## Identity
 
@@ -66,6 +60,358 @@ run `el-devices spinnaker --frames 0` to list the cameras, then work through the
   `Point Grey Research` and model `Chameleon3 CM3-U3-50S5M`, the strings `pgs-scan` 1.x
   wrote into EXIF and its saved config, and so do GenTL and Aravis (verified on all five
   units, SDK 4.4.0.246, macOS, 2026-10-29). See [usb3-vision.md](usb3-vision.md#how-the-drivers-differ-from-aravis-and-gentl).
+
+## Hazards
+
+- **Changing a throughput limit and changing it back brightens the next frame on a
+  triggered camera** (firmware 1.12.3.00, verified 2026-11-23 through Aravis and
+  Spinnaker on a CM3-U3-50S5M, and on the CM3-U3-31S4C in Mono16).
+  - It happens on a camera on its software trigger: after a frame at one limit, you write
+    a lower limit and then the first one back, with no frame between.
+  - The next frame then integrates the exposure × (the limit it returned to ÷ the last
+    one written): 2.38–2.39× for 190.9, then 80, then 190.9 MB/s.
+  - The nodes and frame metadata still read the exposure you set.
+  - One more frame, a restart, or writing the limits with acquisition paused clears it.
+    Rewriting the exposure doesn't.
+  - pgs-scan met it as a 2.3× brighter capture after raising an idle camera's limit for
+    a shot.
+  - Details: `conductor/tracks/_archive/cm3-exposure_20261120/plan.md`, The bright state.
+- **Lowering a throughput limit silences the camera for many frame periods.** Set limits
+  up front or at short exposures, and don't lower one on a camera about to capture
+  (firmware 1.12.3.00, verified 2026-12-03 through Aravis on five CM3-U3-50S5Ms).
+  - After any `DeviceLinkThroughputLimit` write, the camera restarts its frame count and
+    sends nothing for a number of frame periods. The silence grows as the limit falls.
+  - It was about 37 periods at the 5.0 MB/s minimum (18.6 s at a 0.5 s exposure, 71–73 s
+    at 2 s), about 7 at 50 MB/s, and about one when raised to the maximum.
+  - At a 5 ms exposure it was about 3 periods at both 50 and 5 MB/s (325 ms and 3 s;
+    verified 2026-12-04 on `0135D4E2`).
+  - Writing the limit with acquisition paused doesn't shorten the silence. Frames then
+    come normally.
+- **The frame already begun still arrives first when you lower a limit.** Free-running,
+  the frame the camera had begun arrives at once (it ended 2–4 ms before the write
+  returned, every time), and the silence follows it (verified 2026-12-04).
+  - Captures deliver it like any other frame. Whether to keep it is the caller's choice
+    (`not_before`).
+  - It doesn't end the silence. Until a frame that began after the write arrives, a
+    capture that times out raises `DeviceTimeout` naming the write, not `StreamStalled`.
+  - Zoomed preview only raises the limit back, so it costs about one period.
+- **Clearing a camera list while iterating it** (`pgs-scan` #90): `_remove_cameras` called
+  `Clear()` inside the loop over the list, so only the first camera was de-initialized and
+  the rest were left initialized, which makes `ReleaseInstance()` fail and is a likely
+  cause of "camera busy" on the next launch. The driver clears lists only after the loop.
+- **Hidden camera references.** Anything that keeps a camera pointer alive blocks
+  `ReleaseInstance()`: a leftover loop variable, but also an exception whose traceback
+  passes through a frame holding one, kept alive by a log record or a chained `raise
+  ... from`. PySpin's Python wrappers are ordinary methods, so a `SpinnakerException`
+  raised by a camera method has that camera in its traceback (assumed). The driver
+  indexes camera lists instead of iterating them, logs SDK errors as text, and converts
+  them to `DeviceError`s raised outside the `except` block, so they carry no
+  `__cause__` or `__context__`. The problem has been seen with the fake PySpin in the
+  test suite, not on a rig.
+- **Opening a camera twice in one process** (verified 2026-11-05 on CM3 20305122):
+  pointers from separate `GetCameras()` lists share one camera, so the second `Init()`
+  succeeds and only `BeginAcquisition()` fails, with `-1004` ("Camera is already
+  streaming"). Cleaning up after that failure ended acquisition and de-initialized the
+  camera under the first open, whose next read failed with `-2006`. The driver checks
+  `IsInitialized()` first and raises `DeviceBusy` without touching the camera.
+- **Unreleased image buffers** (`pgs-scan` #83): `pgs-scan` released only the last
+  frame of its stale-frame loop. With `NewestOnly` buffering the pool is small, so leaked
+  buffers pile up until `GetNextImage()` blocks, which shows up as intermittent capture
+  timeouts partway through a long scan. Its loop was also unbounded and skipped the
+  incomplete check on the first frame. The driver releases every buffer in a `finally`,
+  bounds its retries by the capture timeout, and checks every frame.
+- **Using pixels after `Release()`:** `GetNDArray()` is a view of the SDK's buffer, so the
+  driver copies it before releasing (assumed, from `pgs-scan`'s `.copy()`).
+- **`GetNDArray()` refuses packed and 4:2:x formats** with `-1003` (verified on the
+  CM3-U3-31S4C, SDK 4.4.0.246): the driver reads `GetData()` for them
+  ([Pixel formats](#pixel-formats)).
+- **numpy reference-count message at exit:** one `el-devices spinnaker` run ended with
+  `*** Reference count error detected: an attempt was made to deallocate the dtype 4 (H)
+  ***` (2026-10-20, after 100 Mono16 software-triggered captures from five cameras,
+  printed after the report; one of the eight step 10 runs that day). numpy prints this when
+  something releases a reference to a built-in dtype that it doesn't own, and keeps
+  going. Capture doesn't leak one: `GetNDArray()` and `GetData()` on images made with
+  `Image.Create()` don't over 1000 calls (checked 2026-10-20), and the dtype's
+  reference count didn't change over 300 captures on 20305113 (hardware test,
+  2026-10-20). The likeliest source is PySpin tearing down at interpreter exit
+  (assumed).
+
+## Manual check
+
+`el-devices spinnaker` lists the cameras and the SDK version, then opens every camera at
+once (so they all stream, as on a rig) and captures from all of them together, each
+capture with `not_before` set to the moment it was requested. Per camera it reports
+capture latency (request to frame returned), when exposure started relative to the
+request (`Frame.timestamp` minus request), stale and incomplete frames dropped, frames
+accepted with a missing trailer, and the frame rate and MB/s the camera streams. An
+exception in a capture thread is reported as that camera's failure. `--frames 0` only
+lists. It exits 1 if any capture failed, and reports a setting out of range as one line
+naming the camera and the valid range.
+
+- `--exposure min` sets each camera's shortest exposure for the chosen pixel format.
+- `--trigger software` switches every camera to software triggering, and each round
+  fires every camera's trigger before collecting the frames.
+- `--save-missing-trailer DIR` writes each frame accepted with a missing trailer to
+  `DIR/<serial>-missing-trailer-<capture>.png`, plus one complete frame per camera,
+  `DIR/<serial>-complete.png`, to compare against. PNGs are 8- or 16-bit grayscale (or
+  RGB), written without extra dependencies. Bayer frames are saved raw, as grayscale,
+  and so are YCbCr frames, each row the pixels' bytes in the camera's order. 12-bit
+  frames are shifted up to fill a 16-bit PNG, with their depth in an `sBIT` chunk.
+
+```bash
+el-devices spinnaker                       # every camera, 20 captures each
+el-devices spinnaker --serial 20000001 --frames 50 --exposure 0.01 --pixel-format Mono8
+el-devices -v spinnaker --frames 0         # list only, with SDK debug logging
+```
+
+The hardware tests are `pytest -m hardware tests/test_spinnaker_hardware.py`. They use
+the camera in `SPINNAKER_SERIAL`, or the first attached, and the multi-camera test uses
+every camera. They put back any setting they change.
+
+### Rig check steps
+
+Run these on a multi-camera `pgs-scan` rig with Python 3.12, with `pgs-scan` closed (it
+would hold the cameras). Record the results in [Last run](#last-run), with the date, host
+OS, SDK version, and each camera's model, serial, and firmware.
+
+On every run, pin `--pixel-format` and `--gain`, since the cameras keep whatever the last
+program left, and pass `--throughput-limit` (the maximum, if you want none), since they
+keep that too. Send each run to its own log file (e.g. `... 2>&1 | tee
+spin-4-min-80.log`), so a rerun doesn't overwrite an earlier one.
+
+1. **Install.** In a checkout of this repo: `python3.12 -m venv .venv`,
+   `.venv/bin/pip install -e . --group dev`, then the PySpin wheel matching the
+   installed SDK ([Installing PySpin](#installing-pyspin)). Note which USB controller or hub each camera
+   is on.
+2. **Find the cameras.** `el-devices discover` and `el-devices spinnaker --frames 0`
+   should list every camera with its serial and model. Run the second twice in a row: if
+   the second run reports a camera as busy, the first didn't release the SDK.
+3. **One camera at a time.** For each camera:
+   `el-devices spinnaker --serial <serial> --frames 50 --exposure 0.01`, adding
+   `--pixel-format RGB8` on color models. Record firmware, the timestamp node, the
+   latency and exposure-start medians, the dropped counts, and the streaming frame rate
+   and MB/s.
+4. **All cameras together, free-running** (see [USB topology](#timing)).
+   1. Unthrottled: `el-devices spinnaker --frames 100 --pixel-format Mono16 --gain 10
+      --exposure min` (the settings of `pgs-scan`'s `utils/system_check.py`), then again
+      at the rig's usual exposure. Record each camera's latency median and its
+      incomplete and failed counts, plus the "all cameras per capture" median.
+   2. Throttled: repeat both runs with `--throughput-limit 80` added, which caps every
+      camera at 80 MB/s. Record the same numbers, each camera's streaming frames/s, and
+      the "throughput limit" and "resulting frames/s" each camera reports. If the
+      command says a camera has no `DeviceLinkThroughputLimit`, set its frame rate to
+      about 16 in SpinView instead, close SpinView, rerun without the option, and note
+      that.
+   Rising latency, incomplete frames, or failed captures with every camera streaming
+   mean the USB link is saturated.
+5. **USB bandwidth.** Add up the per-camera MB/s from step 4 per USB controller, and
+   compare with what the controller can carry. For one camera, open SpinView's stream
+   statistics while `el-devices spinnaker --serial <serial> --frames 200` runs, and
+   compare its frame rate and throughput with the command's estimate; that settles the
+   frame-ID assumption under Timing. If the throttled run in step 4 still dropped
+   frames, lower `--throughput-limit` (e.g. 70, then 60), rerun it, and record what
+   worked.
+6. **Which moment the timestamp marks.** For one camera of each model, run
+   `el-devices spinnaker --serial <serial> --frames 50 --pixel-format Mono16 --gain 0
+   --throughput-limit 190` with `--exposure 0.001`, then with `--exposure 0.045`. The
+   maximum exposure is capped by the frame rate (52 ms at 19 frames/s on the
+   CM3-U3-50S5M), so 0.5 s is refused; the full throughput limit keeps the frame rate
+   and readout the same in both runs, and gain 0 keeps the 45 ms frames from saturating.
+   The driver treats the timestamp as the end of exposure and subtracts the exposure, so
+   latency minus the exposure-start median is exposure plus readout and transfer: it
+   should rise by about 44 ms between the runs. About 88 ms means the camera stamps the
+   start, and the driver is wrong for that model.
+7. **Hardware tests.** For one camera of each model:
+   `SPINNAKER_SERIAL=<serial> pytest -m hardware -s -v tests/test_spinnaker_hardware.py`.
+   `-s` shows the timestamp node, offset spread, exposure start, the stale and
+   incomplete counts and dtype reference drift over 300 captures, the throughput limit's
+   range, and the software-trigger switch time and per-capture exposure start. Where
+   `AcquisitionResultingFrameRate` is readable, the throughput test also checks that the
+   limit is in bytes.
+8. **Another program holding a camera.** Open the camera in SpinView, run
+   `el-devices spinnaker --serial <serial> --frames 1`, and record the error. On macOS
+   the camera opens and the capture times out (`-1011`) after the 5 s timeout. Close
+   SpinView.
+9. **Missing trailers.** Rerun the uncapped 20 ms run from step 4, saving them:
+   `el-devices spinnaker --serial <s1> --serial <s2> ... --frames 100 --pixel-format
+   Mono16 --gain 10 --exposure 0.02 --throughput-limit 190.912 --save-missing-trailer
+   missing-trailer 2>&1 | tee spin-9-missing-trailer.log`. Open the PNGs next to each
+   camera's `-complete.png` and look for torn, shifted, or partly blank rows, especially
+   at the bottom of the frame. Record how many were saved and whether they looked right.
+   That settles whether accepting them is safe. The PNGs hold the raw 16-bit values; if
+   they look nearly black, the data is right-aligned (see [the alignment note](#capturing-a-frame)).
+10. **Software trigger versus free-running.** With the same cameras on USB 3, Mono16,
+    gain 10, 100 captures, run step 4's four runs again with `--trigger software` added,
+    each with its own log (e.g. `spin-10-trig-min-80.log`), and rerun the free-running
+    ones in the same session for a fair comparison. Record per camera the latency and
+    exposure-start medians, incomplete, missing trailer and failed counts, and the "all
+    cameras per capture" median, against the N × frame size / 400 MB/s + exposure
+    estimate. Exposure start in trigger mode should be a few milliseconds at most
+    (trigger latency).
+
+Settled for the CM3-U3-50S5M: the throughput limit is in bytes and the model has it, the
+timestamp node is `Timestamp`, the timestamp marks the end of exposure, Mono16 data is
+left-aligned, another program streaming shows up as `-1011` rather than `-1005`, software
+triggering beats free-running on a shared link, and frames with missing trailers are
+intact. Still open: the same facts for other models, and the frame-ID assumption
+(step 5, not yet run on any model).
+
+### CM3-U3-31S4C, 2026-11-19
+
+macOS 27 (Apple Silicon), Spinnaker SDK 4.4.0.246, Python 3.12.15, serial 19299005,
+firmware 1.12.3.00, alone on the lab Mac, aimed at the room. The scene moved during the
+first runs; only those on a static scene count.
+
+- **`pytest -m hardware`:** Spinnaker 39 passed, 1 skipped; the same suite through
+  Aravis and GenTL, 38 passed, 1 skipped each
+  ([usb3-vision.md](usb3-vision.md#cm3-u3-31s4c-three-backends)). The white balance check
+  failed once in four Spinnaker runs, red's step ratio at the edge of its 1 ± 0.15. Bayer
+  previews correlate about 0.85 with the region they show (Mono8 0.95), close to the move
+  test's 0.8.
+- **Every format** captured 60 of 60 frames through `el-devices spinnaker` and
+  `el-devices genicam --backend aravis|gentl` ([Pixel formats](#pixel-formats)).
+- **Mono8** frames differ by 2.2 counts from one to the next; `Mono16` read as 8 bits
+  differs from `Mono8` by 2.0.
+- **White balance, color, and processing:** see [Color](#color).
+- **`link_recoveries`** (`USB3LinkRecoveryCount`) rises by about one with each open and
+  close through Spinnaker or its GenTL producer, rarely through Aravis, and not while
+  streaming (300 captures over three format changes added none); it read 138 at the end.
+  It stayed at 0 on the 50S5M rig, and no frames were lost
+  ([#44](https://github.com/educelab/educelab-devices/issues/44)).
+- Left in `BayerRG8` with `ExposureAuto`, `GainAuto` and `BalanceWhiteAuto` on
+  `Continuous`, and its processing as found.
+
+### Last run
+
+**2026-10-22**, after the driver moved onto the shared GenICam core (ADR 0006). Same host
+and cameras, Python 3.12.15, on 20298452 (`spinnaker-tests-refactor-1.log`): all 16
+hardware tests passed. Timestamp node `Timestamp`, offset spread 35 µs over 5
+measurements, 300 captures with 600 stale, 0 incomplete, 0 re-measured, and dtype
+reference drift 0. Throughput limit 180.864 MB/s (range 5.024–180.864, step 5.024).
+Switching to software trigger took 0.193 s, with a 58 ms turnaround, and all 20 triggered
+captures began 1.8–3.3 ms after the request with no re-fires. These match the runs before
+the move, so the move changed nothing callers can see.
+
+### Run of 2026-10-20
+
+**2026-10-20**, same host, SDK and cameras as 2026-10-19. 20305114 negotiated USB 3 this
+time (95 MB/s uncapped), so all five cameras shared the hub's one upstream link.
+Mono16, gain 10, 100 captures per camera, no incomplete frames and no failed captures in
+any step 10 run.
+
+- **Step 10, software trigger against free-running** (`spin-10-*.log`). The cameras kept
+  the throughput limit from the run before (see [Settings](#settings)), so the two trigger runs meant
+  to be uncapped were capped at 80.384 MB/s. The free-running runs came first and
+  are as labelled.
+
+  | Run | All cameras per capture | Latency medians | Exposure start medians | Stale | Missing trailers |
+  |---|---|---|---|---|---|
+  | Free, min exposure, uncapped | 249.8 ms (158.4–360.2) | 141.0–189.3 ms | 34.8–55.3 ms | 48–134 | 26–66 per camera |
+  | Free, 20 ms, uncapped | 291.6 ms (185.4–383.0) | 155.2–233.9 ms | 48.6–74.6 ms | 66–162 | 11–60 per camera |
+  | Free, min exposure, 80 MB/s | 249.6 ms (232.9–419.2) | 177.1–244.2 ms | 35.2–113.8 ms | 2–104 | 0 |
+  | Free, 20 ms, 80 MB/s | 249.4 ms (244.5–307.9) | 177.0–248.9 ms | 15.2–102.1 ms | 1–102 | 0 |
+  | Trigger, min exposure, 80 MB/s (two runs) | 146.6 and 147.9 ms (143.5–150.3) | 119.4–136.3 ms | 2.3–10.4 ms | 0 | 0 |
+  | Trigger, 20 ms, 80 MB/s (two runs) | 170.9 and 172.2 ms (165.4–175.8) | 139.7–160.4 ms | 1.8–10.3 ms | 0 | 0 |
+  | Trigger, min exposure, 190.912 MB/s (`spin-10b-trig-min-uncapped.log`) | 129.4 ms (127.6–131.7) | | | 0 | 0 |
+
+  Triggering is about 100 ms faster per capture than free-running, varies by a few
+  milliseconds instead of a hundred or more, and drops no frames, in line with the
+  estimate. Uncapped, each triggered camera streamed about 7.7 frames/s, 77.4 MB/s.
+  Exposure start climbs about 2 ms per camera in the order the CLI fires them (2.4, 4.6,
+  6.7, 8.5, 10.4 ms), so each `TriggerSoftware` call takes about 2 ms. One trigger run
+  ended with numpy's reference-count message ([Hazards](#hazards)).
+- **Step 9** (`spin-9b-missing-trailer.log`; a first attempt, `spin-9-missing-trailer.log`,
+  inherited the 80 MB/s limit and saved only the five reference frames). Free-running,
+  20 ms, 190.912 MB/s: 24, 15, 32, 61 and 60 missing trailers on 20305113, 20305114,
+  20305122, 20298452 and 20298479; all 192 saved frames are intact ([Capturing a frame](#capturing-a-frame)).
+  The all-camera median of 1322.4 ms reflects writing 10 MB PNGs in the capture
+  threads, not capture speed.
+- **Step 6** (`spin-6c-*.log`), 20305113 alone, 190.912 MB/s (19.0 frames/s), 50
+  captures: exposure start median 48.1 ms after the request at 1 ms exposure and 3.9 ms
+  at 45 ms, with latency 104.8 ms in both, so the start-of-exposure timestamp behaves as
+  intended.
+- **Step 7,** 20305113 (`spin-7b-tests.log`, `spin-7c-tests.log`): 15 of 16 hardware
+  tests passed in each run. Offset spread 37 and 42 µs; 300 captures: 300 stale,
+  0 incomplete, 0 re-measured, dtype reference drift 0. The software-trigger test failed
+  both times, before the driver primed the trigger ([Priming](#software-trigger-opt-in)): first with no frame in 5 s
+  (`-1011`), then with a frame 1.054 s after the request, over the test's 1 s limit,
+  after a re-fire.
+- **Step 7, software-trigger test only,** 20305122. Without priming (`spin-7d-trigger.log`)
+  it failed: the first capture re-fired once and began 1026.9 ms after the request; the
+  other 19 began 1.2–14.4 ms after it, except three at 98.2, 108.4 and 110.4 ms
+  (captures 2, 3 and 6) with no re-fire, which is **unexplained**. With priming
+  (`spin-7e-trigger.log`) it passed: switch 0.181 s, turnaround 57 ms, exposure start
+  2.2–3.2 ms for all 20 captures, no re-fires, and no ~100 ms outliers.
+
+### Run of 2026-10-19
+
+macOS (Apple Silicon), Spinnaker SDK 4.4.0.246, PySpin 4.4.0.246 on Python 3.12. Five
+Chameleon3 CM3-U3-50S5M, firmware 1.12.3.00, all on one Acroname USBHub3p (serial
+0x1A43352C, one upstream link). Raw logs: `spin-4-*.log`, `spin-6b-*.log`,
+`spin-7-tests.log`, `spin-8-busy.log`. These logs print "frame age", the raw
+(end-of-exposure) timestamp minus the request, where later ones print exposure start.
+
+- **USB 2 camera:** 20305114, on hub port 3, negotiated USB 2 only, and a power cycle
+  (`el-devices hub cycle 3`) didn't bring it back to USB 3 (a bad cable is suspected).
+  Its throughput limit maximum was 50.24 MB/s against 190.912 on USB 3. It was left out
+  of the later runs.
+- **Step 4, five cameras** (logs overwritten; numbers from the session), Mono16, gain 10:
+  - minimum exposure: 20305114 streamed 4.0 frames/s, 40.2 MB/s, latency median
+    498.6 ms; the other four ~9.5 frames/s, 95.4 MB/s each. All cameras per capture:
+    median 498.9 ms, set by the USB 2 camera. Missing trailers: 61 on 20298479, 4 on
+    20305122;
+  - 20 ms: all cameras per capture median 499.0 ms; 11 missing trailers on 20298479;
+  - `--throughput-limit 80` was refused: "20305114: throughput_limit=80.0 is above
+    50.24".
+- **Step 4, four cameras on USB 3** (20305113, 20305122, 20298452, 20298479), Mono16,
+  gain 10, 100 captures each. No incomplete frames and no failures in any run.
+
+  | Run | Per camera | Latency medians | All cameras per capture | Missing trailers |
+  |---|---|---|---|---|
+  | Minimum exposure (0.126 ms), uncapped | 9.5 frames/s, 95.4 MB/s | 108.1–134.9 ms | median 158.5 ms | 1 on 20298479 |
+  | 20 ms, uncapped | 9.5 frames/s, 95.4 MB/s | 106.8–166.6 ms | median 166.9 ms | 58 on 20298452, 59 on 20298479 |
+  | Minimum exposure (0.119 ms), capped at 80 (80.384 MB/s) | 8.0 frames/s, 80.4 MB/s | 135.1–248.7 ms | median 249.4 ms | 0 |
+  | 20 ms, capped at 80 | 8.0 frames/s, 80.4 MB/s | 184.3–248.7 ms | median 249.3 ms | 0 |
+
+  Stale frames: about 51 per 100 captures uncapped, about 101 capped.
+- **Exposure limits:** see [Settings](#settings).
+- **Step 6,** 20305113 alone, Mono16, gain 0, uncapped (19.0 frames/s, 190.8 MB/s),
+  50 captures: at 1 ms, latency median 104.9 ms, frame age 48.2 ms, difference 56.7 ms;
+  at 45 ms, 104.8 ms, 47.4 ms, 57.4 ms. No ~44 ms jump, so the timestamp marks the end
+  of exposure.
+- **Step 7,** one camera (serial not logged): 15 of 15 hardware tests passed in 51.1 s.
+  Timestamp node `Timestamp`; offset spread 46 µs over 5 measurements; 300 captures:
+  300 stale, 0 incomplete, 0 re-measured; throughput limit 10.048–190.912 MB/s, step
+  10.048.
+- **Step 8,** 20305113 open in SpinView: the driver opened the camera (`Init()` didn't
+  fail with `-1005`), then the capture failed after the 5 s timeout with
+  `DeviceTimeout: ... Failed waiting for EventData on NEW_BUFFER_DATA event. (GenTL error
+  code: -1011) [-1011]`.
+- **Step 5** not run.
+
+### Run of 2026-10-16
+
+macOS (Apple Silicon), Spinnaker SDK 4.4.0.246, PySpin 4.4.0.246 on Python 3.12. Five
+Chameleon3 CM3-U3-50S5M, firmware 1.12.3.00, all on one Acroname USBHub3p (one upstream
+USB 3 link). Raw log: `spinnaker.log` (step 3).
+
+- **Step 2:** all five listed with serial and model.
+- **Step 3,** one camera (20305113), 50 captures, Mono8, 10 ms exposure:
+  - timestamp node `Timestamp`; offset 1792171556.358970 s, which puts the camera's
+    counter at zero at 13:25 that day, consistent with a counter that starts at
+    power-on;
+  - gain read 47.99 dB, the camera's previous state (assumed left by another program),
+    since the command doesn't change gain unless `--gain` is passed;
+  - latency median 55.9 ms (mean 55.6, min 36.6, max 57.6); frame age median 25.0 ms
+    (min 6.8, max 26.2);
+  - 49 stale frames dropped in 50 captures, 0 incomplete, 0 missing trailers: one per
+    capture, as expected ([Capturing a frame](#capturing-a-frame));
+  - streaming ~35.7 frames/s, ~178.8 MB/s.
+- **Step 4 failed:** every capture thread raised `AttributeError: module 'PySpin' has
+  no attribute 'IMAGE_MISSING_TRAILER'` (165 tracebacks). The driver then used the
+  pre-3.0 status name, which PySpin 4.4.0 calls `SPINNAKER_IMAGE_STATUS_MISSING_TRAILER`.
+  It was only reached with all five cameras streaming, since incomplete frames appeared
+  only then, as expected when ~900 MB/s shares one USB 3 link.
 
 ## Installing PySpin
 
@@ -200,8 +546,8 @@ once it is closed.
 | `trigger` | `TriggerMode`, `TriggerSource`, `TriggerSelector` | `Off` → `TriggerMode=Off`; `Software` → `TriggerSelector=FrameStart`, `TriggerSource=Software`, `TriggerMode=On` | Reads `None` for any other trigger setup (e.g. a hardware line); changing it pauses acquisition ([Software trigger](#software-trigger-opt-in)) |
 
 `exposure_time`, `gain`, `pixel_format` and the four sizes are canonical names shared
-by every camera. The others are Spinnaker-only names, with units chosen so they read alike, not the native node
-names. On the CM3-U3-50S5M, `ExposureTime` is read-only under `ExposureAuto=Continuous`
+by every camera. The others are Spinnaker-only names, with units chosen so they read alike rather than
+the native node names. On the CM3-U3-50S5M, `ExposureTime` is read-only under `ExposureAuto=Continuous`
 and writable again under `Off`, and every listed pixel format captures (hardware test,
 2026-10-19 and 2026-10-20); on the CM3-U3-31S4C every one it offers does (2026-11-19).
 White balance and sharpening come and go with the pixel format, and the settings with
@@ -276,92 +622,31 @@ them.
 - Raw timestamps on demand (`TimestampLatch`); only the offset is exposed, as
   `timestamp_offset` and `measure_timestamp_offset()`.
 
-## Hazards
+## State and recovery
 
-- **A throughput-limit round trip on a triggered camera brightens its next frame**
-  (firmware 1.12.3.00, verified 2026-11-23 through Aravis and Spinnaker on a
-  CM3-U3-50S5M, and on the CM3-U3-31S4C in Mono16). On a camera on its software trigger,
-  after a frame at one limit, writing a lower limit and then the first one back with no
-  frame between makes the next frame integrate the exposure × (the limit it returned
-  to ÷ the last one written): 2.38–2.39× for 190.9 then 80 then 190.9 MB/s. The
-  nodes and frame metadata read the exposure set. One more frame, a restart, or writing
-  the limits with acquisition paused clears it; rewriting the exposure doesn't.
-  pgs-scan met it as a 2.3× brighter capture after raising an idle camera's limit for a
-  shot. Details: `conductor/tracks/_archive/cm3-exposure_20261120/plan.md`, The bright state.
-- **A lowered throughput limit silences the camera for many frame periods**
-  (firmware 1.12.3.00, verified 2026-12-03 through Aravis on five CM3-U3-50S5Ms).
-  After any `DeviceLinkThroughputLimit` write, the camera restarts its frame count and
-  sends nothing for a number of frame periods that grows as the limit falls: about 37
-  at the 5.0 MB/s minimum (18.6 s at a 0.5 s exposure, 71–73 s at 2 s), about 7 at
-  50 MB/s, and about one when raised to the maximum. At a 5 ms exposure it was about 3
-  at both 50 and 5 MB/s (325 ms and 3 s; verified 2026-12-04 on `0135D4E2`). Writing
-  it with acquisition paused doesn't shorten it. Frames then come normally. So set
-  limits up front or at short exposures, and don't lower one on a camera about to
-  capture.
-- **The frame already begun still arrives first.** Free-running, the frame the camera
-  had begun when the limit was lowered arrives at once (it ended 2–4 ms before the write
-  returned, every time), and the silence follows it (verified 2026-12-04). Captures
-  deliver it like any other frame; whether to keep it is the caller's choice
-  (`not_before`). It doesn't end the silence, though: until a frame that began after
-  the write arrives, a capture that times out raises `DeviceTimeout` naming the write,
-  not `StreamStalled`. Zoomed preview only raises the limit back, so it costs about one
-  period.
-- **Clearing a camera list while iterating it** (`pgs-scan` #90): `_remove_cameras` called
-  `Clear()` inside the loop over the list, so only the first camera was de-initialized and
-  the rest were left initialized, which makes `ReleaseInstance()` fail and is a likely
-  cause of "camera busy" on the next launch. The driver clears lists only after the loop.
-- **Hidden camera references.** Anything that keeps a camera pointer alive blocks
-  `ReleaseInstance()`: a leftover loop variable, but also an exception whose traceback
-  passes through a frame holding one, kept alive by a log record or a chained `raise
-  ... from`. PySpin's Python wrappers are ordinary methods, so a `SpinnakerException`
-  raised by a camera method has that camera in its traceback (assumed). The driver
-  indexes camera lists instead of iterating them, logs SDK errors as text, and converts
-  them to `DeviceError`s raised outside the `except` block, so they carry no
-  `__cause__` or `__context__`. The problem has been seen with the fake PySpin in the
-  test suite, not on a rig.
-- **Opening a camera twice in one process** (verified 2026-11-05 on CM3 20305122):
-  pointers from separate `GetCameras()` lists share one camera, so the second `Init()`
-  succeeds and only `BeginAcquisition()` fails, with `-1004` ("Camera is already
-  streaming"). Cleaning up after that failure ended acquisition and de-initialized the
-  camera under the first open, whose next read failed with `-2006`. The driver checks
-  `IsInitialized()` first and raises `DeviceBusy` without touching the camera.
-- **Unreleased image buffers** (`pgs-scan` #83): `pgs-scan` released only the last
-  frame of its stale-frame loop. With `NewestOnly` buffering the pool is small, so leaked
-  buffers pile up until `GetNextImage()` blocks, which shows up as intermittent capture
-  timeouts partway through a long scan. Its loop was also unbounded and skipped the
-  incomplete check on the first frame. The driver releases every buffer in a `finally`,
-  bounds its retries by the capture timeout, and checks every frame.
-- **Using pixels after `Release()`:** `GetNDArray()` is a view of the SDK's buffer, so the
-  driver copies it before releasing (assumed, from `pgs-scan`'s `.copy()`).
-- **`GetNDArray()` refuses packed and 4:2:x formats** with `-1003` (verified on the
-  CM3-U3-31S4C, SDK 4.4.0.246): the driver reads `GetData()` for them
-  ([Pixel formats](#pixel-formats)).
-- **numpy reference-count message at exit:** one `el-devices spinnaker` run ended with
-  `*** Reference count error detected: an attempt was made to deallocate the dtype 4 (H)
-  ***` (2026-10-20, after 100 Mono16 software-triggered captures from five cameras,
-  printed after the report; one of the eight step 10 runs that day). numpy prints this when
-  something releases a reference to a built-in dtype that it doesn't own, and keeps
-  going. Capture doesn't leak one: `GetNDArray()` and `GetData()` on images made with
-  `Image.Create()` don't over 1000 calls (checked 2026-10-20), and the dtype's
-  reference count didn't change over 300 captures on 20305113 (hardware test,
-  2026-10-20). The likeliest source is PySpin tearing down at interpreter exit
-  (assumed).
+- If `ReleaseInstance()` fails, the driver still forgets the instance and raises
+  `DeviceError`, so the next open starts clean. Whether the SDK still holds the system
+  until the process exits is **unknown**; it would take a release failure on real
+  hardware to see.
 
 ## Timing
 
 - **Capture timeout:** the role's default, `FrameCamera.capture_timeout` (30 s), unless
-  the caller passes one. `pgs-scan` `dev` allowed a rig capture 2 s. Each
-  `GetNextImage()` waits for whatever time is left (`EVENT_TIMEOUT_INFINITE` for
-  `math.inf`). Measured latencies are under [Manual check](#manual-check).
+  the caller passes one. `pgs-scan` `dev` allowed a rig capture 2 s.
+  - Each `GetNextImage()` waits for whatever time is left (`EVENT_TIMEOUT_INFINITE` for
+    `math.inf`).
+  - Measured latencies are in [Manual check](#manual-check).
 - **Streaming bandwidth:** every free-running camera sends its full frame rate over USB
-  whether or not anyone captures. `el-devices spinnaker` estimates it from frame IDs and
-  device timestamps (frames per second times frame size). That assumes `GetFrameID()`
-  counts every frame the camera sent, including the ones newest-only buffering
-  discarded (assumed). The rig runs agree with it: one CM3-U3-50S5M reported
-  ~35.7 frames/s and ~179 MB/s at Mono8 2448×2048 (5.0 MB per frame), which matches the
-  model's ~35 fps maximum, and the estimates matched the throughput limit (190.8 MB/s
-  uncapped against 190.912, 80.4 capped against 80.384). Comparing the estimate with
-  SpinView's stream statistics (rig step 5) would settle it.
+  whether or not anyone captures.
+  - `el-devices spinnaker` estimates the rate from frame IDs and device timestamps
+    (frames per second times frame size). That assumes `GetFrameID()` counts every frame
+    the camera sent, including the ones newest-only buffering discarded (assumed).
+  - The rig runs agree with it. One CM3-U3-50S5M reported ~35.7 frames/s and ~179 MB/s
+    at Mono8 2448×2048 (5.0 MB per frame), which matches the model's ~35 fps maximum.
+  - The estimates also matched the throughput limit: 190.8 MB/s uncapped against 190.912,
+    and 80.4 capped against 80.384.
+  - Comparing the estimate with SpinView's stream statistics (rig step 5) would settle
+    the assumption.
 - **USB topology on the rig checked** (verified 2026-10-16): all five cameras go through
   one Acroname USBHub3p, so they share one upstream USB 3 link of 5 Gbit/s, which
   carried about 380–390 MB/s at most (verified 2026-10-19 and 2026-10-20; five
@@ -1091,286 +1376,3 @@ camera picks its own strength for its scene: `Sharpness` read 1536 (`20305122`),
 from different cameras is sharpened by different amounts. Whether `Mono8` frames are
 sharpened, with the switch unavailable, is **unknown**. **verified**
 
-## State and recovery
-
-- If `ReleaseInstance()` fails, the driver still forgets the instance and raises
-  `DeviceError`, so the next open starts clean. Whether the SDK still holds the system
-  until the process exits is **unknown**; it would take a release failure on real
-  hardware to see.
-
-## Manual check
-
-`el-devices spinnaker` lists the cameras and the SDK version, then opens every camera at
-once (so they all stream, as on a rig) and captures from all of them together, each
-capture with `not_before` set to the moment it was requested. Per camera it reports
-capture latency (request to frame returned), when exposure started relative to the
-request (`Frame.timestamp` minus request), stale and incomplete frames dropped, frames
-accepted with a missing trailer, and the frame rate and MB/s the camera streams. An
-exception in a capture thread is reported as that camera's failure. `--frames 0` only
-lists. It exits 1 if any capture failed, and reports a setting out of range as one line
-naming the camera and the valid range.
-
-- `--exposure min` sets each camera's shortest exposure for the chosen pixel format.
-- `--trigger software` switches every camera to software triggering, and each round
-  fires every camera's trigger before collecting the frames.
-- `--save-missing-trailer DIR` writes each frame accepted with a missing trailer to
-  `DIR/<serial>-missing-trailer-<capture>.png`, plus one complete frame per camera,
-  `DIR/<serial>-complete.png`, to compare against. PNGs are 8- or 16-bit grayscale (or
-  RGB), written without extra dependencies. Bayer frames are saved raw, as grayscale,
-  and so are YCbCr frames, each row the pixels' bytes in the camera's order. 12-bit
-  frames are shifted up to fill a 16-bit PNG, with their depth in an `sBIT` chunk.
-
-```bash
-el-devices spinnaker                       # every camera, 20 captures each
-el-devices spinnaker --serial 20000001 --frames 50 --exposure 0.01 --pixel-format Mono8
-el-devices -v spinnaker --frames 0         # list only, with SDK debug logging
-```
-
-The hardware tests are `pytest -m hardware tests/test_spinnaker_hardware.py`. They use
-the camera in `SPINNAKER_SERIAL`, or the first attached, and the multi-camera test uses
-every camera. They put back any setting they change.
-
-### Rig check steps
-
-Run these on a multi-camera `pgs-scan` rig with Python 3.12, with `pgs-scan` closed (it
-would hold the cameras). Record the results in **Last run** below, with the date, host
-OS, SDK version, and each camera's model, serial, and firmware.
-
-On every run, pin `--pixel-format` and `--gain`, since the cameras keep whatever the last
-program left, and pass `--throughput-limit` (the maximum, if you want none), since they
-keep that too. Send each run to its own log file (e.g. `... 2>&1 | tee
-spin-4-min-80.log`), so a rerun doesn't overwrite an earlier one.
-
-1. **Install.** In a checkout of this repo: `python3.12 -m venv .venv`,
-   `.venv/bin/pip install -e . --group dev`, then the PySpin wheel matching the
-   installed SDK ([Installing PySpin](#installing-pyspin)). Note which USB controller or hub each camera
-   is on.
-2. **Find the cameras.** `el-devices discover` and `el-devices spinnaker --frames 0`
-   should list every camera with its serial and model. Run the second twice in a row: if
-   the second run reports a camera as busy, the first didn't release the SDK.
-3. **One camera at a time.** For each camera:
-   `el-devices spinnaker --serial <serial> --frames 50 --exposure 0.01`, adding
-   `--pixel-format RGB8` on color models. Record firmware, the timestamp node, the
-   latency and exposure-start medians, the dropped counts, and the streaming frame rate
-   and MB/s.
-4. **All cameras together, free-running** (see [USB topology](#timing)).
-   1. Unthrottled: `el-devices spinnaker --frames 100 --pixel-format Mono16 --gain 10
-      --exposure min` (the settings of `pgs-scan`'s `utils/system_check.py`), then again
-      at the rig's usual exposure. Record each camera's latency median and its
-      incomplete and failed counts, plus the "all cameras per capture" median.
-   2. Throttled: repeat both runs with `--throughput-limit 80` added, which caps every
-      camera at 80 MB/s. Record the same numbers, each camera's streaming frames/s, and
-      the "throughput limit" and "resulting frames/s" each camera reports. If the
-      command says a camera has no `DeviceLinkThroughputLimit`, set its frame rate to
-      about 16 in SpinView instead, close SpinView, rerun without the option, and note
-      that.
-   Rising latency, incomplete frames, or failed captures with every camera streaming
-   mean the USB link is saturated.
-5. **USB bandwidth.** Add up the per-camera MB/s from step 4 per USB controller, and
-   compare with what the controller can carry. For one camera, open SpinView's stream
-   statistics while `el-devices spinnaker --serial <serial> --frames 200` runs, and
-   compare its frame rate and throughput with the command's estimate; that settles the
-   frame-ID assumption under Timing. If the throttled run in step 4 still dropped
-   frames, lower `--throughput-limit` (e.g. 70, then 60), rerun it, and record what
-   worked.
-6. **Which moment the timestamp marks.** For one camera of each model, run
-   `el-devices spinnaker --serial <serial> --frames 50 --pixel-format Mono16 --gain 0
-   --throughput-limit 190` with `--exposure 0.001`, then with `--exposure 0.045`. The
-   maximum exposure is capped by the frame rate (52 ms at 19 frames/s on the
-   CM3-U3-50S5M), so 0.5 s is refused; the full throughput limit keeps the frame rate
-   and readout the same in both runs, and gain 0 keeps the 45 ms frames from saturating.
-   The driver treats the timestamp as the end of exposure and subtracts the exposure, so
-   latency minus the exposure-start median is exposure plus readout and transfer: it
-   should rise by about 44 ms between the runs. About 88 ms means the camera stamps the
-   start, and the driver is wrong for that model.
-7. **Hardware tests.** For one camera of each model:
-   `SPINNAKER_SERIAL=<serial> pytest -m hardware -s -v tests/test_spinnaker_hardware.py`.
-   `-s` shows the timestamp node, offset spread, exposure start, the stale and
-   incomplete counts and dtype reference drift over 300 captures, the throughput limit's
-   range, and the software-trigger switch time and per-capture exposure start. Where
-   `AcquisitionResultingFrameRate` is readable, the throughput test also checks that the
-   limit is in bytes.
-8. **Another program holding a camera.** Open the camera in SpinView, run
-   `el-devices spinnaker --serial <serial> --frames 1`, and record the error. On macOS
-   the camera opens and the capture times out (`-1011`) after the 5 s timeout. Close
-   SpinView.
-9. **Missing trailers.** Rerun the uncapped 20 ms run from step 4, saving them:
-   `el-devices spinnaker --serial <s1> --serial <s2> ... --frames 100 --pixel-format
-   Mono16 --gain 10 --exposure 0.02 --throughput-limit 190.912 --save-missing-trailer
-   missing-trailer 2>&1 | tee spin-9-missing-trailer.log`. Open the PNGs next to each
-   camera's `-complete.png` and look for torn, shifted, or partly blank rows, especially
-   at the bottom of the frame. Record how many were saved and whether they looked right.
-   That settles whether accepting them is safe. The PNGs hold the raw 16-bit values; if
-   they look nearly black, the data is right-aligned (see [the alignment note](#capturing-a-frame)).
-10. **Software trigger versus free-running.** With the same cameras on USB 3, Mono16,
-    gain 10, 100 captures, run step 4's four runs again with `--trigger software` added,
-    each with its own log (e.g. `spin-10-trig-min-80.log`), and rerun the free-running
-    ones in the same session for a fair comparison. Record per camera the latency and
-    exposure-start medians, incomplete, missing trailer and failed counts, and the "all
-    cameras per capture" median, against the N × frame size / 400 MB/s + exposure
-    estimate. Exposure start in trigger mode should be a few milliseconds at most
-    (trigger latency).
-
-Settled for the CM3-U3-50S5M: the throughput limit is in bytes and the model has it, the
-timestamp node is `Timestamp`, the timestamp marks the end of exposure, Mono16 data is
-left-aligned, another program streaming shows up as `-1011` rather than `-1005`, software
-triggering beats free-running on a shared link, and frames with missing trailers are
-intact. Still open: the same facts for other models, and the frame-ID assumption
-(step 5, not yet run on any model).
-
-### CM3-U3-31S4C, 2026-11-19
-
-macOS 27 (Apple Silicon), Spinnaker SDK 4.4.0.246, Python 3.12.15, serial 19299005,
-firmware 1.12.3.00, alone on the lab Mac, aimed at the room. The scene moved during the
-first runs; only those on a static scene count below.
-
-- **`pytest -m hardware`:** Spinnaker 39 passed, 1 skipped; the same suite through
-  Aravis and GenTL, 38 passed, 1 skipped each
-  ([usb3-vision.md](usb3-vision.md#cm3-u3-31s4c-three-backends)). The white balance check
-  failed once in four Spinnaker runs, red's step ratio at the edge of its 1 ± 0.15. Bayer
-  previews correlate about 0.85 with the region they show (Mono8 0.95), close to the move
-  test's 0.8.
-- **Every format** captured 60 of 60 frames through `el-devices spinnaker` and
-  `el-devices genicam --backend aravis|gentl` ([Pixel formats](#pixel-formats)).
-- **Mono8** frames differ by 2.2 counts from one to the next; `Mono16` read as 8 bits
-  differs from `Mono8` by 2.0.
-- **White balance, color, and processing:** see [Color](#color).
-- **`link_recoveries`** (`USB3LinkRecoveryCount`) rises by about one with each open and
-  close through Spinnaker or its GenTL producer, rarely through Aravis, and not while
-  streaming (300 captures over three format changes added none); it read 138 at the end.
-  It stayed at 0 on the 50S5M rig, and no frames were lost
-  ([#44](https://github.com/educelab/educelab-devices/issues/44)).
-- Left in `BayerRG8` with `ExposureAuto`, `GainAuto` and `BalanceWhiteAuto` on
-  `Continuous`, and its processing as found.
-
-### Last run
-
-**2026-10-22**, after the driver moved onto the shared GenICam core (ADR 0006). Same host
-and cameras, Python 3.12.15, on 20298452 (`spinnaker-tests-refactor-1.log`): all 16
-hardware tests passed. Timestamp node `Timestamp`, offset spread 35 µs over 5
-measurements, 300 captures with 600 stale, 0 incomplete, 0 re-measured, and dtype
-reference drift 0. Throughput limit 180.864 MB/s (range 5.024–180.864, step 5.024).
-Switching to software trigger took 0.193 s, with a 58 ms turnaround, and all 20 triggered
-captures began 1.8–3.3 ms after the request with no re-fires. These match the runs before
-the move, so the move changed nothing callers can see.
-
-### Run of 2026-10-20
-
-**2026-10-20**, same host, SDK and cameras as 2026-10-19. 20305114 negotiated USB 3 this
-time (95 MB/s uncapped), so all five cameras shared the hub's one upstream link.
-Mono16, gain 10, 100 captures per camera, no incomplete frames and no failed captures in
-any step 10 run.
-
-- **Step 10, software trigger against free-running** (`spin-10-*.log`). The cameras kept
-  the throughput limit from the run before (see [Settings](#settings)), so the two trigger runs meant
-  to be uncapped were capped at 80.384 MB/s. The free-running runs came first and
-  are as labelled.
-
-  | Run | All cameras per capture | Latency medians | Exposure start medians | Stale | Missing trailers |
-  |---|---|---|---|---|---|
-  | Free, min exposure, uncapped | 249.8 ms (158.4–360.2) | 141.0–189.3 ms | 34.8–55.3 ms | 48–134 | 26–66 per camera |
-  | Free, 20 ms, uncapped | 291.6 ms (185.4–383.0) | 155.2–233.9 ms | 48.6–74.6 ms | 66–162 | 11–60 per camera |
-  | Free, min exposure, 80 MB/s | 249.6 ms (232.9–419.2) | 177.1–244.2 ms | 35.2–113.8 ms | 2–104 | 0 |
-  | Free, 20 ms, 80 MB/s | 249.4 ms (244.5–307.9) | 177.0–248.9 ms | 15.2–102.1 ms | 1–102 | 0 |
-  | Trigger, min exposure, 80 MB/s (two runs) | 146.6 and 147.9 ms (143.5–150.3) | 119.4–136.3 ms | 2.3–10.4 ms | 0 | 0 |
-  | Trigger, 20 ms, 80 MB/s (two runs) | 170.9 and 172.2 ms (165.4–175.8) | 139.7–160.4 ms | 1.8–10.3 ms | 0 | 0 |
-  | Trigger, min exposure, 190.912 MB/s (`spin-10b-trig-min-uncapped.log`) | 129.4 ms (127.6–131.7) | | | 0 | 0 |
-
-  Triggering is about 100 ms faster per capture than free-running, varies by a few
-  milliseconds instead of a hundred or more, and drops no frames, in line with the
-  estimate. Uncapped, each triggered camera streamed about 7.7 frames/s, 77.4 MB/s.
-  Exposure start climbs about 2 ms per camera in the order the CLI fires them (2.4, 4.6,
-  6.7, 8.5, 10.4 ms), so each `TriggerSoftware` call takes about 2 ms. One trigger run
-  ended with numpy's reference-count message ([Hazards](#hazards)).
-- **Step 9** (`spin-9b-missing-trailer.log`; a first attempt, `spin-9-missing-trailer.log`,
-  inherited the 80 MB/s limit and saved only the five reference frames). Free-running,
-  20 ms, 190.912 MB/s: 24, 15, 32, 61 and 60 missing trailers on 20305113, 20305114,
-  20305122, 20298452 and 20298479; all 192 saved frames are intact ([Capturing a frame](#capturing-a-frame)).
-  The all-camera median of 1322.4 ms reflects writing 10 MB PNGs in the capture
-  threads, not capture speed.
-- **Step 6** (`spin-6c-*.log`), 20305113 alone, 190.912 MB/s (19.0 frames/s), 50
-  captures: exposure start median 48.1 ms after the request at 1 ms exposure and 3.9 ms
-  at 45 ms, with latency 104.8 ms in both, so the start-of-exposure timestamp behaves as
-  intended.
-- **Step 7,** 20305113 (`spin-7b-tests.log`, `spin-7c-tests.log`): 15 of 16 hardware
-  tests passed in each run. Offset spread 37 and 42 µs; 300 captures: 300 stale,
-  0 incomplete, 0 re-measured, dtype reference drift 0. The software-trigger test failed
-  both times, before the driver primed the trigger ([Priming](#software-trigger-opt-in)): first with no frame in 5 s
-  (`-1011`), then with a frame 1.054 s after the request, over the test's 1 s limit,
-  after a re-fire.
-- **Step 7, software-trigger test only,** 20305122. Without priming (`spin-7d-trigger.log`)
-  it failed: the first capture re-fired once and began 1026.9 ms after the request; the
-  other 19 began 1.2–14.4 ms after it, except three at 98.2, 108.4 and 110.4 ms
-  (captures 2, 3 and 6) with no re-fire, which is **unexplained**. With priming
-  (`spin-7e-trigger.log`) it passed: switch 0.181 s, turnaround 57 ms, exposure start
-  2.2–3.2 ms for all 20 captures, no re-fires, and no ~100 ms outliers.
-
-### Run of 2026-10-19
-
-macOS (Apple Silicon), Spinnaker SDK 4.4.0.246, PySpin 4.4.0.246 on Python 3.12. Five
-Chameleon3 CM3-U3-50S5M, firmware 1.12.3.00, all on one Acroname USBHub3p (serial
-0x1A43352C, one upstream link). Raw logs: `spin-4-*.log`, `spin-6b-*.log`,
-`spin-7-tests.log`, `spin-8-busy.log`. These logs print "frame age", the raw
-(end-of-exposure) timestamp minus the request, where later ones print exposure start.
-
-- **USB 2 camera:** 20305114, on hub port 3, negotiated USB 2 only, and a power cycle
-  (`el-devices hub cycle 3`) didn't bring it back to USB 3 (a bad cable is suspected).
-  Its throughput limit maximum was 50.24 MB/s against 190.912 on USB 3. It was left out
-  of the later runs.
-- **Step 4, five cameras** (logs overwritten; numbers from the session), Mono16, gain 10:
-  - minimum exposure: 20305114 streamed 4.0 frames/s, 40.2 MB/s, latency median
-    498.6 ms; the other four ~9.5 frames/s, 95.4 MB/s each. All cameras per capture:
-    median 498.9 ms, set by the USB 2 camera. Missing trailers: 61 on 20298479, 4 on
-    20305122;
-  - 20 ms: all cameras per capture median 499.0 ms; 11 missing trailers on 20298479;
-  - `--throughput-limit 80` was refused: "20305114: throughput_limit=80.0 is above
-    50.24".
-- **Step 4, four cameras on USB 3** (20305113, 20305122, 20298452, 20298479), Mono16,
-  gain 10, 100 captures each. No incomplete frames and no failures in any run.
-
-  | Run | Per camera | Latency medians | All cameras per capture | Missing trailers |
-  |---|---|---|---|---|
-  | Minimum exposure (0.126 ms), uncapped | 9.5 frames/s, 95.4 MB/s | 108.1–134.9 ms | median 158.5 ms | 1 on 20298479 |
-  | 20 ms, uncapped | 9.5 frames/s, 95.4 MB/s | 106.8–166.6 ms | median 166.9 ms | 58 on 20298452, 59 on 20298479 |
-  | Minimum exposure (0.119 ms), capped at 80 (80.384 MB/s) | 8.0 frames/s, 80.4 MB/s | 135.1–248.7 ms | median 249.4 ms | 0 |
-  | 20 ms, capped at 80 | 8.0 frames/s, 80.4 MB/s | 184.3–248.7 ms | median 249.3 ms | 0 |
-
-  Stale frames: about 51 per 100 captures uncapped, about 101 capped.
-- **Exposure limits:** see [Settings](#settings).
-- **Step 6,** 20305113 alone, Mono16, gain 0, uncapped (19.0 frames/s, 190.8 MB/s),
-  50 captures: at 1 ms, latency median 104.9 ms, frame age 48.2 ms, difference 56.7 ms;
-  at 45 ms, 104.8 ms, 47.4 ms, 57.4 ms. No ~44 ms jump, so the timestamp marks the end
-  of exposure.
-- **Step 7,** one camera (serial not logged): 15 of 15 hardware tests passed in 51.1 s.
-  Timestamp node `Timestamp`; offset spread 46 µs over 5 measurements; 300 captures:
-  300 stale, 0 incomplete, 0 re-measured; throughput limit 10.048–190.912 MB/s, step
-  10.048.
-- **Step 8,** 20305113 open in SpinView: the driver opened the camera (`Init()` didn't
-  fail with `-1005`), then the capture failed after the 5 s timeout with
-  `DeviceTimeout: ... Failed waiting for EventData on NEW_BUFFER_DATA event. (GenTL error
-  code: -1011) [-1011]`.
-- **Step 5** not run.
-
-### Run of 2026-10-16
-
-macOS (Apple Silicon), Spinnaker SDK 4.4.0.246, PySpin 4.4.0.246 on Python 3.12. Five
-Chameleon3 CM3-U3-50S5M, firmware 1.12.3.00, all on one Acroname USBHub3p (one upstream
-USB 3 link). Raw log: `spinnaker.log` (step 3).
-
-- **Step 2:** all five listed with serial and model.
-- **Step 3,** one camera (20305113), 50 captures, Mono8, 10 ms exposure:
-  - timestamp node `Timestamp`; offset 1792171556.358970 s, which puts the camera's
-    counter at zero at 13:25 that day, consistent with a counter that starts at
-    power-on;
-  - gain read 47.99 dB, the camera's previous state (assumed left by another program),
-    since the command doesn't change gain unless `--gain` is passed;
-  - latency median 55.9 ms (mean 55.6, min 36.6, max 57.6); frame age median 25.0 ms
-    (min 6.8, max 26.2);
-  - 49 stale frames dropped in 50 captures, 0 incomplete, 0 missing trailers: one per
-    capture, as expected ([Capturing a frame](#capturing-a-frame));
-  - streaming ~35.7 frames/s, ~178.8 MB/s.
-- **Step 4 failed:** every capture thread raised `AttributeError: module 'PySpin' has
-  no attribute 'IMAGE_MISSING_TRAILER'` (165 tracebacks). The driver then used the
-  pre-3.0 status name, which PySpin 4.4.0 calls `SPINNAKER_IMAGE_STATUS_MISSING_TRAILER`.
-  It was only reached with all five cameras streaming, since incomplete frames appeared
-  only then, as expected when ~900 MB/s shares one USB 3 link.

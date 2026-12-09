@@ -2,7 +2,7 @@
 
 Hardware notes for USB3 Vision cameras that you reach through `AravisCamera` (`educelab.devices.cameras.aravis`) or `GenTLCamera` (`educelab.devices.cameras.gentl`). These are the lab's generic GenICam frame-camera drivers. Both share their behavior with `SpinnakerCamera` through `GenICamCamera` ([ADR 0006](../adr/0006-genicam-cameras-share-a-core.md)), so a camera behaves the same whichever library reaches it.
 
-Read the top of this page if you own one of these cameras: what to expect, and what to do first. The measurements, the Hazards and the run logs follow. Each camera model has its own page:
+If you own one of these cameras, start with the first section: what to do first and what to expect. The hazards, measurements and run logs follow. Each camera model has its own page:
 
 - IDS U3-36P0XCP-M-GL: [ids-u3-36p0xcp.md](ids-u3-36p0xcp.md)
 - FLIR Chameleon3 CM3-U3-50S5M: [spinnaker.md](spinnaker.md), with its runs through these drivers [below](#hardware-runs)
@@ -11,24 +11,27 @@ Tags: **[V]** verified against a primary source (source file, official doc, form
 
 ## Start here
 
-- **Open a camera by the serial its backend lists.** FLIR serials differ between Aravis and GenTL ([The drivers](#the-drivers)).
-- **Install the backend you need.** The setup pages are linked under [The drivers](#the-drivers).
-- **Use one backend per camera per machine,** especially on Windows ([Backends](#backends)).
-- **With several cameras on one USB link, cap each `throughput_limit`,** after setting `pixel_format`. Aim for about 400 MB/s per link in total: 80 MB/s each for five CM3-U3-50S5M on one hub ([Sharing a USB link](#sharing-a-usb-link)).
-- **On Linux, raise `usbfs_memory_mb`.** The kernel's 16 MB default is less than one 20 MP frame ([Hazards](#hazards)).
-- **Expect `AravisCamera.discover()` to take about a second** ([Timing](#timing)).
-- **Don't use Aravis's sync USB mode.** The driver uses async mode everywhere ([Hazards](#hazards)).
-- **If a stream goes quiet,** see [A stalled stream](../cameras/genicam.md#a-stalled-stream) and [Hazards](#hazards).
-- **To check a camera,** run `el-devices genicam --backend aravis|gentl` ([Manual check](#manual-check)).
+1. **Install the backend you need.** The setup pages are linked under [The drivers](#the-drivers).
+2. **Open a camera by the serial its backend lists.** FLIR serials differ between Aravis and GenTL ([The drivers](#the-drivers)).
+3. **Use one backend per camera per machine,** especially on Windows ([Backends](#backends)).
+4. **Check the camera** with `el-devices genicam --backend aravis|gentl` ([Manual check](#manual-check)).
+5. **With several cameras on one USB link, set each camera's `throughput_limit`** after `pixel_format` ([Sharing a USB link](#sharing-a-usb-link)). On Linux, also raise `usbfs_memory_mb` ([Hazards](#hazards)).
+
+If a stream goes quiet, see [A stalled stream](../cameras/genicam.md#a-stalled-stream) and [Hazards](#hazards).
+
+## Where the measurements are
+
+The sections from [How the drivers differ](#how-the-drivers-differ-from-aravis-and-gentl) on cover what the drivers add to Aravis and GenTL, then timing, USB sharing and the geometry and preview measurements. After them come the logs of each hardware run and the research notes behind the setup steps.
 
 ## The drivers
 
-- **Addressing.** Open a camera by the serial number its backend's `discover()` lists. Aravis lists a FLIR camera by its USB serial (`0135BAD4`), while GenTL and Spinnaker list FLIR's decimal serial (`20298452`). After open, `info.serial_number` is always the camera's own `DeviceSerialNumber`, so code that maps saved settings to cameras sees the same serial from every backend. IDS cameras report the same serial everywhere. [V]
-- **Installing.** You install Aravis and PyGObject by hand, like PySpin. GenTL needs the `[gentl]` extra (which installs `genicam`) and a vendor producer listed in `GENICAM_GENTL64_PATH`. An entry there can be a folder, whose `.cti` files are all loaded, or a `.cti` file itself. For IDS peak on Linux, name `ids_u3vgentl.cti` itself: its folder also holds a proxy producer that breaks opening ([IDS's proxy producer](#2026-10-22-linux-fedora-on-asahi-arm64-gentl-and-aravis)). Both drivers import their library only when used, and point to this page when it's missing. [V]
+- **Addressing.** Open a camera by the serial number its backend's `discover()` lists. Aravis lists a FLIR camera by its USB serial (`0135BAD4`). GenTL and Spinnaker list FLIR's decimal serial (`20298452`). IDS cameras report the same serial everywhere. After open, `info.serial_number` is always the camera's own `DeviceSerialNumber`, so code that maps saved settings to cameras sees the same serial from every backend. [V]
+- **Installing.** Install Aravis and PyGObject by hand, like PySpin. GenTL needs the `[gentl]` extra (which installs `genicam`) and a vendor producer listed in `GENICAM_GENTL64_PATH`. An entry there can be a folder, where every `.cti` file is loaded, or a `.cti` file. For IDS peak on Linux, name `ids_u3vgentl.cti` itself: its folder also holds a proxy producer that breaks opening ([IDS's proxy producer](#2026-10-22-linux-fedora-on-asahi-arm64-gentl-and-aravis)). Both drivers import their library only when used, and point to this page when it's missing. [V]
   - Aravis setup: [macOS](../setup/macos.md#aravis), [Fedora](../setup/fedora.md#aravis), [Ubuntu](../setup/ubuntu.md#aravis).
   - GenTL setup: [macOS](../setup/macos.md#gentl), [Fedora](../setup/fedora.md#gentl), [Ubuntu](../setup/ubuntu.md#gentl), [Windows](../setup/windows.md#gentl).
   - What the steps rest on is in the research notes, sections [1](#1-aravis--pygobject-on-macos-homebrew-apple-silicon), [2](#2-aravis--pygobject-on-linux-ubuntu-2404-noble) and [4](#4-ids-peak-gentl-producer).
-- **What frames carry.** Every frame's metadata includes `bit_depth` (significant bits per value: 8, 10 or 16) and `timestamp_source`. Its value is `"latch"` from the camera's timestamp latch, `"arrival"` from when frames reach the host (for cameras without a latch), or `"trigger"` for a triggered frame dated by its trigger (see [ids-u3-36p0xcp.md](ids-u3-36p0xcp.md#timestamps)). [V]
+- **What frames carry.** Every frame's metadata includes `bit_depth` (significant bits per value: 8, 10 or 16) and `timestamp_source`. `timestamp_source` is `"latch"` when the time comes from the camera's timestamp latch. It is `"arrival"` when it is the time the frame reached the host (cameras without a latch). It is `"trigger"` for a triggered frame dated by its trigger (see [ids-u3-36p0xcp.md](ids-u3-36p0xcp.md#timestamps)). [V]
+
 ## Backends
 
 | OS | Aravis 0.8 (PyGObject) | GenTL (`genicam` + a vendor `.cti`) |
@@ -37,49 +40,10 @@ Tags: **[V]** verified against a primary source (source file, official doc, form
 | Linux x86_64/arm64 | Yes: apt `gir1.2-aravis-0.8` or a source build, + udev rule + usbfs memory. Verified on Fedora with Aravis built from source: the IDS camera, and a CM3-U3-50S5M passing every hardware test (2026-10-23, [below](#2026-10-23-linux-fedora-aravis)). pgs-scan ran five CM3-U3-50S5Ms through it on Fedora Asahi (2026-12-04, [spinnaker.md](spinnaker.md#settings)). | Yes: IDS peak's `ids_u3vgentl.cti`. Verified with the IDS camera on Fedora. |
 | Windows | Only through MSYS2 (not pip-friendly), and it conflicts with IDS's driver. | Yes, verified on hardware: the IDS camera through IDS peak's `ids_u3vgentlk.cti` (2026-10-23, [ids-u3-36p0xcp.md](ids-u3-36p0xcp.md#last-run)), and CM3-U3-50S5Ms through FLIR's producer (from 2026-10-22; all five on the Windows rig, 2026-11-09 and 2026-11-11, [below](#2026-11-09-windows-gentl-five-cameras-stall-runs)). |
 
-- Pick one backend per camera per machine, especially on Windows, where a USB device's driver binding is exclusive. [I]
+- Use one backend per camera per machine, especially on Windows, where a USB device's driver binding is exclusive. [I]
 - A vendor's producer opens only that vendor's cameras (IDS's says so; FLIR's lists only FLIR cameras). Aravis opens any USB3 Vision camera. [V]
-- GenTL buffers carry no host arrival time, so a camera without a timestamp latch can't be timed through GenTL, and the driver refuses `not_before` on it. Aravis times such cameras by frame arrival. [V from the driver] Each backend's connection says whether it reports arrival times (`times_arrivals`), so opening such a camera doesn't wait for a frame it can't use. PySpin reports none either.
-
-## Timing
-
-- `Aravis.update_device_list()` takes about 1.0 s every call, on GigE Vision discovery, even with no network cameras. `AravisCamera.discover()` always pays it; opening usually doesn't. [V]
-- GenTL enumeration waits up to 500 ms per interface and device list (`_LIST_TIMEOUT_MS`). The figure is a loose guess. [I]
-- Capture rates through each backend, for the CM3-U3-50S5M, are in the [Hardware runs](#hardware-runs); for the IDS camera, in its doc.
-
-## Sharing a USB link
-
-Cameras on one hub share its upstream link. A USB 3 (5 Gbit/s) link carried about 380–430 MB/s on the lab rigs. A free-running camera sends every frame whether or not anyone captures, so uncapped cameras together can ask far more than that: five CM3-U3-50S5M at their 190.9 MB/s maximum ask about 950 MB/s.
-
-**Cap each camera's `throughput_limit` so the caps add up to about 400 MB/s per link.** For the lab rig's five CM3-U3-50S5M on one Acroname hub, that is **80 MB/s each** (the camera keeps 80.384, its nearest step):
-
-```python
-camera.set_setting("pixel_format", "Mono16")
-camera.set_setting("throughput_limit", 80)  # after pixel_format: see below
-```
-
-- **Set it after `pixel_format`.** Changing the CM3-U3-50S5M's pixel format resets its limit to the new format's maximum (Mono16 → Mono8 read back 180.864). Writing the format it already has, exposure, or gain leaves the limit alone. So reapply the cap after every format change. [V 2026-10-29]
-- **Not much lower.** A cap well under the share slows captures again, since each frame takes longer to send: at 70 MB/s a 10 MB Mono16 frame takes about 143 ms. [V]
-- **Not much higher.** Above the share, cameras send malformed frames (missing or unparseable trailers), which come back incomplete and cost a retry. [V]
-- **Uneven shares.** Through GenTL at Mono8 and 80 MB/s each, five cameras together streamed less than five caps: 284–288 MB/s on the lab Mac and 286–345 MB/s on the Windows rig (frame-ID rates), and the link didn't split it evenly. Two cameras held their cap while others got 40–55 MB/s, with no incomplete frames. Spinnaker on the Windows rig carried the same 331–341 MB/s. At a 64 MB/s cap (the camera keeps 65.312) every camera got its full cap, 326.5 MB/s together in all 10 runs, but the all-camera capture median rose from 125–139 ms to 154 ms. So 80 MB/s is faster at Mono8, and 64 MB/s gives every camera the same rate. [V 2026-11-09, [details](#2026-11-09-windows-gentl-five-cameras-stall-runs)]
-  - **At Mono16 the gap is wider.** At 80 MB/s, three cameras got 80.4 MB/s and two got exactly half, 40.2 (321.6 MB/s together); at 64 MB/s (kept as 60.288 at Mono16) all five got 60.3 (301.5 together), but the all-camera median rose from 250 ms to 333 ms. Ten runs each, all clean, no incomplete frames. [V 2026-11-09]
-  - **Keep 80 MB/s unless every camera needs the same rate.** The one stall on the rig ([Hazards](#hazards)) isn't tied to the cap: 130 later runs at 80 didn't stall, and it followed a USB 2 enumeration and replug. A lower cap isn't a margin either: five cameras at 65.312 come to 326.5 MB/s, within the 322–345 MB/s the link carried at Mono8. [I]
-- **The format sets what a camera asks.** The limit's maximum is the format's: on the CM3-U3-31S4C from 117.216 MB/s in Mono8 to 198.24 in RGB8 and YCbCr8, which carry 3 bytes per pixel, 9.4 MB per 2048 × 1536 frame ([spinnaker.md](spinnaker.md#pixel-formats)). A color camera previewing in RGB8 asks about three times what it does in BayerRG8 for the same frame, so cap it as for any other format. [V 2026-11-19]
-- **Other numbers of cameras or links:** divide about 400 MB/s by the cameras on each link, round down to the camera's step, and check with the run below. Each camera's step and range are in its `setting("throughput_limit")`.
-- **The IDS's maximum doesn't fit beside another streaming camera.** At 280 or 300 MB/s, with one CM3-U3-50S5M free-running at 80 on the lab Mac, nearly every IDS frame came in `size-mismatch`; at 240 MB/s and below, none did. Its minimum is 108 MB/s in Mono8, above an 80 MB/s share. [V 2026-11-23]
-- **Three cameras at an even 400 MB/s overran the link.** With the IDS, a CM3-U3-31S4C and a CM3-U3-50S5M all streaming, each capped near 133 MB/s (134.0, 133.056 and 135.648), the IDS still got runs of `size-mismatch` frames (165 in a 13-minute dark-frame run), and its room-light captures timed out; alone, it was clean. Give the IDS less than an even share beside other cameras. [V 2026-12-08]
-- **Moving a triggered CM3's cap between frames can brighten its next frame.** Lowering it and raising it back with no frame between is the CM3's bright state ([spinnaker.md](spinnaker.md#hazards)). [V 2026-11-23]
-
-Five CM3-U3-50S5M at 20 ms exposure through `AravisCamera` (async) on the lab Mac, each round capturing from all five in parallel with `not_before = now`, 30 rounds (2026-10-29, [details](#2026-10-29-macos-aravis-five-cameras-at-mono16)). [V]
-
-| Cap per camera | Mono16 round median | Mono16 incomplete frames | Mono8 round median | Mono8 incomplete frames |
-|---|---|---|---|---|
-| none (190.9 MB/s) | 419–435 ms | 142 | 139–150 ms | 0 |
-| 90.432 MB/s | 359 ms | 17 | 177 ms | 0 |
-| **80.384 MB/s** | **251 ms** | **0** | **124 ms** | **0** |
-| 70.336 MB/s | 428 ms | not counted | not run | not run |
-
-Spinnaker agrees: on the same rig, an 80 MB/s cap removed the missing trailers there too, and its all-camera Mono16 capture median was 249 ms ([spinnaker.md](spinnaker.md), USB topology). Uncapped, five cameras through Spinnaker took 286 ms a round.
+- GenTL buffers carry no host arrival time. A camera without a timestamp latch can't be timed through GenTL, so the driver refuses `not_before` on it. Aravis times such cameras by frame arrival. [V from the driver]
+- Each backend's connection says whether it reports arrival times (`times_arrivals`), so opening such a camera doesn't wait for a frame it can't use. PySpin reports none either.
 
 ## Hazards
 
@@ -92,8 +56,8 @@ Spinnaker agrees: on the same rig, an 80 MB/s cap removed the missing trailers t
 - **Dropping an async Aravis stream mid-frame.** After AcquisitionStop, the CM3-U3-50S5M still sends the frame it's on. When the driver dropped the stream straight away, Aravis cancelled the transfers part-way, and on Linux every later transfer failed with `LIBUSB_TRANSFER_ERROR`: only `missing-packets` frames, through reopening, until a power cycle. In async mode the driver now waits after a stop until the stream has received nothing for one exposure plus 50 ms, capped at 2 s plus one exposure. The IDS camera showed no such problem. [V 2026-10-23, below]
 - **`TLParamsLocked` through Aravis.** Setting it wedged the IDS camera until a power cycle. [V]
 - **A free-running camera that stops sending.** Once, through FLIR's GenTL producer on the Windows rig, one of five capped CM3-U3-50S5M sent 3 frames and then nothing until it was closed; a new process opened it fine. It couldn't be made to happen again in 90 runs, and the cause is unknown: most likely the camera or its link (it had just come up at USB 2 and been replugged), not the host's buffers. The core now raises `StreamStalled` with the camera's counters when a free-running capture gets no frame at all, warns at open about a link slower than USB 3, and offers `restart_acquisition()`, which cleared a forced stall on the rig; what to try is in [A stalled stream](../cameras/genicam.md#a-stalled-stream). See [2026-11-09](#2026-11-09-windows-gentl-five-cameras-stall-runs). [V for the stall; I for the cause]
-- **Several cameras on one USB link.** Uncapped, they send malformed frames, and under the old sync mode they lost cameras outright. Cap each camera's `throughput_limit`, after setting its pixel format: see [Sharing a USB link](#sharing-a-usb-link). [V]
-- **Windows driver binding.** IDS peak's kernel driver claims IDS cameras, so nothing libusb-based (Aravis) can open them while it's installed. [I]
+- **Several cameras on one USB link.** Uncapped, they send malformed frames, and under the old sync mode they lost cameras outright. See [Sharing a USB link](#sharing-a-usb-link) for the cap. [V]
+- **Windows driver binding.** IDS peak's kernel driver claims IDS cameras. While it's installed, nothing libusb-based (Aravis) can open them. [I]
 - **Linux usbfs memory.** The kernel's 16 MB default is less than one 20 MP frame. On Fedora at that default, the three-camera test got only incomplete frames, and raising `usbfs_memory_mb` to 1000 fixed it ([2026-10-23](#2026-10-23-linux-fedora-aravis)). [V] Background in section [2](#usbfs-memory); setup steps: [Fedora](../setup/fedora.md#machine-prep), [Ubuntu](../setup/ubuntu.md#machine-prep).
 
 ## Manual check
@@ -105,7 +69,7 @@ Spinnaker agrees: on the same rig, an 80 MB/s cap removed the missing trailers t
 - each camera's `link_speed`, and at the end of its report the `diagnostics()` counters;
 - through GenTL, the frame rate the producer received (`frames_started` over the run), to check the frame-ID streaming rate against.
 
-A camera's first failed capture prints its counters at once, so a stall (`StreamStalled`, whose message holds them) shows its state when it began.
+A camera's first failed capture prints its counters at once. A stall (`StreamStalled`, whose message holds the counters) therefore shows the camera's state when it began.
 
 It takes the same options as `el-devices spinnaker` (`--serial`, `--frames`, `--exposure`, `--gain`, `--pixel-format`, `--throughput-limit`, `--trigger software`, `--save-missing-trailer`). With `--frames 0` it only lists. With `--backend gentl`, `--producer PATH` uses only that `.cti` file.
 
@@ -118,13 +82,9 @@ GENTL_SERIAL=<serial> pytest -m hardware tests/test_gentl_hardware.py -s
 
 Without the variable they use the first camera listed. The multi-camera tests use every attached camera of the same model.
 
-## Where the measurements are
-
-The sections from [How the drivers differ](#how-the-drivers-differ-from-aravis-and-gentl) on are reference: what the drivers add to Aravis and GenTL, geometry and preview measurements, then the logs of each hardware run, and the research notes behind the setup steps.
-
 ## How the drivers differ from Aravis and GenTL
 
-Behaviour the drivers add or change, and why. Each point was verified on the hardware named, in the [Hardware runs](#hardware-runs) below or the camera's own doc.
+This section lists what the drivers add to or change in Aravis and GenTL, and why. Each point was verified on the hardware named, in the [Hardware runs](#hardware-runs) or the camera's own doc.
 
 **Both drivers** (through `GenICamCamera`):
 
@@ -132,8 +92,13 @@ Behaviour the drivers add or change, and why. Each point was verified on the har
 - Without a timestamp latch, the device-to-host offset comes from frame arrivals (Aravis only), and frames a camera stamps before their trigger are dated by the trigger (IDS).
 - A software trigger waits until 10 ms after the last frame, because the IDS camera ignores triggers for about 3 ms after one.
 - Host time comes from `host_time()`: `time.time()` where that is fine-grained, and otherwise `time.perf_counter()` lined up with the wall clock at one of its ticks and again every minute. Before Python 3.13, `time.time()` on Windows ticks every 15.6 ms, which threw the latched timestamp offset off by up to 8 ms. See the Windows run below. Short intervals (trigger turnaround, the settle wait) use `time.perf_counter()`, since `time.monotonic()` ticks every 15.6 ms there too.
-- `ExposureTimeAbs` stands in for `ExposureTime`, and `TimestampLatchValue` for `Timestamp`, on cameras with the older names. `AcquisitionMode`, `ExposureAuto`, `GainAuto`, `SharpnessEnabled`, `SensorWidth`/`SensorHeight` and the throughput nodes are optional; `SharpnessEnabled` is offered as a setting of that name while the camera has it readable, and white balance as `BalanceWhiteAuto`, `balance_ratio_red` and `balance_ratio_blue` while the camera has `BalanceRatioSelector` writable ([spinnaker.md](spinnaker.md#color)). `color_filter` is the sensor's mosaic on the camera, and on frames only in Bayer formats. `width` and `height` are read from `Width` and `Height`, read-only, and `sensor_width` and `sensor_height` from `SensorWidth` and `SensorHeight`; checked on the IDS camera through Aravis, whose frames are smaller than its sensor ([ids-u3-36p0xcp.md](ids-u3-36p0xcp.md#identity)), and on a CM3-U3-50S5M through Aravis and GenTL (FLIR's producer), which report 2448 × 2048 for both, as Spinnaker does [V: macOS 27, 2026-10-29].
-- **Identity.** `discover()` reports each backend's own listing (Aravis's device list, the producer's device info), which comes from the transport layer. Once open, `info.vendor`, `info.model` and `info.serial_number` come from the camera's own `DeviceVendorName`, `DeviceModelName` and `DeviceSerialNumber`. The vendor is informational: a vendor that can't be read is logged and left `None`, in discovery and at open, rather than hiding the camera or failing `open()`. Discovery and the open camera agree on every camera checked, and match Spinnaker's `TLDevice` nodes: the five CM3-U3-50S5M report `Point Grey Research` / `Chameleon3 CM3-U3-50S5M` through Spinnaker, GenTL (FLIR's producer) and Aravis, and the IDS camera `IDS Imaging Development Systems GmbH` / `U3-36PxXCP-M` through Aravis [V: macOS 27, Python 3.12, Spinnaker 4.4.0.246, genicam 1.6.0, Aravis 0.8.36, 2026-10-29]. Consumers depend on these strings (`pgs-scan` writes them into EXIF and keys saved camera config on them), so `test_opening_keeps_the_discovered_vendor_and_model` checks them on each run.
+- **Older node names.** `ExposureTimeAbs` stands in for `ExposureTime`, and `TimestampLatchValue` for `Timestamp`, on cameras with the older names.
+- **Optional nodes.** `AcquisitionMode`, `ExposureAuto`, `GainAuto`, `SharpnessEnabled`, `SensorWidth`/`SensorHeight` and the throughput nodes are optional. `SharpnessEnabled` is offered as a setting of that name while the camera has it readable. White balance is offered as `BalanceWhiteAuto`, `balance_ratio_red` and `balance_ratio_blue` while the camera has `BalanceRatioSelector` writable ([spinnaker.md](spinnaker.md#color)).
+- **Color filter and size.** `color_filter` is the sensor's mosaic on the camera, and on frames only in Bayer formats. `width` and `height` are read-only, from `Width` and `Height`. `sensor_width` and `sensor_height` come from `SensorWidth` and `SensorHeight`. Checked on the IDS camera through Aravis, whose frames are smaller than its sensor ([ids-u3-36p0xcp.md](ids-u3-36p0xcp.md#identity)). Checked on a CM3-U3-50S5M through Aravis and GenTL (FLIR's producer), which report 2448 × 2048 for both, as Spinnaker does. [V: macOS 27, 2026-10-29]
+- **Identity.** `discover()` reports each backend's own listing (Aravis's device list, the producer's device info), which comes from the transport layer. Once open, `info.vendor`, `info.model` and `info.serial_number` come from the camera's own `DeviceVendorName`, `DeviceModelName` and `DeviceSerialNumber`.
+  - The vendor is informational. A vendor that can't be read is logged and left `None`, in discovery and at open. It doesn't hide the camera or fail `open()`.
+  - Discovery and the open camera agree on every camera checked, and match Spinnaker's `TLDevice` nodes. The five CM3-U3-50S5M report `Point Grey Research` / `Chameleon3 CM3-U3-50S5M` through Spinnaker, GenTL (FLIR's producer) and Aravis. The IDS camera reports `IDS Imaging Development Systems GmbH` / `U3-36PxXCP-M` through Aravis. [V: macOS 27, Python 3.12, Spinnaker 4.4.0.246, genicam 1.6.0, Aravis 0.8.36, 2026-10-29]
+  - Consumers depend on these strings: `pgs-scan` writes them into EXIF and keys saved camera config on them. `test_opening_keeps_the_discovered_vendor_and_model` checks them on each run.
 - Packed formats are unpacked to `uint16`: Mono10g40IDS, Mono12Packed, Mono12p, and the 12-bit packed Bayer formats. YCbCr8_CbYCr and YCbCr422_8_CbYCrY keep the camera's bytes, as `(H, W, 3)` and `(H, W, 2)`. A buffer's format comes as a PFNC code; the CM3-U3-31S4C sends its YCbCr formats under the older `YUV` codes, which map to the same names ([spinnaker.md](spinnaker.md#pixel-formats)). Formats without a per-pixel shape (YCbCr411) aren't offered.
 - **Vendor quirks, by `DeviceVendorName`.** On IDS cameras, `Gain` is a linear factor that the camera rounds down to 4 binary places, so `gain` offers the dB of each factor it keeps as `choices`; and with `frame_rate` at `AUTO`, `AcquisitionFrameRate` is raised to its maximum at open and after every write that can move it, because the camera lowers it to fit a long exposure and never raises it again. Without `AcquisitionResultingFrameRate`, `resulting_frame_rate` reads `AcquisitionFrameRate` on those cameras. On the verified FLIR models (the CM3s) the driver fits the rate instead, and other cameras' rates are left to them ([exposure.md](../cameras/exposure.md)). See [ids-u3-36p0xcp.md](ids-u3-36p0xcp.md#frame-rate). Both quirks were measured on the U3-36PxXCP only but apply to every IDS camera; check another model's gain steps before relying on them. A gain range with no steps in it is offered as a dB range instead. [V for both, on the IDS camera through Aravis, 2026-11-04; untried through GenTL]
 
@@ -194,7 +159,7 @@ Aravis. What the chunks carry, and what they showed about #56, is in
 - **The driver** turns chunk mode on at open, before acquisition starts, so it works
   through every backend. Through GenTL it makes one `ChunkAdapterU3V` per connection and
   attaches each buffer with `size_filled`, detaching it once the chunks are read; that
-  path is checked only against the fake until the Phase 5 hardware runs.
+  path ran on hardware on 2026-12-08 (see [Hardware runs](#hardware-runs)).
 - **Aravis's `get_genicam_xml()` sometimes returns bytes past the document's end:** one
   time in a few opens, it gave the CM3's 315 kB XML with non-UTF-8 bytes after the
   closing `</RegisterDescription>`. Cut it there before parsing. When PyGObject returns
@@ -203,7 +168,7 @@ Aravis. What the chunks carry, and what they showed about #56, is in
 
 ## Geometry: ROI, binning, decimation
 
-Discovery for camera preview (`conductor/tracks/_archive/preview-mode_20261102/genicam_geometry.py`), through Aravis 0.8.36 on the lab Mac (macOS 27, Python 3.12), 2026-11-10: first with lens caps on, then lit, at fixed exposure and gain (IDS 15 ms, CM3-U3-50S5M 20305114 at 8 ms). The same CM3 was also run through Spinnaker 4.4.0.246 and GenTL (FLIR's producer, genicam 1.6.0). The IDS was run through GenTL (IDS peak's `ids_u3vgentlk.cti`) on the Windows rig, Python 3.12.10, in a dim scene (mean level 3). Preview uses these (see Preview below). The driver's use of them has only run on fakes so far.
+Discovery for camera preview (`conductor/tracks/_archive/preview-mode_20261102/genicam_geometry.py`), through Aravis 0.8.36 on the lab Mac (macOS 27, Python 3.12), 2026-11-10: first with lens caps on, then lit, at fixed exposure and gain (IDS 15 ms, CM3-U3-50S5M 20305114 at 8 ms). The same CM3 was also run through Spinnaker 4.4.0.246 and GenTL (FLIR's producer, genicam 1.6.0). The IDS was run through GenTL (IDS peak's `ids_u3vgentlk.cti`) on the Windows rig, Python 3.12.10, in a dim scene (mean level 3). Preview uses these (see [Preview](#preview)). The driver's use of them has only run on fakes so far.
 
 - **Size changes need an acquisition restart on every backend.** Spinnaker and GenTL lock `Width`, `Height`, `BinningVertical` and `DecimationVertical` while the CM3 streams (`AccessException`: not writable) and write them with acquisition stopped: the stop/start took 0.12–0.14 s and the first frame came 16–164 ms later, with no incomplete frames. Through Aravis, both cameras accept `Width`, `Height`, `Binning*` and `Decimation*` writes while streaming, but Aravis then completes no frame at the new size: its buffers are sized for the old payload, and the frames come back `INCOMPLETE`. Stopping and starting acquisition (`_acquisition_paused`) fixes it. The stop/start took 0.09–0.16 s on the CM3 and 0.11–0.42 s on the IDS, and the first frame came 13–160 ms (CM3) or 70–240 ms (IDS) after it. [V]
 - **IDS's producer locks everything while streaming, offsets included.** Through GenTL on the IDS, `Width`, `Height`, `OffsetX`, `OffsetY`, binning, decimation, `PixelFormat` and `DeviceLinkThroughputLimit` all read as not writable during acquisition, and wrote fine paused: stop/start 0.14–0.36 s, first frame 46–141 ms later. So on that combination even moving a preview needs a restart. The same producer reports no frame arrival times, so the camera opens without a timestamp offset and can't honor `not_before` ("can't latch its timestamp or time arrivals"). [V]
@@ -281,6 +246,47 @@ How `start_preview(region, max_size)` maps onto a camera, on every backend:
 same on `el-devices spinnaker`) previews each camera after its captures, and prints
 the geometry applied, the start and stop times and the frame rate.
 
+## Timing
+
+- `AravisCamera.discover()` takes about a second. `Aravis.update_device_list()` takes about 1.0 s on every call, because of GigE Vision discovery, even with no network cameras. Opening a camera usually doesn't pay it. [V]
+- GenTL enumeration waits up to 500 ms per interface and device list (`_LIST_TIMEOUT_MS`). That figure is a loose guess. [I]
+- Capture rates through each backend for the CM3-U3-50S5M are in the [Hardware runs](#hardware-runs). For the IDS camera, see its page.
+
+## Sharing a USB link
+
+Cameras on one hub share its upstream link. A USB 3 (5 Gbit/s) link carried about 380–430 MB/s on the lab rigs. A free-running camera sends every frame whether or not anyone captures, so uncapped cameras together can ask far more than that: five CM3-U3-50S5M at their 190.9 MB/s maximum ask about 950 MB/s.
+
+**Cap each camera's `throughput_limit` so the caps add up to about 400 MB/s per link.** For the lab rig's five CM3-U3-50S5M on one Acroname hub, that is **80 MB/s each** (the camera keeps 80.384, its nearest step):
+
+```python
+camera.set_setting("pixel_format", "Mono16")
+camera.set_setting("throughput_limit", 80)  # after pixel_format: see below
+```
+
+- **Set it after `pixel_format`.** Changing the CM3-U3-50S5M's pixel format resets its limit to the new format's maximum (Mono16 → Mono8 read back 180.864). Writing the format it already has, exposure, or gain leaves the limit alone. So reapply the cap after every format change. [V 2026-10-29]
+- **Don't set it much lower.** A cap well under the share slows captures, because each frame takes longer to send: at 70 MB/s a 10 MB Mono16 frame takes about 143 ms. [V]
+- **Don't set it much higher.** Above the share, cameras send malformed frames (missing or unparseable trailers). They come back incomplete and cost a retry. [V]
+- **The link doesn't split evenly at 80 MB/s each.** Through GenTL at Mono8, five cameras together streamed less than five caps: 284–288 MB/s on the lab Mac and 286–345 MB/s on the Windows rig (frame-ID rates). Two cameras held their cap while others got 40–55 MB/s, with no incomplete frames. Spinnaker on the Windows rig carried the same 331–341 MB/s. [V 2026-11-09, [details](#2026-11-09-windows-gentl-five-cameras-stall-runs)]
+  - **At a 64 MB/s cap, every camera gets the same rate, but captures are slower.** The camera keeps 65.312. Every camera got its full cap, 326.5 MB/s together in all 10 runs. The all-camera capture median rose from 125–139 ms to 154 ms. So 80 MB/s is faster at Mono8, and 64 MB/s gives every camera the same rate. [V 2026-11-09]
+  - **At Mono16 the gap is wider.** At 80 MB/s, three cameras got 80.4 MB/s and two got exactly half, 40.2 (321.6 MB/s together). At 64 MB/s (kept as 60.288 at Mono16) all five got 60.3 (301.5 together), but the all-camera median rose from 250 ms to 333 ms. Ten runs each, all clean, no incomplete frames. [V 2026-11-09]
+  - **Keep 80 MB/s unless every camera needs the same rate.** The one stall on the rig ([Hazards](#hazards)) isn't tied to the cap: 130 later runs at 80 didn't stall, and it followed a USB 2 enumeration and replug. A lower cap isn't a margin either: five cameras at 65.312 come to 326.5 MB/s, within the 322–345 MB/s the link carried at Mono8. [I]
+- **The format sets what a camera asks.** The limit's maximum is the format's: on the CM3-U3-31S4C from 117.216 MB/s in Mono8 to 198.24 in RGB8 and YCbCr8, which carry 3 bytes per pixel, 9.4 MB per 2048 × 1536 frame ([spinnaker.md](spinnaker.md#pixel-formats)). A color camera previewing in RGB8 asks about three times what it does in BayerRG8 for the same frame, so cap it as for any other format. [V 2026-11-19]
+- **Other numbers of cameras or links:** divide about 400 MB/s by the cameras on each link, round down to the camera's step, and check with the run below. Each camera's step and range are in its `setting("throughput_limit")`.
+- **The IDS's maximum doesn't fit beside another streaming camera.** With one CM3-U3-50S5M free-running at 80 on the lab Mac, nearly every IDS frame came in `size-mismatch` at 280 or 300 MB/s. At 240 MB/s and below, none did. The IDS's minimum is 108 MB/s in Mono8, above an 80 MB/s share. [V 2026-11-23]
+- **Give the IDS less than an even share beside other cameras.** Three cameras at an even 400 MB/s overran the link. The IDS, a CM3-U3-31S4C and a CM3-U3-50S5M were all streaming, each capped near 133 MB/s (134.0, 133.056 and 135.648). The IDS still got runs of `size-mismatch` frames (165 in a 13-minute dark-frame run), and its room-light captures timed out. Alone, it was clean. [V 2026-12-08]
+- **Moving a triggered CM3's cap between frames can brighten its next frame.** Lowering the cap and raising it back with no frame between puts the CM3 in its bright state ([spinnaker.md](spinnaker.md#hazards)). [V 2026-11-23]
+
+Five CM3-U3-50S5M at 20 ms exposure through `AravisCamera` (async) on the lab Mac, each round capturing from all five in parallel with `not_before = now`, 30 rounds (2026-10-29, [details](#2026-10-29-macos-aravis-five-cameras-at-mono16)). [V]
+
+| Cap per camera | Mono16 round median | Mono16 incomplete frames | Mono8 round median | Mono8 incomplete frames |
+|---|---|---|---|---|
+| none (190.9 MB/s) | 419–435 ms | 142 | 139–150 ms | 0 |
+| 90.432 MB/s | 359 ms | 17 | 177 ms | 0 |
+| **80.384 MB/s** | **251 ms** | **0** | **124 ms** | **0** |
+| 70.336 MB/s | 428 ms | not counted | not run | not run |
+
+Spinnaker agrees: on the same rig, an 80 MB/s cap removed the missing trailers there too, and its all-camera Mono16 capture median was 249 ms ([spinnaker.md](spinnaker.md), USB topology). Uncapped, five cameras through Spinnaker took 286 ms a round.
+
 ## Checked on a lab Mac, without a camera
 
 Aravis 0.8.36 (Homebrew), PyGObject 3.58.1 and pycairo 1.29.2 built into the project venv (Python 3.15, macOS 27, arm64), 2026-10-22. [V] for everything in this section, on that machine.
@@ -324,7 +330,7 @@ The GenTL hardware run on FLIR's producer has since checked the stream lifecycle
 
 The lab Mac with five Chameleon3 CM3-U3-50S5M cameras and one IDS camera, via `tests/test_aravis_hardware.py`.
 
-The IDS camera's results, from the first session (8 of 23 passed) to all passing, are in [ids-u3-36p0xcp.md](ids-u3-36p0xcp.md). What they taught about Aravis itself is above, in [How the drivers differ](#how-the-drivers-differ-from-aravis-and-gentl) and [Hazards](#hazards).
+The IDS camera's results, from the first session (8 of 23 passed) to all passing, are in [ids-u3-36p0xcp.md](ids-u3-36p0xcp.md). What they taught about Aravis itself is in [How the drivers differ](#how-the-drivers-differ-from-aravis-and-gentl) and [Hazards](#hazards).
 
 **CM3-U3-50S5M** (serial `0135BAD4` in Aravis, `20298452` in Spinnaker; firmware `1.12.3.00`), Python 3.12 (`aravis-test-flir-1.log`): 20 of 23 passed. All 23 pass after these fixes, each verified on this unit:
 
@@ -402,7 +408,7 @@ point]
 
   Small beside the capture: 168 ms for the 50S5M, 500 ms for the 31S4C at their
   exposures.
-- **The CM3's `Sharpness` has no `<Inc>` through Aravis** ([above](#how-the-drivers-differ-from-aravis-and-gentl)),
+- **The CM3's `Sharpness` has no `<Inc>` through Aravis** ([How the drivers differ](#how-the-drivers-differ-from-aravis-and-gentl)),
   which broke `settings()` in every sharpening format until the driver took 1.
 
 ### 2026-12-04, macOS, review fixes (cm3-exposure_20261120)

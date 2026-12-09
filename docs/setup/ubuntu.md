@@ -296,7 +296,7 @@ el-devices foldio scan
 
 | What you see | Cause | Fix |
 |---|---|---|
-| `BLE scan failed: [org.bluez.Error.InProgress] Operation already in progress` | Another program is already scanning for Bluetooth devices, such as the desktop's Bluetooth settings window or `bluetoothctl` | Close it (`bluetoothctl scan off` stops a scan started there), wait a few seconds, and run the command again |
+| `BLE scan failed: [org.bluez.Error.InProgress] Operation already in progress` | Bluetooth still has a scan open, from another program such as the desktop's Bluetooth settings window, or left over from an earlier run | Close other Bluetooth programs and run the command again. If it keeps failing, restart Bluetooth (`sudo systemctl restart bluetooth`) or reboot |
 
 Problems with this device are not yet recorded for Ubuntu.
 

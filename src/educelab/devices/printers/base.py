@@ -21,7 +21,7 @@ class CutMode(StrEnum):
     END = "end"
     """Once, after the batch's last image."""
     MARKS = "marks"
-    """Once, after the batch's last image, with a cut mark printed between images."""
+    """Once, after the batch's last image, with cut marks at least between images."""
 
 
 class ImageKind(StrEnum):

@@ -60,7 +60,7 @@ DPI = 180.0  # along the tape, pt-1950.md, Job format; across, the head pitch
 # pt-1950.md, Job format: what Brother's driver sends. ESC i M 02 without cut
 # marks; ESC i K 08 so the last label is fed and cut, not chained.
 MODE = 0x02
-CUT_MARKS = 0x40  # ESC i M bit: dashes before each label (pt-1950.md, Cut marks)
+CUT_MARKS = 0x40  # ESC i M: dashes before each label (pt-1950.md, Cut marks and copies)
 ADVANCED = 0x08
 PACKBITS = 2
 PAGE_END = b"\x0c"  # more labels follow in this job

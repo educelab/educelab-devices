@@ -175,10 +175,10 @@ Devices: cameras libgphoto2 supports, such as the Nikon Z7 II. Hardware notes: [
 
 ### Install
 
-1. Install the `gphoto2` extra: `pip install "educelab-devices[gphoto2]"`. On Python 3.11–3.14 the wheel includes libgphoto2, so you need nothing else. On 3.15 there is no wheel (checked on PyPI, 2026-12-09), so pip builds from source and needs libgphoto2's headers first (untried):
+1. Install the `gphoto2` extra: `pip install "educelab-devices[gphoto2]"`. On Python 3.11–3.14 the wheel includes libgphoto2, so you need nothing else. On 3.15 there is no wheel (checked on PyPI, 2026-12-09), so pip builds from source and needs libgphoto2's headers first (**verified** on Fedora 45, Python 3.15, 2026-12-09):
 
     ```bash
-    sudo dnf install gcc pkgconf-pkg-config python3-devel libgphoto2-devel
+    sudo dnf install gcc pkgconf-pkg-config python3-devel libgphoto2-devel libexif-devel
     ```
 
 2. Do the [machine prep](#machine-prep). The rules cover Nikon cameras (`04b0`).

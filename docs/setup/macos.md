@@ -62,7 +62,7 @@ Run `el-devices spinnaker --frames 0` twice in a row. If the second run says a c
 | What you see | Cause | Fix |
 |---|---|---|
 | `ImportError` naming the installed and required SDK versions | SDK older than 4.4.0 | Install a newer SDK and its matching wheel |
-| The first capture times out: `Failed waiting for EventData on NEW_BUFFER_DATA event ... [-1011]` | SpinView or pgs-scan holds the camera | Close it |
+| The first capture times out: `Failed waiting for EventData on NEW_BUFFER_DATA event ... [-1011]` | SpinView or pgs-scan (the lab's scanning application) holds the camera | Close it |
 | A warning at open about the USB link, or `throughput_limit=80.0 is above 50.24` | The camera is on a USB 2 link | Use a USB 3 port and cable |
 
 ## Aravis {#aravis}
@@ -156,7 +156,7 @@ el-devices dslr
 
 | What you see | Cause | Fix |
 |---|---|---|
-| `-53` (`DeviceBusy`) on every open | `ptpcamerad` holds the camera | Step 2 above |
+| `-53` (`DeviceBusy`) on every open | `ptpcamerad` holds the camera | Install, step 2 |
 | Every open hangs for about 25 s, then fails with `-10` | `ptpcamerad` was killed more than once, and the port is stuck | Replug the camera |
 | Focus moves fail with `-1` after about 3.7 s | Not in AF-S, or the lens has no focus motor | Set AF-S, and use a lens with a focus motor |
 
@@ -227,8 +227,8 @@ el-devices foldio scan
 
 | What you see | Cause | Fix |
 |---|---|---|
-| `No BLE devices at all` | Bluetooth permission missing | Step 2 |
-| Other devices are listed but no turntable | Another host or app holds it | Step 3 |
+| `No BLE devices at all` | Bluetooth permission missing | Install, step 2 |
+| Other devices are listed but no turntable | Another host or app holds it | Install, step 3 |
 
 ## Brother PT-1950/1960 {#ptouch}
 

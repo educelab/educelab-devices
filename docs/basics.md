@@ -1,13 +1,20 @@
 # Basics
 
-This page covers what every device has in common, whatever its hardware: how to open and close one, how calls block and share threads, what errors and events mean, and what the library leaves to you. Read it once after [Get started](get-started/index.md), then come back as a reference. The pages for each kind of device ([cameras](cameras/index.md), [lights](lights.md), [stages](stages.md), [hubs](hubs.md) and [printers](printers.md)) build on it. The hardware notes cover each model, and the [ADRs](adr/README.md) (architecture decision records) give the reasons behind the design.
+This page covers what every device has in common, whatever its hardware:
+
+- how to open and close one
+- how calls block and share threads
+- what errors and events mean
+- what the library leaves to you
+
+Read it once after [Get started](get-started/index.md), then come back as a reference. The pages for each kind of device ([cameras](cameras/index.md), [lights](lights.md), [stages](stages.md), [hubs](hubs.md) and [printers](printers.md)) build on it. The [hardware notes](hardware/README.md) cover each model. The [ADRs](adr/README.md) (architecture decision records) give the reasons behind the design, and this page cites them by number.
 
 The short version: a device is a blocking, thread-safe handle on a piece of hardware. It remembers only what it learned since `open()`. Most of what follows comes from that.
 
 ## Facts that shape every call
 
 1. **Every method blocks until the hardware is done.** For a stage move, "done" means
-   the stage has arrived. There are no futures, coroutines, or Qt signals (ADR 0001). An application that needs a responsive UI calls devices from a worker thread.
+   the stage has arrived. There are no futures, coroutines, or Qt signals ([ADR 0001](adr/0001-framework-free-blocking-device-apis.md)). An application that needs a responsive UI calls devices from a worker thread.
 2. **One call at a time per device.** Each device has a lock, and public methods take it,
    so calls from different threads run one after another instead of interleaving. The
    exceptions are `Stage.stop()` and `Stage.position()` ([Threading](#threading)).
@@ -17,14 +24,17 @@ The short version: a device is a blocking, thread-safe handle on a piece of hard
    stale.
 4. **Roles, not vendors.** Code against `Camera`, `Light`, `Stage`, `Hub`, `FocusDrive`, or `Printer`.
    One device can offer several roles. A driver either implements them in one class or
-   hands out a second object for a role that shares the device's connection and lock:
-   the Foldio360 is a `Stage`, and its built-in light is the `Light` at
-   `Foldio360.halo`; a gphoto2 camera's lens focus is the `FocusDrive` at
-   `camera.focus`. Such a role is opened and closed on its own. Opening it opens the
-   device if needed, and closing it closes the device only if it was the one that opened
-   it. Closing the device closes the role too.
+   hands out a second object for a role that shares the device's connection and lock.
+   For example, the Foldio360 is a `Stage`, and its built-in light is the `Light` at
+   `Foldio360.halo`. A gphoto2 camera's lens focus is the `FocusDrive` at `camera.focus`.
+
+    Such a role is opened and closed on its own:
+
+    - Opening it opens the device if needed.
+    - Closing it closes the device only if the role was the one that opened it.
+    - Closing the device closes the role too.
 5. **Positions are machine coordinates.** A stage reports what the hardware counts, not
-   an origin you pinned (ADR 0003).
+   an origin you pinned ([ADR 0003](adr/0003-stages-report-machine-coordinates.md)).
 
 ## Lifecycle
 
@@ -63,18 +73,19 @@ closed one. A closed device can be opened again.
   candidate ports and so resets the boards behind them. `discover()` never calls it, but
   opening an XLC2 by `serial_number=` does.
 - **`info` identifies a device**: `backend`, `model`, and, where known, `address`,
-  `serial_number`, `firmware_version` and `vendor`. Every camera reports `vendor` once
-  open, if the hardware can say; most drivers fill in more once open. A camera's hardware
+  `serial_number`, `firmware_version` and `vendor`. A camera reports `vendor` once
+  open when the hardware provides it, and most drivers fill in more once open. A camera's hardware
   doc says where its strings come from.
 
 ## Blocking and timeouts
 
-Long operations take a `timeout` in seconds. `None` means the device's default: for
-stages, `Stage.move_timeout`; for frame cameras, `FrameCamera.capture_timeout`. Stages
-that can predict a move's duration (the Foldio360 and the X-Carve) leave `move_timeout`
-at `None` and derive each limit from the prediction; set `move_timeout` to use a fixed
-limit instead. Pass `math.inf` to wait indefinitely. A device that
-doesn't finish in time raises `DeviceTimeout`, which is also a `TimeoutError`.
+Long operations take a `timeout` in seconds:
+
+- `None` means the device's default: `Stage.move_timeout` for stages, `FrameCamera.capture_timeout` for frame cameras.
+- The Foldio360 and the X-Carve can predict a move's duration. They leave `move_timeout` at `None` and derive each limit from the prediction. Set `move_timeout` to use a fixed limit instead.
+- `math.inf` waits indefinitely.
+
+A device that doesn't finish in time raises `DeviceTimeout`, which is also a `TimeoutError`.
 
 Pass your own timeout when you know something the default doesn't, e.g. a heavy load
 that accelerates slowly, or a test where you'd rather fail fast. Defaults are deliberately
@@ -117,15 +128,15 @@ reads `.value` must handle `None`.
 A setting with `accepts_auto` also takes `AUTO` (`educelab.devices.settings`, exported by
 `educelab.devices.cameras`): the library chooses the value, as that setting documents,
 and the setting reads `AUTO` while it does. It isn't an alias for a camera's own auto
-mode. GenICam cameras' `frame_rate` is the first.
+mode. Currently only GenICam cameras' `frame_rate` does.
 
 Code that searches for a value, like automatic exposure calibration, should use
-`setting.nearest(value)` to get one the camera will keep exactly. It picks the closest
-allowed value, breaking ties toward the lower one. `direction="down"` picks the largest
-allowed value not above `value`, and `direction="up"` the smallest not below it. A value
-outside the allowed range gives the closest allowed value at that end of the range.
-With `strict=True`, a value more than half a step past either end raises `ValueError`
-instead, for rounding a value someone typed without quietly replacing one far off.
+`setting.nearest(value)` to get one the camera will keep exactly:
+
+- It picks the closest allowed value, breaking ties toward the lower one.
+- `direction="down"` picks the largest allowed value not above `value`, and `direction="up"` the smallest not below it.
+- A value outside the allowed range gives the closest allowed value at that end.
+- With `strict=True`, a value more than half a step past either end raises `ValueError` instead. Use it to round a value someone typed without quietly replacing one far off.
 
 A `Setting` is a snapshot. What one setting accepts can depend on others (maximum exposure
 on frame rate, shutter speeds on the exposure mode), so read it again after changing
@@ -182,6 +193,9 @@ these to listeners:
 
 ```python
 from educelab.devices import Disconnected
+from educelab.devices.lights import SimulatedLight
+
+device = SimulatedLight()  # any device
 
 
 def on_event(event):
@@ -220,14 +234,14 @@ application, or a framework wrapper around the devices.
 | Not done | Why, and where it goes instead |
 |---|---|
 | Persist anything | A stored origin or address can go stale without anyone noticing. The code that persists it owns the warning. `CameraFile.save()` is the only file the library writes |
-| Pin origins on stages | Stages use machine coordinates (ADR 0003). Offsets belong to the consumer |
+| Pin origins on stages | Stages use machine coordinates ([ADR 0003](adr/0003-stages-report-machine-coordinates.md)). Offsets belong to the consumer |
 | Home on connect | Homing moves hardware and is always an explicit `home()` |
-| Decode raw camera files | Cameras return files exactly as produced (ADR 0002). Decode the bytes in memory if you need pixels |
+| Decode raw camera files | Cameras return files exactly as produced ([ADR 0002](adr/0002-cameras-do-not-decode-raw-files.md)). Decode the bytes in memory if you need pixels |
 | Guess at state the hardware can't report | A wrong guess (e.g. that a turntable was power-cycled because it reads 0) is worse than a documented habit. The hardware doc says what can't be detected |
 | Retry commands | Whether a retry is safe depends on the device and on what the consumer is doing |
 | Sequence a capture or manage a rig | Rigs and workflows belong to consumers |
-| Offer framework wrappers | Qt or asyncio wrappers live in consumers until two of them need the same one (ADR 0001) |
-| Lay out or convert images for printing | Printers take finished images of the kinds they list (ADR 0010). Draw text and QR codes, and threshold or dither, in your code, where you can see the result |
+| Offer framework wrappers | Qt or asyncio wrappers live in consumers until two of them need the same one ([ADR 0001](adr/0001-framework-free-blocking-device-apis.md)) |
+| Lay out or convert images for printing | Printers take finished images of the kinds they list ([ADR 0010](adr/0010-printers-print-images-layout-belongs-to-consumers.md)). Draw text and QR codes, and threshold or dither, in your code, where you can see the result |
 
 ## Without hardware
 

@@ -32,7 +32,7 @@ Do this once per machine, before using any USB device. Without it, only root can
     - writes `/etc/udev/rules.d/70-educelab-devices.rules`, which lets every user open the lab's USB devices;
     - writes `/etc/tmpfiles.d/educelab-devices-usbfs.conf`, which raises `usbfs_memory_mb` to 1000 at every boot;
     - reloads udev and raises usbfs memory now.
-2. **Check the usbfs memory,** the buffer Linux gives programs for USB transfers. The default, 16 MB, is less than one 20 MP frame, so cameras send only incomplete frames until step 1 raises it:
+2. **Check the usbfs memory,** the buffer Linux gives programs for USB transfers. The default, 16 MB, is less than one 20-megapixel frame, so cameras send only incomplete frames until step 1 raises it:
     ```bash
     cat /sys/module/usbcore/parameters/usbfs_memory_mb
     ```
@@ -48,7 +48,7 @@ Do this once per machine, before using any USB device. Without it, only root can
 
 Teledyne packages the Spinnaker SDK for Ubuntu only: its installer, `install_spinnaker.sh`, installs Debian packages. Spinnaker hasn't been tried on Fedora.
 
-On Fedora, use [Aravis](#aravis) for FLIR cameras. pgs-scan runs five CM3-U3-50S5Ms through Aravis on Fedora Asahi.
+On Fedora, use [Aravis](#aravis) for FLIR cameras. pgs-scan, the lab's scanning application, runs five CM3-U3-50S5Ms through Aravis on Fedora Asahi.
 
 ## Aravis {#aravis}
 
@@ -60,7 +60,7 @@ Fedora's repositories don't carry Aravis, so build it from source. The `emmanuel
 
 1. Install the build dependencies:
     ```bash
-    sudo dnf install git gcc meson ninja-build glib2-devel libxml2-devel zlib-devel \
+    sudo dnf install git gcc meson ninja-build pkgconf-pkg-config glib2-devel libxml2-devel zlib-devel \
         libusb1-devel gobject-introspection-devel
     ```
 2. Build the latest 0.8.x release (0.9 and 0.10 are development series with a different API) into `/usr`:
@@ -71,12 +71,13 @@ Fedora's repositories don't carry Aravis, so build it from source. The `emmanuel
     meson setup build --prefix=/usr -Dviewer=disabled -Dgst-plugin=disabled
     ninja -C build
     sudo ninja -C build install
+    cd ..
     ```
     - Installing into `/usr` (as on the lab's Asahi machine) needs nothing else.
     - With the default `/usr/local`, the library and typelib land in `/usr/local/lib64`, which Fedora doesn't search. Fix that with:
       ```bash
       echo /usr/local/lib64 | sudo tee /etc/ld.so.conf.d/usr-local.conf && sudo ldconfig
-      echo 'export GI_TYPELIB_PATH=/usr/local/lib64/girepository-1.0' >> .venv/bin/activate
+      echo 'export GI_TYPELIB_PATH=/usr/local/lib64/girepository-1.0' >> "$VIRTUAL_ENV/bin/activate"
       ```
 3. Install what PyGObject builds against. Use the `-devel` package for your Python, e.g. `python3.12-devel`:
     ```bash
@@ -103,9 +104,9 @@ el-devices genicam --backend aravis --frames 0
 
 | What you see | Cause | Fix |
 |---|---|---|
-| `Namespace Aravis not available` | Aravis was installed into `/usr/local` | The `ldconfig` and `GI_TYPELIB_PATH` lines in step 2 |
+| `Namespace Aravis not available` | Aravis was installed into `/usr/local` | The `ldconfig` and `GI_TYPELIB_PATH` lines in Install, step 2 |
 | pycairo's build fails saying it can't find Python | No Python headers | `sudo dnf install python3.12-devel` (your Python's) |
-| `'py3cairo.h' file not found` | pycairo wasn't installed first | Step 4 |
+| `'py3cairo.h' file not found` | pycairo wasn't installed first | Install, step 4 |
 | A camera isn't listed, with no error | This user can't open it | [Machine prep](#machine-prep) |
 | Only incomplete frames | usbfs memory is still 16 MB | [Machine prep](#machine-prep) |
 | `USB 2.10 (Low bandwidth)` at open, then no frames | USB 2 link (`lsusb -t` shows 480M) | Use a USB 3 port and cable |
@@ -120,7 +121,7 @@ Devices: IDS cameras, through IDS peak's producer. FLIR's Linux producer comes w
 2. Download the IDS peak archive (`ids-peak_<version>_<arch>.tgz`) from IDS's site and extract it under `/opt`. IDS doesn't package for Fedora, but the archive ran on Fedora Asahi.
 3. Point `GENICAM_GENTL64_PATH` at **`ids_u3vgentl.cti` itself**, not its folder:
     ```bash
-    echo 'export GENICAM_GENTL64_PATH=/opt/ids-peak_<version>_<arch>/lib/<arch>/ids-peak/cti/ids_u3vgentl.cti' >> .venv/bin/activate
+    echo 'export GENICAM_GENTL64_PATH=/opt/ids-peak_<version>_<arch>/lib/<arch>/ids-peak/cti/ids_u3vgentl.cti' >> "$VIRTUAL_ENV/bin/activate"
     ```
     The folder also holds `ids_proxygentl.cti`, which wraps the other producers. With the whole folder on the path, the camera loads twice and fails to close.
 4. If the producer can't find IDS's libraries, add the archive's `lib/<arch>` folder to `LD_LIBRARY_PATH` the same way (untried).
@@ -137,7 +138,7 @@ el-devices genicam --backend gentl --frames 0
 
 | What you see | Cause | Fix |
 |---|---|---|
-| `opening failed with an exception on close` | IDS's proxy producer is on the path too | Step 3 |
+| `opening failed with an exception on close` | IDS's proxy producer is on the path too | Install, step 3 |
 | `ListenFailed with 'Input/Output Error'`, then timeouts | USB 2 link: IDS's uEye XCP cameras need USB 3 | Use a USB 3 port and cable |
 
 ## gphoto2 {#gphoto2}
@@ -161,7 +162,7 @@ el-devices dslr
 
 | What you see | Cause | Fix |
 |---|---|---|
-| `-53` (`DeviceBusy`) on every open | GVFS holds the camera | Step 3 |
+| `-53` (`DeviceBusy`) on every open | GVFS holds the camera | Install, step 3 |
 | The camera isn't found | This user can't open it | [Machine prep](#machine-prep) |
 
 ## Acroname {#acroname}
@@ -205,13 +206,14 @@ Opening a serial port resets the board behind it, and a reset X-Carve loses its 
 ```bash
 el-devices setup check --backend misha --backend xlc --backend xcarve
 el-devices discover
+el-devices xcarve status    # no motion, but resets the controller
 ```
 
 ### If it doesn't work {#serial-problems}
 
 | What you see | Cause | Fix |
 |---|---|---|
-| Permission denied opening the port | Not in `dialout` in this login | Step 2; check with `id` |
+| Permission denied opening the port | Not in `dialout` in this login | Install, step 2; check with `id` |
 | The port disappears right after it appears | `brltty` claimed the bridge as a braille display | `sudo dnf remove brltty` (untried on Fedora) |
 | `no MISHA answered` | The panel's 9 V supply is off | Turn it on |
 

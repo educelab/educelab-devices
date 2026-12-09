@@ -3,7 +3,7 @@
 !!! warning "Not yet verified"
     Nobody has followed this page end to end on a new machine yet, so a step may be missing or wrong. If a step fails for you, report it on [issue #73](https://github.com/educelab/educelab-devices/issues/73). The steps come from vendor documentation and the lab's Fedora runs; none of them has been run on Ubuntu.
 
-This page is for Ubuntu 24.04 LTS, on x86_64 or arm64. Steps that differ on 22.04 say so.
+This page is for Ubuntu 24.04 LTS, on x86_64 or arm64. Ubuntu 22.04 is unchecked, and package names below may differ there.
 
 ## Before you start {#before-you-start}
 
@@ -11,7 +11,7 @@ This page is for Ubuntu 24.04 LTS, on x86_64 or arm64. Steps that differ on 22.0
     ```bash
     sudo apt install python3-venv python3-dev
     ```
-    On 22.04 (Python 3.10), install 3.12 from the deadsnakes PPA.
+    On 22.04, `python3` is 3.10, which is too old: install 3.12 from the deadsnakes PPA.
 2. Make a virtual environment and install the package with the extras you need ([extras](index.md#extras)):
     ```bash
     python3 -m venv .venv
@@ -33,7 +33,7 @@ Do this once per machine, before using any USB device. Without it, only root can
     - writes `/etc/udev/rules.d/70-educelab-devices.rules`, which lets every user open the lab's USB devices;
     - writes `/etc/tmpfiles.d/educelab-devices-usbfs.conf`, which raises `usbfs_memory_mb` to 1000 at every boot;
     - reloads udev and raises usbfs memory now.
-2. **Check the usbfs memory,** the buffer Linux gives programs for USB transfers. The default, 16 MB, is less than one 20 MP frame, so cameras send only incomplete frames until step 1 raises it:
+2. **Check the usbfs memory,** the buffer Linux gives programs for USB transfers. The default, 16 MB, is less than one 20-megapixel frame, so cameras send only incomplete frames until step 1 raises it:
     ```bash
     cat /sys/module/usbcore/parameters/usbfs_memory_mb
     ```
@@ -62,7 +62,7 @@ Devices: FLIR (Teledyne) cameras. Hardware notes: [Spinnaker cameras](../hardwar
         libusb-1.0-0 libpcre2-16-0 libdouble-conversion3 libxcb-xinput0 libxcb-xinerama0 \
         qtbase5-dev qtchooser qt5-qmake qtbase5-dev-tools
     ```
-    The ffmpeg library numbers differ on 24.04.
+    These are the 22.04 names; the ffmpeg library numbers differ on 24.04, so use the names your release's README lists.
 3. Run the installer from the extracted folder:
     ```bash
     sudo sh install_spinnaker.sh
@@ -91,7 +91,7 @@ el-devices spinnaker                 # 20 captures from each
 |---|---|---|
 | `ImportError` naming the installed and required SDK versions | SDK older than 4.4.0 | Install a newer SDK and its matching wheel |
 | Cameras open only as root | No udev rule | [Machine prep](#machine-prep) |
-| The first capture times out with `-1011` | SpinView or pgs-scan holds the camera | Close it |
+| The first capture times out with `-1011` | SpinView or pgs-scan (the lab's scanning application) holds the camera | Close it |
 
 ## Aravis {#aravis}
 
@@ -109,9 +109,10 @@ Devices: any USB3 Vision camera. Hardware notes: [USB3 Vision](../hardware/usb3-
     pip install pycairo
     pip install PyGObject
     ```
-    - On 22.04, glib is too old for current PyGObject. Pin it: `pip install "PyGObject<3.51"`.
     - Or use Ubuntu's `python3-gi` package, with a venv made using `--system-site-packages`. That works only with the system Python.
 3. Do the [machine prep](#machine-prep). Ubuntu's Aravis packages don't install a udev rule.
+
+The package names in step 1 are for 24.04. On 22.04 they are unchecked: glib there is too old for current PyGObject, so PyGObject will not build.
 
 ### Check
 
@@ -124,7 +125,7 @@ el-devices genicam --backend aravis --frames 0
 
 | What you see | Cause | Fix |
 |---|---|---|
-| `'py3cairo.h' file not found` | pycairo wasn't installed first | Step 2 |
+| `'py3cairo.h' file not found` | pycairo wasn't installed first | Install, step 2 |
 | A camera isn't listed, with no error | This user can't open it | [Machine prep](#machine-prep) |
 | Only incomplete frames | usbfs memory is still 16 MB | [Machine prep](#machine-prep) |
 
@@ -144,10 +145,10 @@ Devices: IDS cameras through IDS peak's producer, or FLIR cameras through Spinna
           Then `sudo apt install ids-peak`.
         - Find the producer with `dpkg -L ids-peak-u3v-gentl | grep cti`, or `find / -name ids_u3vgentl.cti 2>/dev/null` for the archive.
         - IDS's `ids_install_udev_rule.sh` and `ids_set_usb_mem_size.sh` do what the machine prep does; you need one or the other.
-    - **FLIR cameras:** the Spinnaker SDK installs FLIR's producer ([Spinnaker](#spinnaker)). Where it goes on Linux hasn't been recorded.
-3. Point `GENICAM_GENTL64_PATH` at the producer. For IDS, name **`ids_u3vgentl.cti` itself**, not its folder, which also holds a proxy producer that loads the camera twice:
+    - **FLIR cameras:** not documented on Linux, because nobody has recorded where Spinnaker installs its producer. Use [Aravis](#aravis) or [Spinnaker](#spinnaker) instead.
+3. **IDS only:** point `GENICAM_GENTL64_PATH` at the producer. Name **`ids_u3vgentl.cti` itself**, not its folder, which also holds a proxy producer that loads the camera twice:
     ```bash
-    echo 'export GENICAM_GENTL64_PATH=/path/to/ids_u3vgentl.cti' >> .venv/bin/activate
+    echo 'export GENICAM_GENTL64_PATH=/path/to/ids_u3vgentl.cti' >> "$VIRTUAL_ENV/bin/activate"
     ```
 4. Do the [machine prep](#machine-prep).
 
@@ -157,6 +158,13 @@ Devices: IDS cameras through IDS peak's producer, or FLIR cameras through Spinna
 el-devices setup check --backend gentl
 el-devices genicam --backend gentl --frames 0
 ```
+
+### If it doesn't work {#gentl-problems}
+
+| What you see | Cause | Fix |
+|---|---|---|
+| `opening failed with an exception on close` | IDS's proxy producer is on the path too | Install, step 3 |
+| `ListenFailed with 'Input/Output Error'`, then timeouts | USB 2 link: IDS's uEye XCP cameras need USB 3 | Use a USB 3 port and cable |
 
 ## gphoto2 {#gphoto2}
 
@@ -175,6 +183,13 @@ el-devices setup check --backend gphoto2
 el-devices dslr
 ```
 
+### If it doesn't work {#gphoto2-problems}
+
+| What you see | Cause | Fix |
+|---|---|---|
+| `-53` (`DeviceBusy`) on every open | GNOME holds the camera | Install, step 3 |
+| The camera isn't found | This user can't open it | [Machine prep](#machine-prep) |
+
 ## Acroname {#acroname}
 
 Devices: the Acroname USBHub3p. Hardware notes: [Acroname USBHub3p](../hardware/acroname-usbhub3p.md).
@@ -190,6 +205,14 @@ Devices: the Acroname USBHub3p. Hardware notes: [Acroname USBHub3p](../hardware/
 el-devices setup check --backend acroname
 el-devices hub list
 ```
+
+### If it doesn't work {#acroname-problems}
+
+| What you see | Cause | Fix |
+|---|---|---|
+| `No USBHub3p hubs found.` with a hub attached | This user can't open it | [Machine prep](#machine-prep) |
+
+Other failures, such as an `ImportError` about the platform, are not yet recorded for Ubuntu.
 
 ## Serial devices {#serial}
 
@@ -209,7 +232,16 @@ Opening a serial port resets the board behind it, and a reset X-Carve loses its 
 ```bash
 el-devices setup check --backend misha --backend xlc --backend xcarve
 el-devices discover
+el-devices xcarve status    # no motion, but resets the controller
 ```
+
+### If it doesn't work {#serial-problems}
+
+| What you see | Cause | Fix |
+|---|---|---|
+| Permission denied opening the port | Not in `dialout` in this login | Install, step 2; check with `id` |
+| The port disappears right after it appears | `brltty` claimed the bridge | Install, step 2 |
+| `no MISHA answered` | The panel's 9 V supply is off | Turn it on |
 
 ## Foldio360 {#foldio360}
 
@@ -227,6 +259,8 @@ Devices: the Foldio360 turntable, over Bluetooth LE. Hardware notes: [Foldio360]
 el-devices setup check --backend foldio360
 el-devices foldio scan
 ```
+
+Problems with this device are not yet recorded for Ubuntu.
 
 ## Brother PT-1950/1960 {#ptouch}
 
@@ -250,6 +284,13 @@ Linux's printer driver, `usblp`, takes the printer when it's plugged in. educela
 el-devices setup check --backend ptouch
 el-devices ptouch list
 ```
+
+### If it doesn't work {#ptouch-problems}
+
+| What you see | Cause | Fix |
+|---|---|---|
+| `no permission to open` the printer, or its serial shows as unreadable | This user can't open it | [Machine prep](#machine-prep) |
+| `another process holds` the printer | A CUPS queue | Install, step 3 |
 
 ## Preview viewer {#viewer}
 

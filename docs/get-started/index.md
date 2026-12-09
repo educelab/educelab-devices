@@ -1,6 +1,6 @@
 # Get started
 
-This tutorial needs no hardware and takes about ten minutes. You'll install the package, then use simulated devices the way you would use real ones on a rig: take a picture, turn on a light, and turn a stage.
+This tutorial needs no hardware. You'll install the package, then use simulated devices the way you would use real ones on a rig: take a picture, turn on a light, and turn a stage.
 
 You need Python 3.11 or newer.
 
@@ -20,7 +20,7 @@ Check the install:
 el-devices simulate
 ```
 
-Each simulated device reports what it did. The last line is the printer's `printed 2 images`.
+Each simulated device prints a short report of what it did.
 
 ## 2. Take a picture
 
@@ -65,6 +65,7 @@ To run the same code on a rig, replace each simulated device with its driver, su
 
 1. Set up the machine for your devices: [Setup](../setup/index.md).
 2. Find the driver for each device on its page: [Cameras](../cameras/index.md), [Lights](../lights.md), [Stages](../stages.md), [Hubs](../hubs.md), [Printers](../printers.md).
+3. Find each device's serial number or address with `el-devices discover`.
 
 ## Next steps
 

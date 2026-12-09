@@ -19,9 +19,10 @@ Three backends don't work on Windows:
 2. Make a virtual environment and install the package with the extras you need ([extras](index.md#extras)):
     ```powershell
     py -3.12 -m venv .venv
-    .venv\Scripts\activate
+    .venv\Scripts\Activate.ps1
     pip install "educelab-devices[all]"
     ```
+    Replace `3.12` with the version you installed. If PowerShell refuses to run `Activate.ps1`, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once and try again.
 
 ## Machine prep {#machine-prep}
 
@@ -58,7 +59,7 @@ el-devices spinnaker                 # 20 captures from each
 | What you see | Cause | Fix |
 |---|---|---|
 | `ImportError` naming the installed and required SDK versions | SDK older than 4.4.0 | Install a newer SDK and its matching wheel |
-| The first capture times out with `-1011` | SpinView or pgs-scan holds the camera | Close it |
+| The first capture times out with `-1011` | SpinView or pgs-scan (the lab's scanning application) holds the camera | Close it |
 | Cameras stop streaming after a while | USB selective suspend (other vendors' advice; untried) | Turn off USB selective suspend in Power Options |
 
 ## Aravis {#aravis}
@@ -77,7 +78,7 @@ Devices: IDS cameras through IDS peak's producer, and FLIR cameras through Spinn
     - **FLIR cameras:** the Spinnaker SDK ([Spinnaker](#spinnaker)), which installs `C:\Program Files\FLIR Systems\Spinnaker\cti64\vs2015\FLIR_GenTL_v140.cti`.
 
     The two producers work side by side.
-3. Check that `GENICAM_GENTL64_PATH` lists the producers' folders. The installers may set it; nobody recorded how it was set on the lab's rig.
+3. Check that `GENICAM_GENTL64_PATH` lists the producers' folders. (Whether it should name a folder or the `.cti` file is not recorded for Windows; Linux needs the file for IDS.) The installers may set it; nobody recorded how it was set on the lab's rig.
     ```powershell
     echo $env:GENICAM_GENTL64_PATH
     ```
@@ -116,7 +117,7 @@ el-devices hub list
 
 | What you see | Cause | Fix |
 |---|---|---|
-| `could not load its native library` | The Visual C++ redistributable is missing | Step 1 |
+| `could not load its native library` | The Visual C++ redistributable is missing | Install, step 1 |
 
 ## Serial devices {#serial}
 
@@ -139,6 +140,7 @@ Opening a serial port resets the board behind it, and a reset X-Carve loses its 
 ```powershell
 el-devices setup check --backend misha --backend xlc --backend xcarve
 el-devices discover
+el-devices xcarve status    # no motion, but resets the controller
 ```
 
 ## Foldio360 {#foldio360}

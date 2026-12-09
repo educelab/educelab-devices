@@ -20,6 +20,8 @@ class CutMode(StrEnum):
     """After every image."""
     END = "end"
     """Once, after the batch's last image."""
+    MARKS = "marks"
+    """Once, after the batch's last image, with cut marks at least between images."""
 
 
 class ImageKind(StrEnum):
@@ -118,7 +120,8 @@ class Printer(Device):
             images: Images of one `ImageKind` the printer lists, none taller
                 than the media's `Media.printable_height`. Shorter images
                 sit at the top of the printable area.
-            cut: Cut after each image, or only after the last.
+            cut: Cut after each image, or only after the last, with or
+                without cut marks between images.
 
         Raises:
             TypeError: ``images`` is a single array rather than a sequence of

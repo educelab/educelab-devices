@@ -58,8 +58,9 @@ LINE_BYTES = HEAD_DOTS // 8
 DPI = 180.0  # along the tape, pt-1950.md, Job format; across, the head pitch
 
 # pt-1950.md, Job format: what Brother's driver sends. ESC i M 02 without cut
-# marks (0x40); ESC i K 08 so the last label is fed and cut, not chained.
+# marks; ESC i K 08 so the last label is fed and cut, not chained.
 MODE = 0x02
+CUT_MARKS = 0x40  # ESC i M: dashes before each label (pt-1950.md, Cut marks and copies)
 ADVANCED = 0x08
 PACKBITS = 2
 PAGE_END = b"\x0c"  # more labels follow in this job
@@ -131,8 +132,8 @@ def raster_lines(image: np.ndarray, first_dot: int) -> np.ndarray:
     return np.packbits(dots, axis=1)
 
 
-def _label(image: np.ndarray, first_dot: int, end: bytes) -> bytes:
-    out = bytearray(b"\x1biM" + bytes([MODE]))
+def _label(image: np.ndarray, first_dot: int, end: bytes, mode: int = MODE) -> bytes:
+    out = bytearray(b"\x1biM" + bytes([mode]))
     out += b"\x1biK" + bytes([ADVANCED])
     out += b"M" + bytes([PACKBITS])
     for line in raster_lines(image, first_dot):
@@ -153,12 +154,13 @@ def encode_jobs(
     The printer cuts only at the end of a job (pt-1950.md, Several labels in one
     job), so `CutMode.EACH` makes one job per image and `CutMode.END` one job
     of every image, which repeats the controls for each label and ends all but
-    the last with ``0C``.
+    the last with ``0C``. `CutMode.MARKS` is `CutMode.END` with cut marks on.
     """
     if cut is CutMode.EACH:
         return [(_label(image, first_dot, JOB_END), 1) for image in images]
+    mode = MODE | CUT_MARKS if cut is CutMode.MARKS else MODE
     pages = [
-        _label(image, first_dot, JOB_END if i == len(images) - 1 else PAGE_END)
+        _label(image, first_dot, JOB_END if i == len(images) - 1 else PAGE_END, mode)
         for i, image in enumerate(images)
     ]
     return [(b"".join(pages), len(pages))]
@@ -510,7 +512,8 @@ class PTouchPrinter(Printer):
     Prints bilevel images at 180 dpi on TZe tape. The printer cuts only at the
     end of a job, so `CutMode.EACH` prints each image as its own job, each
     with about 25 mm of blank leader; `CutMode.END` prints the batch on one
-    strip. Only 12 mm tape is measured; see docs/hardware/pt-1950.md.
+    strip, and `CutMode.MARKS` adds a cut mark before each image on it. Only
+    12 mm tape is measured; see docs/hardware/pt-1950.md.
 
     Args:
         serial_number: The printer's USB serial number. ``None`` opens the only

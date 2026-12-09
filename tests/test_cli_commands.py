@@ -94,7 +94,7 @@ def test_discover_reports_backends_missing_their_sdk(backends, capsys):
     backends(("MissingSdkDevice", ""), ("FoundDevice", ""))
     assert main(["discover"]) == 0
     out = capsys.readouterr().out
-    assert "educelab-devices[serial]" in out
+    assert "Not set up on this machine: MissingSdkDevice." in out
     assert "FakeLight" in out
 
 
@@ -147,9 +147,18 @@ def test_discover_prints_a_section_per_backend(backends, capsys):
     assert [s.splitlines()[0] for s in sections] == [
         "TwoCameras: 2 found",
         "NothingFound: none found",
-        "MissingSdkDevice: unavailable",
+        "Not set up on this machine: MissingSdkDevice.",
     ]
-    assert "educelab-devices[serial]" in sections[2]
+    assert "el-devices setup check" in sections[2]
+
+
+def test_discover_lists_unavailable_backends_on_one_line(backends, capsys):
+    backends(("MissingSdkDevice", ""), ("MissingSdkDevice", ""))
+    main(["discover"])
+    out = capsys.readouterr().out
+    assert "unavailable" not in out
+    assert "Could not import" not in out
+    assert out.count("Not set up on this machine") == 1
 
 
 def test_discover_lines_devices_up_in_columns(backends, capsys):

@@ -312,13 +312,13 @@ def test_el_devices_discover_lists_spinnaker_cameras(
     assert re.search(rf"Blackfly S BFS-U3-51S5M +{MONO}", out)
 
 
-def test_el_devices_discover_without_pyspin_says_how_to_install(
+def test_el_devices_discover_without_pyspin_lists_it_as_not_set_up(
     monkeypatch, capsys, discover_only
 ):
     discover_only("spinnaker")
     monkeypatch.setitem(sys.modules, "PySpin", None)
     main(["discover"])
-    assert "spinnaker: unavailable" in capsys.readouterr().out
+    assert "Not set up on this machine: spinnaker." in capsys.readouterr().out
 
 
 # --- Contracts ----------------------------------------------------------------

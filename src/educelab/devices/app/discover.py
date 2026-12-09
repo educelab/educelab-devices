@@ -51,14 +51,15 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
 
 def run(args: argparse.Namespace) -> int:
     sections = []
+    unavailable = []
     found = 0
     for backend in BACKENDS:
         try:
             module = importlib.import_module(backend.module)
             device_class: type[Device] = getattr(module, backend.device_class)
             infos = device_class.discover()
-        except ImportError as exc:
-            sections.append(f"{backend.name}: unavailable\n  {exc}")
+        except ImportError:
+            unavailable.append(backend.name)
             continue
         except DeviceError as exc:
             sections.append(f"{backend.name}: discovery failed\n  {exc}")
@@ -75,9 +76,15 @@ def run(args: argparse.Namespace) -> int:
             continue
         rows = _table(infos)
         sections.append("\n".join([f"{backend.name}: {len(infos)} found", *rows]))
-    print("\n\n".join(sections))
+    if sections:
+        print("\n\n".join(sections))
     if not found:
-        print("No devices found.")
+        print(("\n" if sections else "") + "No devices found.")
+    if unavailable:
+        print(
+            f"\nNot set up on this machine: {', '.join(unavailable)}.\n"
+            "Run `el-devices setup check` to see what each one needs."
+        )
     _setup_hint()
     return 0
 

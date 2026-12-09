@@ -38,7 +38,7 @@ counts ([run / continue / ir_shutter](#run--continue--ir_shutter)). Read
 |---|---|
 | Vendor | Orangemonkie |
 | Model | Foldio360 |
-| Firmware seen | `V1.0.2_1712M02669` (one unit: the captures, the original client, and the driver's hardware run on 2026-10-16) |
+| Firmware seen | `V1.0.2_1712M02669` (one unit: the captures, the original client, and the driver's hardware run on 2026-10-16). The original client is the standalone Python client from the reverse-engineering runs ([Capture provenance](#capture-provenance)) |
 | Reading the version | `get_status` replies with the firmware string ([Command reference](#command-reference)) |
 
 **Advertisement** (verified live against firmware `V1.0.2_1712M02669`, not from the
@@ -59,8 +59,9 @@ even though the device's state does not ([State and recovery](#state-and-recover
 
 **What "address" means depends on the host.** On macOS, CoreBluetooth hides MAC addresses
 and gives each peripheral a UUID instead. For example: `E8A05472-C1C6-BF86-D37F-32C827F0F04A` for
-the lab's unit (verified 2026-10-16). On macOS, `Foldio360(address=...)`,
-`el-devices foldio --address`, and `FOLDIO360_ADDRESS` take that UUID. The UUID is per host:
+the lab's unit (verified 2026-10-16). On macOS, `Foldio360(address=...)` and
+`el-devices foldio --address` take that UUID. Only the hardware tests
+(`tests/test_foldio360_hardware.py`) read `FOLDIO360_ADDRESS`. The UUID is per host:
 another Mac sees a different UUID for the same turntable, so you can't share an address
 between machines. On Linux and Windows, bleak uses the MAC address (**assumed**; not tried
 with this turntable).
@@ -194,8 +195,9 @@ How `Foldio360` maps the protocol onto the `Stage` role:
     the transport, so `read()` returns whole replies. `tests/fakes/foldio360.py` emulates the
     firmware for offline tests.
 - **Speed.** `speed()` lists the firmware's three speeds as deg/s, the reciprocal of each
-    speed's timing slope: about 7.30, 9.71, and 14.68 deg/s. Speeds 2 and 3 rest on
-    single-angle fits, which the 2026-10-16 run matched at 90° ([Timing](#timing)).
+    speed's timing slope: about 7.30, 9.71, and 14.68 deg/s. Speed 2 rests on a
+    single-angle fit and speed 3 on two angles. The 2026-10-16 run matched both at 90°
+    ([Timing](#timing)).
 
 ## Notes for a client
 
@@ -308,8 +310,9 @@ It predicted the 380° move at 52.18 s against 52.158 s measured.
 | 2 | 9.413 s | 9.56 °/s | 3 |
 | 3 | 6.271 s | 14.35 °/s | 4 |
 
-**Only speed 1 has a multi-angle ladder.** Speeds 2 and 3 were measured at 90° only, so
-their intercepts are assumed equal to speed 1's.
+**Only speed 1 has a multi-angle ladder in the captures.** Speeds 2 and 3 were measured at
+90° there, so their intercepts are assumed equal to speed 1's. A live run adds a 45° point
+for speed 3, below.
 
 ```
 slope_s_per_deg = {1: 0.13696, 2: 0.10303, 3: 0.06812}   # 2 and 3 are ASSUMED
@@ -317,7 +320,7 @@ intercept_s     = 0.1403
 ```
 
 **Live runs support speed 3's assumed intercept.** A 45° move at speed 3 took 3.229 s and
-3.228 s against a 3.205 s prediction (+24 ms), a second angle on that speed's ladder.
+3.228 s against a 3.205 s prediction (+24 ms), a second angle for speed 3.
 Speed 1 was re-confirmed at 90°: 12.466 s and 12.442 s against 12.467 s predicted, inside
 25 ms. Speed 2 still rests on a single 90° sample.
 
@@ -360,7 +363,7 @@ Other timings the driver relies on:
 | Brightness write pacing for reliable acks | ~50 ms | [set_bright](#set_bright) |
 | Scan window when no address is given | 8 s | Opening by scan took ~9.5 s, by address ~1.8 s ([Connecting](#connecting)) |
 | `get_position` round trip | ~180 ms | Measured with the original client; why `position()` is cached during a move |
-| Default limit for a rotation | `2 × predicted + 1 s`, per leg | The watchdog above; loose because speeds 2 and 3 rest on single-angle fits |
+| Default limit for a rotation | `2 × predicted + 1 s`, per leg | The watchdog above; loose because speed 2 rests on a single-angle fit and speed 3 on two angles |
 | Quiet time before stray replies count as drained | 300 ms | Replies arrive within ~200 ms |
 | Wait for a brightness ack before reading the level back | 500 ms | Well past the ~200 ms reply time |
 

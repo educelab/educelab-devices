@@ -15,7 +15,8 @@ Driver: `educelab.devices.hubs.acroname.AcronameHub`. Manual check: `el-devices 
     transfer in progress ([Hazards](#hazards)).
 - A power cycle takes a few seconds to bring a USB 3 device back ([Timing](#timing)).
 - You can cap a port's data speed, for example to USB 2. Lowering the cap applies at
-    once. Raising it needs a power cycle ([Port speed](#port-speed)).
+    once. Raising it doesn't reliably work without a power cycle
+    ([Speed changes on a live device](#speed-changes-on-a-live-device)).
 - Controlling a hub has been checked only on macOS. See
     [Platform support](#platform-support) for Linux and Windows.
 
@@ -66,7 +67,7 @@ Verified facts come from two sources:
         behind the upstream USB 2 hub. The driver talked to it with only the upstream
         cable connected, so you don't need the separate control port.
     - The `[0-3]` and `[4-7]` hubs are internal. How their port positions map to the
-        driver's port numbers is **unknown**. Plugging one device into each port in turn
+        driver's port numbers is **unknown**. This is about the internal USB tree positions, not the case labels in Hazards. Plugging one device into each port in turn
         and reading the host's USB tree would settle it.
 
 ## Hazards
@@ -187,11 +188,14 @@ cover vendor `24ff`, with `el-devices setup install-rules`. The driver's permiss
 error points to that command and this section. Setup steps:
 [Fedora](../setup/fedora.md#acroname), [Ubuntu](../setup/ubuntu.md#acroname).
 
-Acroname's SDK download ships a rule of its own (**assumed**; the PyPI wheel doesn't
-include it). The rule checked on Fedora, 2026-10-23, was
-`SUBSYSTEM=="usb", ATTRS{idVendor}=="24ff", MODE="0666"` (**verified**). The shipped
-rule matches `ATTR`, not `ATTRS`, so it covers the hub's own USB devices but not the
-devices plugged into it. It hasn't been run with the hub yet.
+Two rules exist:
+
+- **The rule checked on Fedora, 2026-10-23:** `SUBSYSTEM=="usb", ATTRS{idVendor}=="24ff",
+    MODE="0666"` (**verified**: the hub listed with it). This page doesn't record whether it
+    is the package's own rule.
+- **Acroname's own rule**, in the SDK download but not the PyPI wheel (**assumed**). It
+    matches `ATTR`, not `ATTRS`, so it would cover the hub's own USB devices but not the
+    devices plugged into it (**assumed**). It hasn't been run with the hub.
 
 A missing rule hides the hub without an error. **Verified** on Fedora, 2026-10-23:
 without the rule, `el-devices hub list` printed "No USBHub3p hubs found." and gave no
@@ -261,7 +265,7 @@ of the `Hub` role.
 | `USB2` | Hi-Speed only | `setSuperSpeedDataDisable`, `setHiSpeedDataEnable` |
 | `DATA_OFF` | none; power only | `setSuperSpeedDataDisable`, `setHiSpeedDataDisable` |
 
-**Lowering the limit applies at once. Raising it to `USB3` needs a power cycle.**
+**Lowering the limit applies at once. Raising it to `USB3` doesn't reliably work without a power cycle.**
 Call `power_cycle(port)` after `set_port_speed(port, PortSpeed.USB3)`, or use
 `el-devices hub speed PORT usb3 --cycle`. Without `--cycle`, `el-devices hub speed`
 warns when the port's device is still at USB 2. For details, see

@@ -2,12 +2,13 @@
 
 Run this checklist for every new printer model, and for each new media size on a known
 model (a new tape width), before a consumer relies on it. Work through the steps in
-order.
+order. When a model has several widths, steps 4 to 6 don't depend on the width. Repeat
+steps 2, 3 and 7 for each width (the PT-1950/1960 page lists them that way).
 
 ## Before you start
 
 - **Know where results go.** Each step ends in something you record in the model's doc,
-  `docs/hardware/<model>.md` (a row in [README.md](../README.md)'s index). Mark each
+  `docs/hardware/<model>.md` (listed in [the printers index](../printers/index.md)). Mark each
   fact **verified**, **assumed** or **unknown** as the README describes, with the unit,
   media and date. If you can't run a step, record it as **unknown**, with what would
   settle it.
@@ -38,7 +39,9 @@ order.
    Then print `el-devices <printer> test` and check both edge lines are on the media.
 4. **Resolution along the media.** Print a ruler of known spacing (the calibration
    strip's 5 mm ticks) and measure it over at least 40 mm. Done when the measured pitch
-   matches `capabilities.resolution_dpi` to within 1 %.
+   matches `capabilities.resolution_dpi` to within 1 %. The PT-1950/1960 page records
+   5 mm ticks measuring 4.97 mm (0.6 %) and a match to a steel rule "well under 1 mm"
+   along the strip, with no percentage. Only the first figure shows it meets this step.
 5. **Cutting and leader.** Print one image, two images in one job, and two jobs, with
    each cut option the printer offers. Done when the doc records where each cut falls,
    the leader before a job and the margin after it, whether anything cuts between
@@ -50,4 +53,10 @@ order.
    without a timeout.
 7. **The hardware tests.** Run `pytest -m hardware` for the printer's contract with the
    media loaded. Done when every test passes, or each failure is explained in the doc
-   and filed as an issue.
+   and filed as an issue. For each skipped test, record why it skipped and what it
+   would need to run. Note partial coverage, such as a `media()` run on one media colour
+   only, in the doc as **unknown** for the rest.
+8. **Host access.** On each supported host, check that an ordinary user can open the
+   device: libusb installed, and on Linux a udev rule and any kernel driver that claims
+   it (for the PT-1950/1960, `usblp`). Done when the doc has a section for each host,
+   with what was run and what is assumed.

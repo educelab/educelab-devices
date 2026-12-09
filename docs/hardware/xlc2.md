@@ -137,9 +137,10 @@ in turn, and turn both off. The 940 nm array is invisible, so check it with a ca
 `--level` (default 0.25) and `--dwell` (default 2 s) set how bright and how long.
 
 With no `--port` or `--serial-number`, the tool finds the board by probing, which resets
-every board on an XLC2's USB bridge. Pass `--port` to skip probing, or `--serial-number`
-with a board's unit ID. `--set-id ID` stores a unit ID instead of lighting the board
-(firmware 2.1.0 or newer). Dated runs are in [Hardware runs](#hardware-runs).
+every board on an XLC2's USB bridge. Only `--port` skips probing. `--serial-number` takes
+a board's unit ID and still probes to find it. The two can't be combined. `--set-id ID`
+stores a unit ID instead of lighting the board (firmware 2.1.0 or newer), so it can't be
+combined with `--level` or `--dwell`. Dated runs are in [Hardware runs](#hardware-runs).
 
 ### Still owed
 
@@ -185,6 +186,9 @@ Issue #39 tracks these.
 
     Library 0.3.0 changed the timeout right after sending the handshake. It never found
     an XLC2 on Windows (see the [2026-11-02 run](#run-of-2026-11-02)).
+
+    The fixed timeout has been run on Windows only from the `fix/serial-fixed-timeout`
+    branch. No released version has been tried on Windows with an XLC2.
 
 ## Protocol (2.1.0)
 
@@ -385,8 +389,8 @@ Flashed 2.1.0 from the Arduino IDE (maintainer):
 `fix/serial-fixed-timeout` branch, which never changes the port's timeout.
 
 - `el-devices xlc`: found `XLC2 at COM4, firmware 2.0.0, hardware 1.0`, then set white
-    and 940 nm to 25% and turned all off, with no errors. On 0.3.0 the same check failed
-    with `DeviceNotFound` (see [Transport](#transport)).
+    and 940 nm to 25% and turned all off, with no errors. On library 0.3.0 the same check
+    failed with `DeviceNotFound` (see [Transport](#transport)).
 
 ### Run of 2026-10-29
 

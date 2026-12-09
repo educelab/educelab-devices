@@ -8,9 +8,10 @@ The board design (Carlos Barrios, RIT, schematic rev 1.1, 2021) and the original
 the firmware in [`firmware/misha/`](https://github.com/educelab/educelab-devices/blob/main/firmware/misha/README.md). The design is external, so
 units may differ in parts such as the USB-serial bridge. Record what each unit has.
 
-Board facts on this page come from the schematic and bill of materials in the lab's OneDrive
+Unless marked **verified** or **measured**, board facts on this page come from the
+schematic and bill of materials in the lab's OneDrive
 (EduceLab - General › FLEX › Photo Lab Outfitting › MISHA Spectral System), not from
-inspecting a board.
+inspecting a board. The marked ones come from at most three units.
 
 ## Start here
 
@@ -38,17 +39,19 @@ inspecting a board.
 - **Firmware versions**: `1.0.0` (from `usb-dslr-capture-demo`) and `2.0.0` (this
   repository). The driver needs 2.0.0 or newer. See the
   [version history](https://github.com/educelab/educelab-devices/blob/main/firmware/misha/README.md#version-history).
-  **Verified**: `MISHA-2108d7a8` and `MISHA-e6a00ad8` both report firmware 2.0.0,
+  **Verified**: `MISHA_2108d7a8` and `MISHA_e6a00ad8` both report firmware 2.0.0,
   hardware 1.1 (2026-10-20). So does `MISHA_5d5bbef1` (2026-11-23).
 - **USB-serial bridge**: Silicon Labs CP2102N, VID:PID `10C4:EA60`, with a factory
   unique 128-bit serial number. **Verified** on three units:
-    - `MISHA-e6a00ad8` and `MISHA-2108d7a8`, 2026-10-13. One had factory serial
+    - `MISHA_e6a00ad8` and `MISHA_2108d7a8`, 2026-10-13. One had factory serial
       `c6f2674f…`.
     - `MISHA_5d5bbef1`, 2026-11-23, factory serial `d840451d…`.
 
   Units come from an external design, so check each new one.
 
 ### What the firmware drives
+
+This section is from the schematic; units may differ.
 
 - **Two boards per panel**: the main board carries an Arduino Nano module (ATmega328P,
   16 MHz). The second board is the same PCB without the Nano. A cable joins them and
@@ -68,8 +71,8 @@ inspecting a board.
 - **One band at a time**: all bands share the one brightness line. Each lit band draws
   about 1 A from the panel's 9 V, 4 A supply.
     - `MishaLight` declares this as `concurrency = ChannelConcurrency.EXCLUSIVE`.
-    - It stays true for the planned IR1050 variant, which drives several LED groups
-      from one channel.
+    - It is expected to stay true for the planned IR1050 variant, which drives several
+      LED groups from one channel. That variant isn't built or checked yet.
     - Setting a band to 0% doesn't turn off the lit one. So the driver sends any level
       above 0 as at least 1%.
 
@@ -127,12 +130,15 @@ description. **Verified** 2026-11-23.
 - **UV bands.** 365, 385, and 395 nm are ultraviolet. `close()` turns everything off,
   but a crashed program can leave a band lit. The board keeps its state until it's told
   otherwise or reset.
-- **Locking the bridge's configuration** in Xpress Configurator is permanent. See [Naming a panel](#naming-a-panel).
+- **Locking the bridge's configuration** in Xpress Configurator is permanent (see
+  [Naming a panel](#naming-a-panel)).
 
 ## Manual check
 
 `el-devices misha` identifies the panel, steps through every band, and turns everything
-off.
+off. It checks that the panel reports each level it set, and exits 1 on a mismatch.
+`--level` (default 0.25) and `--dwell` (default 1 s) set how bright and how long. With no
+`--port` or `--serial-number`, it uses the one named panel attached.
 
 The hardware tests run with `pytest -m hardware tests/test_misha_hardware.py`. They use
 the one attached panel, or the one named in `MISHA_SERIAL_NUMBER`, and light bands at
@@ -162,11 +168,10 @@ character, taking it for an ID Windows made up. The port then reports an empty s
 
 - **Verified** 2026-11-23: a panel named with a hyphen wasn't found on Windows. Renamed
   with an underscore, it was.
-- The first two panels were named `MISHA-e6a00ad8` and `MISHA-2108d7a8`, and records on
-  this page use those names. Rename them to `MISHA_e6a00ad8` and `MISHA_2108d7a8`.
+- The first two panels are named `MISHA_e6a00ad8` and `MISHA_2108d7a8`.
 
-To write the name (**verified** on `MISHA-e6a00ad8` and `MISHA-2108d7a8`, 2026-10-13,
-including rewriting `MISHA-2108d7a8`'s product string after it was first programmed):
+To write the name (**verified** on `MISHA_e6a00ad8` and `MISHA_2108d7a8`, 2026-10-13,
+including rewriting `MISHA_2108d7a8`'s product string after it was first programmed):
 
 1. Install **Simplicity Studio 5**. Studio 6 doesn't support CP210x devices or Xpress
    Configurator (Silicon Labs community answer, 2026-10-13).
@@ -266,7 +271,7 @@ spread at 100%. With 10 frames, differences under about 1% are within noise.
 
 Opening a panel therefore takes about 2 seconds.
 
-**Measured** 2026-10-14 on `MISHA-e6a00ad8`, firmware 2.0.0, from macOS. A probe opened
+**Measured** 2026-10-14 on `MISHA_e6a00ad8`, firmware 2.0.0, from macOS. A probe opened
 the port, waited a set delay, and sent `ID` once. It did this three times for each delay,
 in 50 ms steps.
 
@@ -296,7 +301,7 @@ in 50 ms steps.
 Firmware 2.0.0 follows [ADR 0004](../adr/0004-lab-firmware-acknowledges-every-command.md).
 Every command gets exactly one reply line, and a rejected command changes nothing.
 
-**Verified** on `MISHA-2108d7a8` and `MISHA-e6a00ad8`, firmware 2.0.0, 2026-10-20, by
+**Verified** on `MISHA_2108d7a8` and `MISHA_e6a00ad8`, firmware 2.0.0, 2026-10-20, by
 the hardware tests (see [Last run](#last-run)). Each of these left the lit band as it
 was:
 
@@ -332,7 +337,7 @@ unknown wavelength silently turned everything off. The driver refuses it.
 
 - Whether units beyond the three checked use the CP2102N, and what else they might use.
   Check each new unit's USB IDs.
-- Boot time on units other than `MISHA-e6a00ad8`. `MISHA-2108d7a8` opened every time
+- Boot time on units other than `MISHA_e6a00ad8`. `MISHA_2108d7a8` opened every time
   with the 2 s settle (2026-10-20) but wasn't timed. The probe described under
   [Timing](#timing) would settle it.
 - The exact PWM frequency and current ramp time. An oscilloscope on D3 and on one
@@ -347,10 +352,10 @@ unknown wavelength silently turned everything off. The driver refuses it.
 ### Last run
 
 **2026-10-20**, macOS (Apple Silicon), Python 3.14. Two panels, both firmware 2.0.0,
-hardware 1.1: `MISHA-2108d7a8` and `MISHA-e6a00ad8`. Raw logs: `misha-1-check.log`,
+hardware 1.1: `MISHA_2108d7a8` and `MISHA_e6a00ad8`. Raw logs: `misha-1-check.log`,
 `misha-2-tests*.log`.
 
-- `el-devices misha` on `MISHA-2108d7a8` (`/dev/cu.usbserial-MISHA_2108d7a8`): nothing
+- `el-devices misha` on `MISHA_2108d7a8` (`/dev/cu.usbserial-MISHA_2108d7a8`): nothing
   lit when opened, every band from 365 to 940 nm acknowledged at 25%, nothing lit after
   all off.
 - Hardware tests: 25 of 25 passed on each panel, about 23 s per run. They cover:

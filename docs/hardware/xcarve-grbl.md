@@ -51,7 +51,7 @@ PID `6001` and a serial number containing `XCONTROLLER` anywhere, ignoring case,
 `pgs-scan` does. That every X-Controller's serial number contains it is **assumed** from
 `pgs-scan`. Check each new unit.
 
-- **Firmware**: `Grbl 1.1g`, from the banner `pgs-scan` expects. The driver reports the
+- **Firmware**: `Grbl 1.1g`, from the banner (verified on one unit, 2026-10-29; `pgs-scan` expects the same). The driver reports the
     version the banner gives.
 
 **On Linux, add your user to the serial group.** The kernel's `ftdi_sio` driver handles
@@ -61,8 +61,9 @@ the FT232R. The port (`/dev/ttyUSB<n>`) belongs to `root` and the `dialout` grou
 On Ubuntu, `brltty` may claim `0403:6001` as a braille display. The port then disappears
 right after it appears.
 
-This is **assumed** for the X-Controller. The same group setup is **verified** for the
-MISHA panels (`misha.md`), 2026-11-23. Setup steps: [Fedora](../setup/fedora.md#machine-prep),
+The `ftdi_sio` group setup and the `brltty` problem are **assumed** for the
+X-Controller. The same group setup is **verified** for the MISHA panels
+([MISHA](misha.md#how-a-panel-shows-up-on-the-host)), 2026-11-23. Setup steps: [Fedora](../setup/fedora.md#machine-prep),
 [Ubuntu](../setup/ubuntu.md#machine-prep).
 
 ## Hazards
@@ -88,16 +89,27 @@ MISHA panels (`misha.md`), 2026-11-23. Setup steps: [Fedora](../setup/fedora.md#
 
 Run `el-devices xcarve ACTION`, where `ACTION` is one of:
 
-- `status`: prints the firmware version, maximum rates and position. Nothing moves.
+- `status`: prints the firmware version, the speed (`speed X mm/s, at most Y mm/s`) and
+    the position. Nothing moves.
 - `home`: homes every axis.
-- `move --x MM --y MM --z MM`: homes, then moves to a machine position. Axes you leave out stay where homing left them.
+- `move --x MM --y MM --z MM`: homes, then moves to a machine position. Axes you leave
+    out stay where homing left them.
 - `check`: homes, then moves each axis 10 mm toward the middle of its range and back.
 
-Opening the port resets the controller, so every action that moves homes first. Press Ctrl-C to stop the machine.
-Use `--port` or `--serial-number` to pick a controller; with neither, the tool uses the one attached.
-`--speed` sets the move speed in mm/s (default 10), `--distance` sets the `check` distance in mm, and `--x-limits`, `--y-limits` and `--z-limits` override the limits.
+Opening the port resets the controller, so every action that moves homes first. Press
+Ctrl-C to stop the machine.
 
-To read `check`, look at the line printed for each move, such as `x to -689: ok`. Each move should say `ok`, meaning the axis arrived within 0.05 mm of its target.
+Use `--port` or `--serial-number` to pick a controller; with neither, the tool uses the
+one attached. `--speed` sets the move speed in mm/s (default 10), and `--x-limits`,
+`--y-limits` and `--z-limits` override the limits. These options go before the action.
+`--distance` sets the `check` distance in mm and goes after `check`. For example:
+
+```shell
+el-devices xcarve --port /dev/cu.usbserial-21320 check --distance 5
+```
+
+To read `check`, look at the line printed for each move, such as `x to -689: ok`. Each
+move should say `ok`, meaning the axis arrived within 0.05 mm of its target.
 A line that says `reached N` gives the position the axis stopped at instead, and the command exits with status 1.
 
 Dated runs are in [Hardware runs](#hardware-runs).
@@ -129,29 +141,28 @@ forever for the stage to reach the unclamped target.)
     with a `GrblAlarm`. It also raises in any move in progress. `home()` recovers.
 - **A lost connection** reaches listeners as `Disconnected`. Later calls raise
     `NotConnected` until you close and reopen the stage.
-
 - **`$H` is answered `ok` even when homing ends in an alarm** (**verified**: after
     `ALARM:8`, 2026-10-29). The driver treats an alarm during a line as that line
     failing, whatever the reply.
 - **Replies are matched by counting.** GRBL answers each line once, in order.
-- When the driver gives up waiting for a line (a timeout, an alarm or `stop()`), it drops
-    that line's reply when it comes. The reply isn't taken for the next line's.
-- A reset cancels replies still owed, and so does reopening.
-- Before this, the late `ok` to a failed `$H` made the next `home()` return at once as if
-    homed.
-
+    - When the driver gives up waiting for a line (a timeout, an alarm or `stop()`), it
+        drops that line's reply when it comes. The reply isn't taken for the next line's.
+        Otherwise the late `ok` to a failed `$H` would make the next `home()` return at
+        once, as if homed.
+    - A reset cancels replies still owed, and so does reopening.
 - **Jog-cancel only cancels a jog GRBL has already read.** GRBL acts on real-time bytes
     as they arrive but reads lines later. A cancel right behind a `$J=` line can arrive
     first and do nothing.
-- The driver doesn't send a motion line once `stop()` has been called. If `stop()` came
-    while the driver waited for a jog's `ok`, it repeats the cancel after that `ok`.
-- A soft reset has no such gap: GRBL discards unread lines when it resets.
+    - The driver doesn't send a motion line once `stop()` has been called. If `stop()`
+        came while the driver waited for a jog's `ok`, it repeats the cancel after that
+        `ok`.
+    - A soft reset has no such gap: GRBL discards unread lines when it resets.
 - **A cancelled jog decelerates, and GRBL drops jogs sent meanwhile.** It answers them
     `ok`, then flushes its planner when the cancel completes.
-- Before a move, jog or homing, the driver waits for the state to leave `Jog`. During a
-    `jog()` it raises `DeviceBusy` instead, until `stop()`.
-- **Verified** that the state stays `Jog` after a cancel (2026-10-29). The dropped jog
-    itself comes from GRBL's jogging docs and planner code.
+    - Before a move, jog or homing, the driver waits for the state to leave `Jog`. During
+        a `jog()` it raises `DeviceBusy` instead, until `stop()`.
+    - **Verified** that the state stays `Jog` after a cancel (2026-10-29). The dropped
+        jog itself comes from GRBL's jogging docs and planner code.
 
 A stuck switch shows as its letter in the status report's `Pn:` field while nothing is
 moving (for example `Pn:Z`). With hard limits on, every jog then raises `ALARM:1` as soon
@@ -262,7 +273,7 @@ a controller set to report it would make every move time out. The reports also c
     failed to clear the limit switch).
     - The **Z limit switch had broken** and read as triggered (`Pn:Z`) from then on.
     - The test fixture homed again for each test, and the driver took the late `ok` to the
-        failed `$H` as the next one's reply. Both are fixed.
+        failed `$H` as the next one's reply. The driver now drops that late reply.
     - The other motion tests failed with `error:8` (not idle) and moved nothing.
 - Recovery: with hard limits on, an unlocked jog alarmed at once (`ALARM:1`).
     - With the switch unplugged, `Pn:Z` cleared. Z was unlocked with `$X` and jogged down

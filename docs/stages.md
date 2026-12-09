@@ -49,7 +49,7 @@ counting past 360, at the cost of losing the count on a reconnect or power cycle
 
 | Stage | Class | Hardware notes |
 |---|---|---|
-| Foldio360 turntable (Bluetooth) | `Foldio360`, from `educelab.devices.stages` | [Foldio360](hardware/foldio360.md) |
-| X-Carve gantry (GRBL) | `XCarve`, from `educelab.devices.stages` | [X-Carve](hardware/xcarve-grbl.md) |
+| Foldio360 turntable (Bluetooth) | [`Foldio360`](reference/stages.md#educelab.devices.stages.Foldio360), from `educelab.devices.stages` | [Foldio360](hardware/foldio360.md) |
+| X-Carve gantry (GRBL) | [`XCarve`](reference/stages.md#educelab.devices.stages.XCarve), from `educelab.devices.stages` | [X-Carve](hardware/xcarve-grbl.md) |
 
 The [API reference](reference/stages.md) has every method.

@@ -36,8 +36,8 @@ Setting an unlit channel to 0 changes nothing. Nothing raises either way, so che
 
 | Light | Class | Hardware notes |
 |---|---|---|
-| MISHA LED panels | `MishaLight`, from `educelab.devices.lights.misha` | [MISHA](hardware/misha.md) |
-| XLC2 light controller | `XLC2`, from `educelab.devices.lights.xlc` | [XLC2](hardware/xlc2.md) |
-| Foldio360's halo | `Foldio360.halo`, the turntable's light | [Foldio360](hardware/foldio360.md) |
+| MISHA LED panels | [`MishaLight`](reference/lights.md#educelab.devices.lights.misha.MishaLight), from `educelab.devices.lights.misha` | [MISHA](hardware/misha.md) |
+| XLC2 light controller | [`XLC2`](reference/lights.md#educelab.devices.lights.xlc.XLC2), from `educelab.devices.lights.xlc` | [XLC2](hardware/xlc2.md) |
+| Foldio360's halo | [`Foldio360.halo`](reference/stages.md#educelab.devices.stages.Foldio360.halo), the turntable's light | [Foldio360](hardware/foldio360.md) |
 
 Both serial lights open by port or by `serial_number=`, and `el-devices discover` lists them. The [API reference](reference/lights.md) has every method.

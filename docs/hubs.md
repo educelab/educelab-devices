@@ -21,6 +21,6 @@ with SimulatedHub() as hub:
 
 | Hub | Class | Hardware notes |
 |---|---|---|
-| Acroname USBHub3p | `AcronameHub`, from `educelab.devices.hubs` | [Acroname USBHub3p](hardware/acroname-usbhub3p.md) |
+| Acroname USBHub3p | [`AcronameHub`](reference/hubs.md#educelab.devices.hubs.AcronameHub), from `educelab.devices.hubs` | [Acroname USBHub3p](hardware/acroname-usbhub3p.md) |
 
 The [API reference](reference/hubs.md) has every method.

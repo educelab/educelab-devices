@@ -29,23 +29,30 @@ leave both versions for the reader to reconcile.
 
 ## What a hardware doc covers
 
-Use the headings that apply:
+Use the headings that apply, in this order:
 
-1. **Identity**: model, vendor, firmware versions seen, how to read the version, and
+1. **Start here**: what to expect and what to do first, as pointers to the sections below.
+2. **Where the facts come from**: the sources and units behind the page, when that isn't obvious.
+3. **Identity**: model, vendor, firmware versions seen, how to read the version, and
    how the device shows up on the host (USB IDs, serial port names, BLE advertisement).
-2. **Transport**: connection parameters (baud rate, BLE services, SDK version) and how
-   to find the device.
-3. **Protocol**: commands and responses, the framing, and what an error looks like.
-   For lab firmware, this follows ADR 0004 (one `OK` or `ERR <reason>` line per
-   command).
-4. **Timing**: how long operations take, settle delays, and the timeouts the driver uses
-   and why.
-5. **State and recovery**: what survives a power cycle or reconnect, failure modes seen,
-   and how to recover from each.
-6. **Hazards**: anything that can damage hardware, lose data, or silently give a wrong
+4. **Hazards**: anything that can damage hardware, lose data, or silently give a wrong
    answer.
-7. **Manual check**: the `el-devices` subcommand for this device and the results of the
-   last run on real hardware (date, firmware, unit, anything surprising).
+5. **Manual check**: the `el-devices` subcommand for this device and what to look for.
+6. **Behavior sections**: whatever the model needs, such as geometry, settings or driver
+   behavior.
+7. **State and recovery**: what survives a power cycle or reconnect, failure modes seen,
+   and how to recover from each.
+8. **Timing**: how long operations take, settle delays, and the timeouts the driver uses
+   and why.
+9. **Transport**: connection parameters (baud rate, BLE services, SDK version) and how
+   to find the device.
+10. **Protocol**: commands and responses, the framing, and what an error looks like.
+    For lab firmware, this follows ADR 0004 (one `OK` or `ERR <reason>` line per
+    command).
+11. **Unknowns**: open questions that matter to a driver, each with what would settle it.
+12. **Hardware runs**: dated logs of runs on real hardware (date, firmware, unit,
+    anything surprising). Run logs go here, not in the sections above.
+13. **History and logs**: capture provenance, version history and similar records, last.
 
 Constants in driver code that encode hardware behavior (a timeout, a settle delay, a
 magic byte) link to the section here that justifies them.

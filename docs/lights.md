@@ -24,9 +24,8 @@ The calls in the example:
 
 ## Levels
 
-`level(id)` and `color(id)` report the hardware's levels when the driver can read them.
-Otherwise they report the last value you set since `open()`, or `None` if you haven't set one.
-`open()` doesn't change the lights, so reconnecting mid-session leaves them as they were.
+`level(id)` and `color(id)` return `None` until you set the channel. After that they report the last value you set since `open()`, or the hardware's own reading if the driver can read it.
+Opening a light may switch its channels off: the MISHA and XLC2 both do, and the simulated light starts with everything off. Reconnecting mid-session can therefore darken the lights, so set your levels again after `open()`. The hardware doc for each light says what its driver does.
 
 ## Lighting channels together
 

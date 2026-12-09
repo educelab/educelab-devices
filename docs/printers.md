@@ -30,8 +30,9 @@ and every image in a batch is the same kind:
 | `GRAYSCALE` | 2-D `uint8`; 0 is black, 255 is no ink |
 | `COLOR` | `uint8` of shape `(rows, columns, 3)`, RGB |
 
-Rows run across the media and columns along it. Hold a label so the print reads left to
-right: row 0 is at the top, and column 0 printed first. Row 0 is the top of the
+Rows run across the media and columns along it: `shape[0]` is the height across the
+media, up to `printable_height`, and `shape[1]` is the length along it. Hold a label so
+the print reads left to right: row 0 is at the top, and column 0 prints first. Row 0 is the top of the
 printable area, not of the media, so an image shorter than `media().printable_height`
 sits at the top. Read `media()` before you lay out a label. It reads the printer
 on each call, so it follows a swapped cassette, and it's `None` with nothing loaded.

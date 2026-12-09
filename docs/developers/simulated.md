@@ -7,19 +7,21 @@ in `printers`. Use them to write and test code away from a rig.
 
 They behave like real devices: moves take time and can be stopped, captures take the
 exposure time, and focus drives hit limits. They pass the same contract tests
-(`tests/contracts/`) as the real drivers, so code that works against a simulation should
-work against the hardware.
+(`tests/contracts/`) as the real drivers, which cover the behavior every device shares.
+They don't reproduce a model's quirks, timings or firmware faults; those are in the
+[hardware docs](../hardware/README.md).
 
 To check an install, run `el-devices simulate`. It exercises each simulated device with a
 few operations.
 
 ## Simulated cameras
 
-- `SimulatedCamera(color=True)` acts like a color camera with a `BayerRG` mosaic. It also
-  offers `RGB8`, `BayerRG8` and `BayerRG16`, starts in `RGB8`, and offers
-  `balance_ratio_red` and `balance_ratio_blue`, which tint its frames. With `auto=True` it
-  also offers `BalanceWhiteAuto`, starting at `Continuous`, which evens its tint out. (A
-  real color camera may open in a Bayer format: the CM3-U3-31S4C does.)
+- `SimulatedCamera` offers the pixel formats `Mono8` and `Mono16` and starts in `Mono8`.
+- `SimulatedCamera(color=True)` acts like a color camera with a `BayerRG` mosaic. It adds
+  `RGB8`, `BayerRG8` and `BayerRG16`, and starts in `RGB8`. Its `balance_ratio_red` and
+  `balance_ratio_blue` settings tint its frames. With `auto=True` it also offers
+  `BalanceWhiteAuto`, starting at `Continuous`, which evens the tint out. A real color
+  camera may open in a Bayer format; the CM3-U3-31S4C does.
 - `SimulatedCamera(auto=True)` offers `ExposureAuto` and `GainAuto` (`Off` or
   `Continuous`) under their GenICam names, starting at `Continuous`. While one is on,
   `exposure_time` or `gain` is read-only and changes a little from frame to frame, as the

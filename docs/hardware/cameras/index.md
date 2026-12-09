@@ -2,7 +2,7 @@
 
 This section holds what the lab knows about each camera model it owns. To use cameras through the API, see [Cameras](../../cameras/index.md).
 
-Find your camera in the table, then read its page before you rely on it. Each page says what is **verified**, **assumed** or **unknown** about the model, and what to check first.
+Find your camera in the table, then read its page before you rely on it. Each page says what is **verified**, **assumed** or **unknown** about the model ([what those mean](../README.md#how-sure-we-are)), and what to check first.
 
 | Model | Class | Notes |
 |---|---|---|

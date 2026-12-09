@@ -45,9 +45,10 @@ current connection.
 
 `move_to()` is absolute. On a wrapping axis, 720° is the same position as 0°, so
 `move_to({"theta": 720})` from 0 doesn't move, and repeating any `move_to()` does nothing.
-Whole turns are relative moves: `move_by({"theta": 720})` turns twice. If you want
-positions that count turns, use a rotary axis that doesn't wrap. Its position keeps
-counting past 360, but the count is lost on a reconnect or power cycle.
+Whole turns are relative moves: `move_by({"theta": 720})` turns twice. To count turns
+instead, declare the axis without wrapping, for example
+`SimulatedStage(axes=(Axis("theta", AxisKind.ROTARY),))`. Its position then keeps
+counting past 360.
 
 ## Supported stages
 

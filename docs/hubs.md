@@ -29,9 +29,10 @@ That default is a convention, not a measured hardware requirement. Raise it for 
 
 ## Ports
 
-A port is a number from `ports`. A number the hub doesn't have raises `KeyError`, and so does a float or a `bool` that equals a port number.
+A port is a number from `ports`. The Acroname hub's [hardware doc](hardware/acroname-usbhub3p.md) says what is known about how port numbers map to the physical ports.
+
+A number the hub doesn't have raises `KeyError`, and so does a float or a `bool` that equals a port number.
 A negative or non-finite `off_time` raises `ValueError`.
-The Acroname hub's [hardware doc](hardware/acroname-usbhub3p.md) says what is known about how port numbers map to the physical ports.
 
 ## Supported hubs
 

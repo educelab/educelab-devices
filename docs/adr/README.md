@@ -1,6 +1,6 @@
 # ADRs
 
-Architecture decision records: the design decisions behind the API. Each says what was decided, why, and what follows from it.
+Architecture decision records (ADRs) are the design decisions behind the API. Each says what was decided, why, and what follows from it. Read the ones for the area you're changing before you change it.
 
 | ADR | Decision |
 |---|---|

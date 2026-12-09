@@ -1,8 +1,8 @@
 # Writing hardware notes
 
-Everything the lab learns about a piece of hardware goes in its notes: one file per model in `docs/hardware/`, named `<model>.md` in lowercase (e.g. `foldio360.md`, `misha.md`). They're written to be implemented against, so a driver change isn't done until its notes reflect what the change taught us.
+Everything the lab learns about a piece of hardware goes in its notes: one file per model in `docs/hardware/`, named `<model>.md` in lowercase (e.g. `foldio360.md`, `misha.md`). Developers write drivers against them, so a driver change isn't done until its notes reflect what the change taught us.
 
-When you add a model's notes, add a row for it to its category's page (`docs/hardware/cameras/index.md` and so on) and an entry to `mkdocs.yml`'s `nav`. Before a rig relies on a new model, run its category's onboarding checklist.
+When you add a model's notes, add a row for it to its category's page (`docs/hardware/cameras/index.md` and so on) and an entry to the `nav` in `mkdocs.yml`. Before a rig relies on a new model, run its category's onboarding checklist in `docs/hardware/onboarding/`.
 
 ## How sure we are
 
@@ -14,10 +14,10 @@ Mark every non-obvious fact with how we know it:
   code, or extrapolated from a related measurement. Say where it came from.
 - **unknown**: an open question that matters to a driver. Say what would settle it.
 
-Drivers should treat **assumed** and **unknown** behavior as hazards: validate
-defensively, use loose timeouts, and say so in a comment that links back here.
+Drivers treat **assumed** and **unknown** behavior as hazards: validate defensively, use
+loose timeouts, and say so in a comment that links back here.
 
-## Generalising
+## Generalizing
 
 Don't record one unit's or one session's measurements as properties of the model. A
 timing measured on one turntable, or a quirk seen on one firmware version, is a fact

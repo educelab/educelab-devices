@@ -123,3 +123,6 @@ nav:
       - Stages: reference/stages.md
       - Hubs: reference/hubs.md
       - Printers: reference/printers.md
+
+exclude_docs: |
+  evidence/

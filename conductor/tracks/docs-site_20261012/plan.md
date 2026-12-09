@@ -18,13 +18,13 @@ First the setup steps scattered through the docs are collected into one inventor
   - Then check that a FLIR camera, the Acroname hub and the PT-1950 open without root.
   - Check that `cat /sys/module/usbcore/parameters/usbfs_memory_mb` reads 1000, and still does after a reboot (the `tmpfiles.d` line).
   - Record `modinfo usbcore` (built in, or a module?) and `udevadm verify /etc/udev/rules.d/70-educelab-devices.rules`.
-- **Task 7.4, approve this wording** (draft, not yet in `CLAUDE.md` or `workflow.md`):
+- **Task 7.4, wording approved 2026-12-09 and added to `CLAUDE.md` and `workflow.md`** (kept here for reference):
   - `CLAUDE.md`, a new bullet after "Setup guides":
     > **Docs site:** Update the docs site once the work is done, as the last step before a track or PR closes, rather than while it's under way. Review what the change touched: the setup guides and their matrix, `docs/basics.md` and the device pages, the hardware docs, `docs/reference/` for new public classes or modules, and `mkdocs.yml`'s `nav` for new pages. Then run `zensical build --strict`.
     > **Knowledge vs evidence.** Device pages (`docs/hardware/<model>.md`) state what we know about a device: identity, hazards, behavior, limits, settings, unknowns. State each fact once, keep its evidence label (verified, assumed, unknown) on the claim it qualifies, and link to other pages instead of repeating it. Logs, traces, per-run results and exploratory notes that support a claim go in `docs/evidence/<model>.md`, which is excluded from the published site (`exclude_docs` in `mkdocs.yml`). Date each result with its setup, since throughput and timing depend on link speed, camera and on-camera settings. A new result that differs from a recorded one is added to the evidence page with its conditions, and the device page changes only if the settled fact does. Indent nested lists four spaces and put a blank line before every list and code block.
   - `conductor/workflow.md`, a new step at the end of "Branches and pull requests":
     > Before the track's PR is opened, and again before it merges, review the docs site as `CLAUDE.md` ("Docs site") describes.
-- **Follow-up track, evidence split:** move run logs, traces and exploratory results out of the ten hardware pages into `docs/evidence/<model>.md`, excluded from the build, and leave the settled facts with links. File it as a GitHub issue. Link it to #75 (long pages) and note it makes the conflicting-figure questions (e.g. 190.9 vs 180.864 MB/s) moot on the site.
+- **Follow-up track, evidence split:** move run logs, traces and exploratory results out of the ten hardware pages into `docs/evidence/<model>/YYYY-MM-DD-topic.md` (one file per run, append-only), excluded from the build, and leave the settled facts with links. File it as a GitHub issue. Link it to #75 (long pages) and note it makes the conflicting-figure questions (e.g. 190.9 vs 180.864 MB/s) moot on the site.
 - **Phase 4:** review the guides (`docs/setup/`), and the hardware docs' moved sections.
 - **Phase 6:** review the site with `zensical serve`.
 - **Task 7.2:** enable GitHub Pages with the Actions source (Settings > Pages). The README link is dead until then.
@@ -196,7 +196,7 @@ The maintainer handed the walkthroughs to a student (2026-12-09), so they don't 
 - [ ] Task 7.2: The maintainer enables GitHub Pages with the Actions source.
 - [x] Task 7.3: Link the site from `README.md`, and document the docs commands in `CLAUDE.md`.
   - The README link stays dead until Pages is enabled (Task 7.2).
-- [ ] Task 7.4: Add the agent rule to `CLAUDE.md` and to the track lifecycle in `conductor/workflow.md`: once the work is done, review the docs site for updates as the last step before a track or PR closes. Don't keep the site in step during the work. Get the wording approved first.
+- [x] Task 7.4: Add the agent rule to `CLAUDE.md` and to the track lifecycle in `conductor/workflow.md`: once the work is done, review the docs site for updates as the last step before a track or PR closes. Don't keep the site in step during the work. Get the wording approved first.
 
 ### Verification
 

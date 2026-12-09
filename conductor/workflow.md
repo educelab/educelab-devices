@@ -33,6 +33,7 @@ Tests that need real hardware are marked `@pytest.mark.hardware`. They are writt
 - Track work happens on a branch named for the track and lands on `main` as **at most one PR per track**, squash-merged.
 - **Never open a PR per task or phase**, and don't open a PR without the maintainer asking.
 - Small doc, glossary, or config fixes outside a track commit directly to `main`.
+- Before the track's PR is opened, and again before it merges, review the docs site as `CLAUDE.md` ("Docs site") describes.
 
 ## Phase completion
 

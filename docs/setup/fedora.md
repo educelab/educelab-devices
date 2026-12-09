@@ -13,6 +13,8 @@ This page covers Fedora Workstation on x86_64, and Fedora Asahi Remix on Apple S
     sudo dnf install python3.12 python3.12-devel
     ```
 
+    Fedora 45's default is Python 3.15. The `gentl` extra (and so `[all]`) can't install there, because genicam has no wheels beyond 3.14. Use an older Python for any venv that needs it. The other backends haven't been tried on 3.15.
+
 2. Make a virtual environment and install the package with the extras you need ([extras](index.md#extras)):
 
     ```bash
@@ -139,7 +141,7 @@ Devices: IDS cameras, through IDS peak's producer. FLIR's Linux producer comes w
 
 ### Install
 
-1. Install the `gentl` extra: `pip install "educelab-devices[gentl]"`. genicam has wheels for Python 3.11–3.14, on x86_64 and arm64.
+1. Install the `gentl` extra: `pip install "educelab-devices[gentl]"`. genicam has wheels for Python 3.11–3.14, on x86_64 and arm64, so make the venv with one of those (see [Before you start](#before-you-start)).
 2. Download the IDS peak archive (`ids-peak_<version>_<arch>.tgz`) from IDS's site and extract it under `/opt`. IDS doesn't package for Fedora, but the archive ran on Fedora Asahi.
 3. Point `GENICAM_GENTL64_PATH` at **`ids_u3vgentl.cti` itself**, not its folder:
 
@@ -163,6 +165,7 @@ el-devices genicam --backend gentl --frames 0
 
 | What you see | Cause | Fix |
 |---|---|---|
+| pip can't find a version of `genicam>=1.6` to install | The venv uses Python 3.15 or newer, which genicam has no wheels for (checked on PyPI, 2026-12-09) | Make the venv with Python 3.11–3.14 |
 | `opening failed with an exception on close` | IDS's proxy producer is on the path too | Install, step 3 |
 | `ListenFailed with 'Input/Output Error'`, then timeouts | USB 2 link: IDS's uEye XCP cameras need USB 3 | Use a USB 3 port and cable |
 

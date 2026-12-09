@@ -23,10 +23,11 @@ with SimulatedStage() as stage:
 
 ## Where to go
 
+- **[Get started](get-started.md):** a ten-minute tutorial with simulated devices, then the basics every device shares.
 - **[Setup](setup/index.md):** get a machine ready for each backend, on macOS, Fedora, Ubuntu or Windows. Start here on a new rig.
-- **[Guide](guide.md):** how every device behaves: lifecycle, threading, errors, events, cameras, preview.
-- **[Hardware](hardware/README.md):** everything the lab knows about each model: protocols, timings, quirks and what went wrong.
-- **[Decisions](adr/0001-framework-free-blocking-device-apis.md):** the design decisions behind the API, as ADRs.
+- **[Cameras](cameras/index.md), [Lights](lights.md), [Stages](stages.md), [Hubs](hubs.md), [Printers](printers.md):** using each kind of device, from a first example to the details.
+- **[Hardware](hardware/README.md):** everything the lab knows about each model, by category: protocols, timings, quirks and what went wrong.
+- **[Developers](developers/index.md):** simulated devices, writing a driver, and the ADRs behind the design.
 - **[API reference](reference/index.md):** every public class and function, from the docstrings.
 
 The source is on [GitHub](https://github.com/educelab/educelab-devices) under AGPL-3.0-or-later.

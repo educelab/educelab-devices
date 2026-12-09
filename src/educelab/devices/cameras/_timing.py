@@ -1,5 +1,5 @@
 """The GenICam core's timing: the exposure and frame rate the caller asked for,
-held against what the camera does to them (docs/exposure.md).
+held against what the camera does to them (docs/cameras/exposure.md).
 
 The camera can cut an exposure silently when anything that sets its frame
 period changes: the pixel format, the image size, the throughput limit, the

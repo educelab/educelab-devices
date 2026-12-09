@@ -334,7 +334,7 @@ exposure checked by signal, 2026-11-23; the CM3-U3-31S4C agrees except where not
 - **No range is stale.** Each write moved every dependent range at once; a restart
   after it moved nothing.
 - **The driver holds the exposure and `frame_rate`** on the CM3s (cm3-exposure_20261120;
-  [exposure.md](../exposure.md)). Verified through Aravis on five CM3-U3-50S5Ms by the
+  [exposure.md](../cameras/exposure.md)). Verified through Aravis on five CM3-U3-50S5Ms by the
   timing contract and a hands-on preview check (2026-11-24 to 2026-12-03), and on the
   31S4C by the timing contract in `Mono16` and `RGB8` (2026-12-08, #53). It turns `AcquisitionFrameRateAuto` `Off` and sets
   `AcquisitionFrameRate` itself: for `frame_rate = AUTO`, the fastest rate the
@@ -532,7 +532,7 @@ the name of a Bayer format the camera offers, and it's `None` on a mono sensor. 
 Bayer format and `None` in every other, Mono, RGB and YCbCr included. `OffsetX` and
 `OffsetY` step by 2, so a region of interest keeps the mosaic, but a preview that
 decimates or crops and strides on the host may not: the driver doesn't align those to
-it. Preview in `RGB8` or a YCbCr format for color ([preview.md](../preview.md#color-cameras-preview-in-rgb8-or-ycbcr)).
+it. Preview in `RGB8` or a YCbCr format for color ([preview.md](../cameras/preview.md#color-cameras-preview-in-rgb8-or-ycbcr)).
 
 **White balance.**
 

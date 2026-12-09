@@ -20,7 +20,7 @@ First the setup steps scattered through the docs are collected into one inventor
   - Record `modinfo usbcore` (built in, or a module?) and `udevadm verify /etc/udev/rules.d/70-educelab-devices.rules`.
 - **Task 7.4, approve this wording** (draft, not yet in `CLAUDE.md` or `workflow.md`):
   - `CLAUDE.md`, a new bullet after "Setup guides":
-    > **Docs site:** Update the docs site once the work is done, as the last step before a track or PR closes, rather than while it's under way. Review what the change touched: the setup guides and their matrix, `docs/guide.md`, the hardware docs, `docs/reference/` for new public classes or modules, and `mkdocs.yml`'s `nav` for new pages. Then run `zensical build --strict`.
+    > **Docs site:** Update the docs site once the work is done, as the last step before a track or PR closes, rather than while it's under way. Review what the change touched: the setup guides and their matrix, `docs/basics.md` and the device pages, the hardware docs, `docs/reference/` for new public classes or modules, and `mkdocs.yml`'s `nav` for new pages. Then run `zensical build --strict`.
   - `conductor/workflow.md`, a new step at the end of "Branches and pull requests":
     > Before the track's PR is opened, and again before it merges, review the docs site as `CLAUDE.md` ("Docs site") describes.
 - **Phase 4:** review the guides (`docs/setup/`), and the hardware docs' moved sections.
@@ -172,6 +172,12 @@ The maintainer handed the walkthroughs to a student (2026-12-09), so they don't 
   - Material for MkDocs reaches end of life on 2027-05-05, so the site builds with Zensical 0.1.6, its successor, instead (maintainer's call, 2026-12-08). Zensical reads `mkdocs.yml`; `zensical.toml` isn't needed yet. The maintainer picked the modern variant over classic after comparing them side by side. Checked: the API reference renders the same members, heading anchors are unchanged, and `--strict` exits 1 on a missing page or anchor.
 - [x] Task 6.3: Add API reference pages for each subpackage.
   - `docs/reference/`: each subpackage's `__all__`, plus the drivers it doesn't export (`SpinnakerCamera`, `GPhoto2Camera`, `MishaLight`, `XLC2`, `PTouchPrinter`).
+- [x] Task 6.5: Reorganize the site by device type (maintainer's request, 2026-12-09).
+  - Top level: Home, Setup, Get started (a tutorial, then Basics), Cameras, Lights, Stages, Hubs, Printers, Hardware, Developers, API reference.
+  - `docs/guide.md` is split: what every device shares went to `basics.md`, each role's details to its device page, simulated devices and writing a driver to `developers/`, and the roles table to the API reference. The camera pages moved into `docs/cameras/`, and the guide's preview section merged into `cameras/preview.md`.
+  - Hardware is by category, with an overview page each (`docs/hardware/cameras.md` and so on); model files stay where they are, since drivers' error messages link them. The rules for writing hardware notes moved to `developers/hardware-notes.md`.
+  - The ADRs are under Developers, with an index (`adr/README.md`).
+  - New text: the tutorial, each device page's opening and example, and the overview pages. Every example was run against the simulated devices.
 - [x] Task 6.4: Fix any strict-build warnings in the existing docs.
   - Links to files outside `docs/` (source, firmware) now go to GitHub. The strict build passes.
 

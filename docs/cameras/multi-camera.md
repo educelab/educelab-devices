@@ -10,14 +10,14 @@ Cameras on one hub share its upstream link, about 400 MB/s for USB 3 on the lab 
 free-running camera sends every frame whether or not anyone captures, so cap each
 camera's `throughput_limit` so the caps add up to about 400 MB/s per link: 80 MB/s each
 for five CM3-U3-50S5Ms. The measurements, and how far to go either way, are in
-[usb3-vision.md](hardware/usb3-vision.md#sharing-a-usb-link).
+[usb3-vision.md](../hardware/usb3-vision.md#sharing-a-usb-link).
 
 - **Set the limit after `pixel_format`.** A CM3 resets its limit to the new format's
   maximum on a format change.
 - **Set limits up front, or while exposures are short.** Lowering a CM3's limit silences
   it for up to about 40 frame periods: over a minute at a 2 s exposure and the minimum
   limit. A capture that times out in that time raises `DeviceTimeout` naming the write
-  ([spinnaker.md](hardware/spinnaker.md#hazards)).
+  ([spinnaker.md](../hardware/spinnaker.md#hazards)).
 - **The IDS doesn't fit an 80 MB/s share.** Its minimum is 108 MB/s, and at 280 MB/s or
   more beside a streaming camera its frames come in incomplete. Keep it at 240 MB/s or
   below.

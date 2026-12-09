@@ -13,5 +13,5 @@ Label layout is where consumers differ most: what goes on a sample label, at wha
 ## Consequences
 
 - Each consumer that prints labels carries its own layout code, or a shared layout package outside this one.
-- `docs/guide.md` documents the image kinds and their layout, and lists image conversion under what the library deliberately doesn't do.
+- `docs/printers.md` documents the image kinds and their layout, and lists image conversion under what the library deliberately doesn't do.
 - The grayscale and colour layouts are defined before any driver uses them. A later printer that needs another layout adds a kind rather than changing one.

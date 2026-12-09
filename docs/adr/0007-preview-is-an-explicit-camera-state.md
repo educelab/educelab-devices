@@ -16,7 +16,7 @@ A preview keeps the camera's resolution and current pixel format unless the call
 ## Consequences
 
 - This breaks the previous `preview_frame()`, which worked at any time.
-- `docs/guide.md` and the camera contract suite cover the preview state for every driver and both simulated cameras.
+- `docs/cameras/preview.md` and the camera contract suite cover the preview state for every driver and both simulated cameras.
 
 ## Amendments
 

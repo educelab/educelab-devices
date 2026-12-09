@@ -48,7 +48,7 @@ exposure and gain off. `el-devices genicam` captures and reports; the probe in t
    `ExposureTime`, `Gain`, `BlackLevel` and `Timestamp` chunks (frames report
    `black_level_source` `"chunk"`), whether `ChunkModeActive` writes while acquiring,
    and what it costs in frame rate. A model without chunks keeps the driver's guess at
-   a frame in flight at an exposure change ([exposure.md](../../exposure.md)).
+   a frame in flight at an exposure change ([exposure.md](../../cameras/exposure.md)).
 9. **The hardware tests.** Run `pytest -m hardware` for each backend the model is used
    through, with the timing contract (`tests/contracts/genicam_timing.py`). Done when
    every test passes, or each failure is explained in the doc and filed as an issue.

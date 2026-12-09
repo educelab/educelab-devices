@@ -47,8 +47,8 @@ with SimulatedStage() as stage:
     print(stage.position())
 ```
 
-See [docs/guide.md](docs/guide.md) for how every device behaves (lifecycle,
-threading, errors, events), [docs/preview.md](docs/preview.md) for building a
+See [docs/basics.md](docs/basics.md) for how every device behaves (lifecycle,
+threading, errors, events), [docs/cameras/preview.md](docs/cameras/preview.md) for building a
 live preview into an application, and [docs/hardware/](docs/hardware/README.md) for
 what we know about each piece of hardware.
 

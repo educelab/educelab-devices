@@ -71,37 +71,62 @@ nav:
       - Fedora: setup/fedora.md
       - Ubuntu: setup/ubuntu.md
       - Windows: setup/windows.md
-  - Guide:
-      - guide.md
-      - Exposure: exposure.md
-      - Multiple cameras: multi-camera.md
-      - Building a live preview: preview.md
+  - Get started:
+      - get-started.md
+      - Basics: basics.md
+  - Cameras:
+      - cameras/index.md
+      - Frames: cameras/frames.md
+      - Exposure: cameras/exposure.md
+      - Live preview: cameras/preview.md
+      - Focus: cameras/focus.md
+      - Several cameras: cameras/multi-camera.md
+      - GenICam cameras: cameras/genicam.md
+  - Lights: lights.md
+  - Stages: stages.md
+  - Hubs: hubs.md
+  - Printers: printers.md
   - Hardware:
       - hardware/README.md
-      - Acroname USBHub3p: hardware/acroname-usbhub3p.md
-      - Foldio360: hardware/foldio360.md
-      - gphoto2 cameras: hardware/gphoto2-cameras.md
-      - IDS U3-36P0XCP: hardware/ids-u3-36p0xcp.md
-      - MISHA LED panels: hardware/misha.md
-      - Brother PT-1950/1960: hardware/pt-1950.md
-      - Spinnaker cameras: hardware/spinnaker.md
-      - USB3 Vision: hardware/usb3-vision.md
-      - X-Carve (GRBL): hardware/xcarve-grbl.md
-      - XLC2: hardware/xlc2.md
-      - Onboarding:
-          - GenICam cameras: hardware/onboarding/genicam-cameras.md
-          - Printers: hardware/onboarding/printers.md
-  - Decisions:
-      - adr/0001-framework-free-blocking-device-apis.md
-      - adr/0002-cameras-do-not-decode-raw-files.md
-      - adr/0003-stages-report-machine-coordinates.md
-      - adr/0004-lab-firmware-acknowledges-every-command.md
-      - adr/0005-settings-have-no-type-field.md
-      - adr/0006-genicam-cameras-share-a-core.md
-      - adr/0007-preview-is-an-explicit-camera-state.md
-      - adr/0008-timing-settings-are-held-not-just-written.md
-      - adr/0009-preview-keeps-a-captures-auto-exposure-reach.md
-      - adr/0010-printers-print-images-layout-belongs-to-consumers.md
+      - Cameras:
+          - hardware/cameras.md
+          - Spinnaker cameras: hardware/spinnaker.md
+          - USB3 Vision: hardware/usb3-vision.md
+          - IDS U3-36P0XCP: hardware/ids-u3-36p0xcp.md
+          - gphoto2 cameras: hardware/gphoto2-cameras.md
+          - Onboarding a GenICam camera: hardware/onboarding/genicam-cameras.md
+      - Lights:
+          - hardware/lights.md
+          - MISHA LED panels: hardware/misha.md
+          - XLC2: hardware/xlc2.md
+      - Stages:
+          - hardware/stages.md
+          - Foldio360: hardware/foldio360.md
+          - X-Carve (GRBL): hardware/xcarve-grbl.md
+      - Hubs:
+          - hardware/hubs.md
+          - Acroname USBHub3p: hardware/acroname-usbhub3p.md
+      - Printers:
+          - hardware/printers.md
+          - Brother PT-1950/1960: hardware/pt-1950.md
+          - Onboarding a printer: hardware/onboarding/printers.md
+  - Developers:
+      - developers/index.md
+      - Simulated devices: developers/simulated.md
+      - Writing a driver: developers/drivers.md
+      - Writing hardware notes: developers/hardware-notes.md
+      - ADRs:
+          - adr/README.md
+              - adr/0001-framework-free-blocking-device-apis.md
+              - adr/0002-cameras-do-not-decode-raw-files.md
+              - adr/0003-stages-report-machine-coordinates.md
+              - adr/0004-lab-firmware-acknowledges-every-command.md
+              - adr/0005-settings-have-no-type-field.md
+              - adr/0006-genicam-cameras-share-a-core.md
+              - adr/0007-preview-is-an-explicit-camera-state.md
+              - adr/0008-timing-settings-are-held-not-just-written.md
+              - adr/0009-preview-keeps-a-captures-auto-exposure-reach.md
+              - adr/0010-printers-print-images-layout-belongs-to-consumers.md
   - API reference:
       - reference/index.md
       - Devices and errors: reference/devices.md

@@ -2,7 +2,7 @@
 
 What a GenICam camera (`SpinnakerCamera`, `AravisCamera`, `GenTLCamera`) promises about
 its exposure, and what an app does when it can't keep one. The measurements behind it
-are in [spinnaker.md](hardware/spinnaker.md), [ids-u3-36p0xcp.md](hardware/ids-u3-36p0xcp.md)
+are in [spinnaker.md](../hardware/spinnaker.md), [ids-u3-36p0xcp.md](../hardware/ids-u3-36p0xcp.md)
 and the `cm3-exposure_20261120` track. ADR 0008 records the design.
 
 ## The guarantees
@@ -60,7 +60,7 @@ With `ExposureAuto` on, the camera picks the exposure. On the CM3s, under
   ceiling goes as 1/limit: on a 50S5M in Mono16, 3.90 s at 10 MB/s, 487.76 ms at
   80 MB/s, 216.89 ms at 181 MB/s. A lower limit lets auto exposure go longer and sends
   frames slower; for the longest auto exposures, lower it
-  ([spinnaker.md](hardware/spinnaker.md#settings)).
+  ([spinnaker.md](../hardware/spinnaker.md#settings)).
 - **Preview reaches what a capture does.** The ceiling also goes with the line width,
   so a decimated or narrower image lowers it at the same limit. Preview lowers its
   limit by the same factor, about half at 2×2, and bright scenes then preview at about
@@ -83,7 +83,7 @@ new limit. Each write keeps the exposure or raises.
 | Write | CM3-U3-50S5M | IDS U3-36PxXCP-M |
 | --- | --- | --- |
 | `pixel_format` | Changes the camera's own rate, which would cut 40 ms to 27.87 ms in Mono8; the fitted rate keeps it. Resets `throughput_limit` to the format's maximum | Not measured: Mono8 is its only plain format |
-| `throughput_limit` | Sets the automatic rate: 52 ms at 190.9 MB/s, 124 ms at 80 MB/s. Lowering it silences the camera for many frames ([Hazards](hardware/spinnaker.md#hazards)) | Free-running ceiling: 2.0 s at 162 MB/s or below, 1.40 s at 240 MB/s |
+| `throughput_limit` | Sets the automatic rate: 52 ms at 190.9 MB/s, 124 ms at 80 MB/s. Lowering it silences the camera for many frames ([Hazards](../hardware/spinnaker.md#hazards)) | Free-running ceiling: 2.0 s at 162 MB/s or below, 1.40 s at 240 MB/s |
 | `trigger` | `"Software"` lifts the ceiling to 32 s | `"Software"` lowers it to 0.60–0.70 s, depending on the limit. Over that, the IDS must free-run |
 | `frame_rate` | A held rate caps the exposure at one period | The same, less 1 ms |
 | Preview regions | Fitted, so the exposure is kept in every region. Under auto exposure the limit is fitted instead ([Auto exposure](#auto-exposure)) | Kept |

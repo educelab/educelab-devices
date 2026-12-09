@@ -21,6 +21,7 @@ First the setup steps scattered through the docs are collected into one inventor
 - **Task 7.4, approve this wording** (draft, not yet in `CLAUDE.md` or `workflow.md`):
   - `CLAUDE.md`, a new bullet after "Setup guides":
     > **Docs site:** Update the docs site once the work is done, as the last step before a track or PR closes, rather than while it's under way. Review what the change touched: the setup guides and their matrix, `docs/basics.md` and the device pages, the hardware docs, `docs/reference/` for new public classes or modules, and `mkdocs.yml`'s `nav` for new pages. Then run `zensical build --strict`.
+    > **Keep facts in one place.** Give each fact one home page and link to it from the others, so Start here lists and summaries carry no repeated figures. Keep evidence labels (verified, assumed, unknown) on the claim they qualify, and date every measurement with its setup, since throughput, timing and similar figures depend on link speed, camera, and on-camera settings. When a new result differs from a recorded one, add it with its conditions rather than replacing the old one. Indent nested lists four spaces and put a blank line before every list and code block.
   - `conductor/workflow.md`, a new step at the end of "Branches and pull requests":
     > Before the track's PR is opened, and again before it merges, review the docs site as `CLAUDE.md` ("Docs site") describes.
 - **Phase 4:** review the guides (`docs/setup/`), and the hardware docs' moved sections.

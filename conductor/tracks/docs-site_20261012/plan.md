@@ -13,12 +13,9 @@ First the setup steps scattered through the docs are collected into one inventor
 
 ## Owed to the maintainer
 
-- **Phase 2, Linux machine:**
-  - 2026-12-09, Fedora 45: the maintainer ran `install-rules` (it needs the printed `sudo` command, since `sudo` can't see the venv) and says it works and everything behaves accordingly. The checks below stay owed.
-  - Run `el-devices setup install-rules`: first without root (it should print the sudo command), then with the printed command.
-  - Then check that a FLIR camera, the Acroname hub and the PT-1950 open without root.
-  - Check that `cat /sys/module/usbcore/parameters/usbfs_memory_mb` reads 1000, and still does after a reboot (the `tmpfiles.d` line).
-  - Record `modinfo usbcore` (built in, or a module?) and `udevadm verify /etc/udev/rules.d/70-educelab-devices.rules`.
+- **Phase 2, Linux machine (Fedora 45, 2026-12-09):**
+  - Done: `install-rules` ran without root (it printed the sudo command) and with it. It needs the full `sudo "$VIRTUAL_ENV/bin/python" -m …` form, since `sudo` can't see the venv. `usbfs_memory_mb` reads 1000, including after a reboot. `usbcore` is built in. `udevadm verify` on the rules file reports no errors.
+  - Owed: a FLIR camera, the Acroname hub and the PT-1950 open without root. Waiting on the devices.
 - **Task 7.4, wording approved 2026-12-09 and added to `CLAUDE.md` and `workflow.md`** (kept here for reference):
   - `CLAUDE.md`, a new bullet after "Setup guides":
     > **Docs site:** Update the docs site once the work is done, as the last step before a track or PR closes, rather than while it's under way. Review what the change touched: the setup guides and their matrix, `docs/basics.md` and the device pages, the hardware docs, `docs/reference/` for new public classes or modules, and `mkdocs.yml`'s `nav` for new pages. Then run `zensical build --strict`.
@@ -29,10 +26,9 @@ First the setup steps scattered through the docs are collected into one inventor
 - **Phase 4:** review the guides (`docs/setup/`), and the hardware docs' moved sections.
 - **Phase 6:** review the site with `zensical serve`.
 - **Task 7.2:** enable GitHub Pages with the Actions source (Settings > Pages). The README link is dead until then.
-- **Phase 3, the same Linux machine, before the Phase 2 run:**
-  - Run `el-devices setup check` and `el-devices discover`. Both should name the devices this user can't open.
-  - After `install-rules`, `setup check` should report nothing missing.
-  - Also check a user outside `dialout`, if there's one to try.
+- **Phase 3, the same Linux machine:**
+  - Done: before `install-rules`, `setup check` and `discover` named the devices this user couldn't open. After it, `setup check` reported nothing missing.
+  - Not available: a user outside `dialout` to try.
 
 ## Phase 1: Inventory and design
 
@@ -91,7 +87,7 @@ Collect every setup step that exists today and settle the spec's open questions.
 ### Verification
 
 - [x] Suite, Ruff and format pass (2026-12-08: 3974 passed).
-- [ ] `install-rules` works on a Linux machine, and the devices it covers open without root. Owed (see above).
+- [ ] `install-rules` works on a Linux machine, and the devices it covers open without root. Works on Fedora 45; the devices are still owed (see above).
 
 ## Phase 3: `el-devices setup check`
 
@@ -119,7 +115,7 @@ Collect every setup step that exists today and settle the spec's open questions.
 ### Verification
 
 - [x] Suite, Ruff and format pass (2026-12-08: 4028 passed).
-- [ ] On the Fedora machine, `setup check` reports the missing rule before `install-rules` runs, and reports nothing missing after. Owed (see above).
+- [x] On the Fedora machine, `setup check` reports the missing rule before `install-rules` runs, and reports nothing missing after (2026-12-09).
 
 ## Phase 4: Setup guides
 

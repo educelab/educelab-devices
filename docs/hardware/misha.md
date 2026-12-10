@@ -135,9 +135,11 @@ folder), **assumed**:
 
 ### Current and heat
 
-Every position has its own STCS2A driver with R1 = 0.2 Ω, which sets 500 mA, and one
-LED per position per board (**assumed**, from the schematic). Each driver dissipates
-about (9 V − the LED's forward voltage) × 0.5 A:
+Every position has its own STCS2A driver with R1 = 0.2 Ω, which sets 500 mA, driving
+a string of LEDs in series on each board: one for 365–420 nm (positions 1–4, so also
+1040 nm and white), three for 940 nm and two for every other band (**assumed**, from
+the schematic and the bill of materials). Each driver dissipates about
+(9 V − the string's forward voltage) × 0.5 A:
 
 | Band | Drivers lit (both boards) | Panel current | Each driver dissipates |
 |---|---|---|---|
@@ -148,6 +150,11 @@ about (9 V − the LED's forward voltage) × 0.5 A:
 Both new LEDs run below their rated maximum, but their drivers don't: see
 [Thermal shutdown](#thermal-shutdown). The blower fan in the bill of materials is
 unpopulated. A change to R1 or to the supply voltage changes every figure in this table.
+
+The two-LED strings need most of the 9 V. The bill of materials measured them at 5.3–6.2 V
+at 173 mA (530 nm highest), and they need more at 500 mA, plus about 0.35 V for the
+driver (its 0.1 V sense voltage and dropout, per the datasheet). So 530 nm needs about
+7–7.5 V, and the supply can't go much below 9 V.
 
 ### Thermal shutdown
 
@@ -181,17 +188,24 @@ from cold and photographed the panel once a second, tracking each LED separately
   ISO 400, an original panel), that is about 2–5 s, well inside the 33 s before the
   first dropout. Don't hold 1040 nm on for framing or focusing, and let the panel rest
   between repeated captures.
-- **A lower supply voltage would fix it at the source.** The 9 V supply feeds only the
-  drivers (see [What the firmware drives](#what-the-firmware-drives)), and everything
-  above the LED's forward voltage turns into heat in the driver. At 6 V each driver
-  would dissipate about 2.15 W for 1040 nm and 1.5 W for white (**estimate**). 5 V may
-  leave the blue bands too little headroom to reach full current. Before switching,
-  check that every band at 100% is as bright on the new supply as on 9 V, and that its
-  plug and polarity match.
+- **A lower supply voltage won't fix it.** The supply is shared by every band, and the
+  two-LED strings need about 7–7.5 V (see [Current and heat](#current-and-heat)). At
+  7.5 V a 1040 nm driver would still dissipate about 2.9 W, more than the 2.7 W that
+  tripped at 75% (**estimate**).
+- **The fan the design leaves out probably would.** The bill of materials lists a Delta
+  BFB04512HHA-DV52 blower (45 mm, 12 V) as FAN1, unpopulated, wired to the 4-way
+  terminal J3 (black, white, yellow, red) on the 9 V supply. The LEDs, drivers and fan
+  all mount on the back of the board, and the light shines through holes to the front.
+  In the Gerbers, FAN1's footprint sits beside the driver grid, almost touching the
+  first column: the drivers for positions 1–3, so 1040 nm and white on a VIS-NIR
+  board. A blower draws air in through its face, here pointing away from the scene,
+  and blows it sideways from an outlet along the board. The silkscreen doesn't show
+  which way the outlet faces; it should face the drivers. Untested: repeat the 100%
+  holds with a fan fitted.
 
 Neither the firmware nor the driver limits brightness: the limits above are documented
-instead, because single captures at 100% are safe and a lower supply voltage is the
-lasting fix (decided 2026-12-10).
+instead, because single captures at 100% are safe and the fix belongs in the hardware
+(decided 2026-12-10).
 
 ## Naming a panel
 
@@ -413,8 +427,9 @@ level and shutter speed, comparing the frame-to-frame spread of the mean against
 - **How hot the drivers actually get.** The working-light limit rests on dropouts, not
   temperatures. Reading the hotter board's white STCS2A after 20 minutes at 70% would
   show its margin: under about 120 °C, 70% is comfortable; near 140 °C, keep to 60%.
-- **Whether a 5 or 6 V supply lights every band fully.** A bench supply and a photo of
-  each band at 100% on 9, 6 and 5 V would settle it.
+- **Whether a fan stops the dropouts.** A blower beside the first column of drivers,
+  blowing across them, then the 100% holds of 1040 nm and white repeated with the
+  camera, would settle it.
 - **The 1040 nm exposure on the Nikon Z 7II.** The 2–5 s under
   [Thermal shutdown](#thermal-shutdown) is scaled from another camera; one test shot
   would settle it.

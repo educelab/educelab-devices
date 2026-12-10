@@ -47,7 +47,7 @@ The firmware comes first, then the driver, CLI and discovery, then the docs. All
 - [~] Task 4.3: White soak: 100% for 60 min. Every 10 min, record the star and white-position STCS2A temperatures and `STATE`. Also one exposure-length run of `1040nm` at 100%. A firmware limit follows only if this shows a problem.
   - Without a temperature gun, held bands while photographing the panel once a second, tracking each LED (2026-12-09 and 10). At 100% the STCS2A drivers hit thermal shutdown: 1040 nm from 33–48 s, white from 127 s. 1040 nm at 75% tripped at 135 s. White at 60% and 70% held for 20 minutes with no dropouts. `STATE` reported the set level throughout. Results in `docs/hardware/misha.md` (Thermal shutdown).
   - 1040 nm on Spectralon needs about 15 times the exposure of 850 and 940 nm; scaled to the Nikon scans, about 2–5 s, so single captures at 100% are safe.
-  - Decision (maintainer, 2026-12-10): no firmware or driver limit for now; the limits are documented instead. Single captures at 100% are safe, and a lower supply voltage is the lasting fix.
+  - Decision (maintainer, 2026-12-10): no firmware or driver limit for now; the limits are documented instead. Single captures at 100% are safe, and the lasting fix is in the hardware: a lower supply won't work (the two-LED strings need about 7–7.5 V), but the unpopulated blower beside positions 1–3's drivers probably would.
   - Still owed: the white STCS2A temperature after 20 minutes at 70%.
 - [ ] Task 4.4: Flash 2.1.0 (original set) onto one original panel and run its hardware tests.
 - [ ] Task 4.5: Record the results in `docs/hardware/misha.md` (units, firmware, dates, Last run).

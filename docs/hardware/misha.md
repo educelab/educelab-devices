@@ -189,7 +189,9 @@ from cold and photographed the panel once a second, tracking each LED separately
   check that every band at 100% is as bright on the new supply as on 9 V, and that its
   plug and polarity match.
 
-Neither the firmware nor the driver limits brightness.
+Neither the firmware nor the driver limits brightness: the limits above are documented
+instead, because single captures at 100% are safe and a lower supply voltage is the
+lasting fix (decided 2026-12-10).
 
 ## Naming a panel
 

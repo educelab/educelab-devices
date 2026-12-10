@@ -1,0 +1,36 @@
+{
+  "id": "docs-site_20261012",
+  "title": "Documentation Site and Machine Setup",
+  "type": "feature",
+  "status": "complete",
+  "created": "2026-10-12T00:00:00Z",
+  "updated": "2026-12-10T00:00:00Z",
+  "phases": {
+    "total": 7,
+    "completed": 2
+  },
+  "tasks": {
+    "total": 30,
+    "completed": 28
+  },
+  "current_phase": 5,
+  "current_task": "owed-to-maintainer",
+  "commits": [
+    "0fab720: Start the docs-site track and plan the docs-site review rule (docs-site_20261012)",
+    "603747d: Inventory the setup steps the docs record (docs-site_20261012)",
+    "4314eb8: Draft the setup guide layout and the el-devices setup interface (docs-site_20261012)",
+    "2c03917: Record the setup file decisions (docs-site_20261012)",
+    "933b87c: Record docs-site Phase 1 progress (docs-site_20261012)",
+    "ea80494: Close docs-site Phase 1 and waive later phase stops (docs-site_20261012)",
+    "778b494: Ship udev rules and a usbfs tmpfiles.d line as package data (docs-site_20261012)",
+    "d61595e: Add el-devices setup install-rules (docs-site_20261012)",
+    "3bd530c: Add el-devices setup check and a discover hint for devices that won't open (docs-site_20261012)",
+    "9a00dfa: Write the setup guides for macOS, Fedora, Ubuntu and Windows (docs-site_20261012)",
+    "f43dde3: Point the README, guide and CLAUDE.md at the setup guides (docs-site_20261012)",
+    "5a25dd4: Add the MkDocs site: config, home page and API reference (docs-site_20261012)",
+    "ef8bb8a: Build the docs strictly on PRs and deploy them to Pages from main (docs-site_20261012)",
+    "93f5ad9: Link the docs site and document its commands; fix links outside docs/ (docs-site_20261012)",
+    "397f04c: Build the docs site with Zensical instead of Material for MkDocs (docs-site_20261012)",
+    "466f4b8: Use Zensical's modern variant for the docs site (docs-site_20261012)"
+  ]
+}

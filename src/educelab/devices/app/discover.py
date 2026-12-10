@@ -47,11 +47,18 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         description="List devices that the installed backends can find, "
         "without opening them.",
     )
+    parser.add_argument(
+        "-v",
+        "--verbose",
+        action="store_true",
+        help="also say why each backend that isn't set up can't be used",
+    )
     parser.set_defaults(func=run)
 
 
 def run(args: argparse.Namespace) -> int:
     sections = []
+    unavailable: dict[str, str] = {}
     found = 0
     for backend in BACKENDS:
         try:
@@ -59,7 +66,7 @@ def run(args: argparse.Namespace) -> int:
             device_class: type[Device] = getattr(module, backend.device_class)
             infos = device_class.discover()
         except ImportError as exc:
-            sections.append(f"{backend.name}: unavailable\n  {exc}")
+            unavailable[backend.name] = str(exc) or type(exc).__name__
             continue
         except DeviceError as exc:
             sections.append(f"{backend.name}: discovery failed\n  {exc}")
@@ -76,10 +83,38 @@ def run(args: argparse.Namespace) -> int:
             continue
         rows = _table(infos)
         sections.append("\n".join([f"{backend.name}: {len(infos)} found", *rows]))
-    print("\n\n".join(sections))
+    if sections:
+        print("\n\n".join(sections))
     if not found:
-        print("No devices found.")
+        print(("\n" if sections else "") + "No devices found.")
+    if unavailable and getattr(args, "verbose", False):
+        reasons = "\n".join(f"  {name}: {why}" for name, why in unavailable.items())
+        print(f"\nNot set up on this machine:\n{reasons}")
+    elif unavailable:
+        print(
+            f"\nNot set up on this machine: {', '.join(unavailable)}.\n"
+            "Run `el-devices setup check` to see what each one needs, "
+            "or `discover --verbose` for why."
+        )
+    _setup_hint()
     return 0
+
+
+def _setup_hint() -> None:
+    """Name attached devices this user can't open, which backends leave out
+    of their lists without a word (Linux only)."""
+    from educelab.devices.app._checks import unopenable_devices
+    from educelab.devices.app._machine import Machine
+
+    blocked = unopenable_devices(Machine.current())
+    if not blocked:
+        return
+    listed = ", ".join(f"{d.known.name} {d.vendor_id}:{d.product_id}" for d in blocked)
+    pronoun = "it" if len(blocked) == 1 else "them"
+    print(
+        f"\nPlugged in but not listed, because this account can't open {pronoun}: "
+        f"{listed}.\nRun `el-devices setup check` for the fix."
+    )
 
 
 _COLUMNS = (

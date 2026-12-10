@@ -1,11 +1,18 @@
 # EduceLab Devices
 
+[![Tests](https://github.com/educelab/educelab-devices/actions/workflows/tests.yml/badge.svg)](https://github.com/educelab/educelab-devices/actions/workflows/tests.yml)
+[![Docs](https://github.com/educelab/educelab-devices/actions/workflows/docs.yml/badge.svg)](https://educelab.github.io/educelab-devices/)
+[![PyPI](https://img.shields.io/pypi/v/educelab-devices)](https://pypi.org/project/educelab-devices/)
+
 `educelab-devices` provides Python APIs for the imaging hardware used across 
 EduceLab projects: cameras, lights, turntables, gantries, and similar devices.
 Device APIs are organized by hardware type (e.g. `educelab.devices.cameras`, 
 `educelab.devices.lights`) and are kept as simple and dependency-light as 
 possible so they can be wrapped by any consumer (CLI scripts, Qt applications, 
 etc.).
+
+**Documentation:** <https://educelab.github.io/educelab-devices/>: setup guides,
+the device guide, hardware notes and the API reference.
 
 # Installation
 Install from PyPI:
@@ -27,23 +34,13 @@ backend is used:
 | `acroname` | Acroname USB hubs (brainstem) | Acroname hub track |
 | `gentl` | USB3 Vision cameras through a vendor GenTL producer (genicam) | USB3 Vision camera track |
 | `usb` | Brother PT-1950/1960 label printers (pyusb; needs libusb) | label printer track |
-| `all` | All of the above | first driver track |
+| `viewer` | `el-devices preview`, a development viewer (OpenCV; not in `all`) | preview track |
+| `all` | All of the above except `viewer` | first driver track |
 
-Extras are declared as their driver lands. Three backends need libraries that
-aren't on PyPI as wheels:
-
-- Spinnaker cameras need PySpin: install the Spinnaker SDK, then the wheel
-  bundled with it (the versions must match exactly).
-- USB3 Vision cameras through Aravis need Aravis 0.8 and PyGObject: on macOS,
-  `brew install aravis pkgconf cairo`, then `pip install pycairo` followed by
-  `pip install PyGObject`. See
-  [docs/hardware/usb3-vision.md](docs/hardware/usb3-vision.md) for Linux.
-- Brother label printers need libusb under pyusb: `brew install libusb` on
-  macOS, or your distribution's libusb 1.0 package. See
-  [docs/hardware/pt-1950.md](docs/hardware/pt-1950.md) for Linux access.
-
-The GenTL backend also needs the camera vendor's GenTL producer, found through
-`GENICAM_GENTL64_PATH`.
+Extras are declared as their driver lands. Most backends need more than the
+extra: vendor SDKs (Spinnaker, Aravis, GenTL producers), system libraries, udev
+rules or OS permissions. The [setup guides](https://educelab.github.io/educelab-devices/setup/) walk through
+each platform, and `el-devices setup check` reports what a machine still lacks.
 
 # Usage
 ```python
@@ -54,15 +51,17 @@ with SimulatedStage() as stage:
     print(stage.position())
 ```
 
-See [docs/guide.md](docs/guide.md) for how every device behaves (lifecycle,
-threading, errors, events), [docs/preview.md](docs/preview.md) for building a
-live preview into an application, and [docs/hardware/](docs/hardware/README.md) for
+See [how every device behaves](https://educelab.github.io/educelab-devices/basics/) (lifecycle,
+threading, errors, events), [building a live preview](https://educelab.github.io/educelab-devices/cameras/preview/)
+into an application, and [the hardware notes](https://educelab.github.io/educelab-devices/hardware/) for
 what we know about each piece of hardware.
 
 ## Command line
 `el-devices` (or `python -m educelab.devices`) checks hardware by hand:
 
 ```shell
+el-devices setup check           # what this machine lacks for each backend
+el-devices setup install-rules   # Linux: install the udev rules and usbfs setting
 el-devices discover              # list devices the installed backends can find
 el-devices misha                 # light each band of the attached MISHA panel
 el-devices misha --visnir --port COM3   # ...a VIS-NIR panel that isn't named

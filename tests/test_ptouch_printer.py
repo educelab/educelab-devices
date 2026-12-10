@@ -73,6 +73,15 @@ def test_end_cut_prints_one_job():
     assert not fake.jobs[0].chained
 
 
+def test_marks_cut_prints_one_job_with_cut_marks():
+    printer, fake = make()
+    with printer:
+        printer.print([ink(seed=1), ink(seed=2)], cut="marks")
+    [job] = fake.jobs
+    assert [page.mode for page in job.pages] == [0x42, 0x42]
+    assert not job.chained
+
+
 def test_a_status_request_precedes_each_job():
     printer, fake = make()
     with printer:

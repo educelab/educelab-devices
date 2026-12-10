@@ -21,7 +21,6 @@ Project-level context outside this directory:
 
 <!-- Auto-populated by /conductor:new-track -->
 
-- [Documentation Site and Machine Setup](./tracks/docs-site_20261012/index.md) — pending
 - [CLI Errors and Missing SDKs](./tracks/cli-missing-sdks_20261104/index.md) — pending
 - [Lab Board Connection and GRBL Link](./tracks/serial-drivers_20261104/index.md) — pending
 - [Second Roles and Stage Helpers](./tracks/stages-second-roles_20261104/index.md) — pending
@@ -47,7 +46,8 @@ Project-level context outside this directory:
 - [Color GenICam Cameras](./tracks/_archive/color-cameras_20261119/index.md) — complete (archived)
 - [Exposure Integrity Across Capture Modes](./tracks/_archive/cm3-exposure_20261120/index.md) — complete (archived)
 - [Printers and the Brother PT-1950/1960](./tracks/_archive/label-printer_20261204/index.md) — complete (archived)
-- [On-Camera Processing, Black Level and Chunk Data](./tracks/camera-processing_20261207/index.md) — complete
+- [On-Camera Processing, Black Level and Chunk Data](./tracks/_archive/camera-processing_20261207/index.md) — complete (archived)
+- [Documentation Site and Machine Setup](./tracks/_archive/docs-site_20261012/index.md) — complete (archived)
 
 ## Getting Started
 

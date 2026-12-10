@@ -2,7 +2,7 @@
 
 ## Flashing the controller code
 ### Download Arduino software 
-1. Download and install the Arduino IDE software for your windows computer: https://www.arduino.cc/en/software
+1. Download and install the Arduino IDE for your computer (macOS, Windows or Linux): https://www.arduino.cc/en/software
 
 ###  Setup to program the Arduino Boards
 1. Open Arduino IDE

@@ -413,7 +413,7 @@ which the driver sets itself rather than the camera's own automatic rate.
 Holding a rate
 caps the exposure at one frame period. Under a software trigger it limits
 nothing. Only on cameras whose rate behavior was verified (the CM3s and the
-IDS U3-36PxXCP; docs/exposure.md)."""
+IDS U3-36PxXCP; docs/cameras/exposure.md)."""
 _TRIGGER_MODES = ("Off", "Software")
 # How far before a software trigger a frame's exposure may seem to start and still
 # count as triggered by it: room for error in the timestamp offset.

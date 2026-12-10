@@ -99,7 +99,7 @@ def no_gi(monkeypatch):
 
 
 def test_missing_pygobject_points_to_the_install_steps(no_gi):
-    with pytest.raises(ImportError, match="docs/hardware/usb3-vision.md"):
+    with pytest.raises(ImportError, match="educelab-devices/setup/"):
         load_aravis()
 
 
@@ -115,7 +115,7 @@ def test_missing_aravis_typelib_points_to_the_install_steps(monkeypatch):
             raise ValueError(f"Namespace {namespace} not available")
 
     monkeypatch.setitem(sys.modules, "gi", FakeGi)
-    with pytest.raises(ImportError, match="Aravis 0.8.*usb3-vision.md"):
+    with pytest.raises(ImportError, match="Aravis 0.8.*educelab-devices/setup/"):
         load_aravis()
 
 
@@ -124,7 +124,7 @@ def test_constructing_a_camera_does_not_need_gi(no_gi):
 
 
 def test_opening_without_gi_raises_import_error(no_gi):
-    with pytest.raises(ImportError, match="usb3-vision.md"):
+    with pytest.raises(ImportError, match="educelab-devices/setup/"):
         AravisCamera(MONO).open()
 
 

@@ -1,0 +1,3 @@
+# Hubs
+
+::: educelab.devices.hubs

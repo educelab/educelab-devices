@@ -65,7 +65,7 @@ def too_flat(camera: GenICamCamera, expected: np.ndarray, at: tuple[int, int]) -
 OFFSET_SPREAD_S = 0.005
 MAX_FRAME_AGE_S = 1.0
 
-# The processing switches frames record (guide.md, Frame metadata).
+# The processing switches frames record (docs/cameras/genicam.md, Frame metadata).
 PROCESSING_SWITCHES = (
     "GammaEnabled",
     "SharpnessEnabled",

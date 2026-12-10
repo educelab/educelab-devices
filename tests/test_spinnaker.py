@@ -35,7 +35,7 @@ def test_importing_the_driver_does_not_import_pyspin():
 
 
 def test_missing_pyspin_points_to_the_install_docs(no_pyspin):
-    with pytest.raises(ImportError, match=r"docs/hardware/spinnaker\.md") as info:
+    with pytest.raises(ImportError, match="educelab-devices/setup/") as info:
         load_pyspin()
     assert "Spinnaker SDK" in str(info.value)
     assert isinstance(info.value.__cause__, ImportError)
@@ -52,7 +52,7 @@ def test_constructing_a_system_does_not_need_pyspin(no_pyspin):
 
 
 def test_opening_a_system_without_pyspin_raises_import_error(no_pyspin):
-    with pytest.raises(ImportError, match=r"docs/hardware/spinnaker\.md"):
+    with pytest.raises(ImportError, match="educelab-devices/setup/"):
         SpinnakerSystem().open()
 
 

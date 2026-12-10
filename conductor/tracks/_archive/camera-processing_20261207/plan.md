@@ -3,7 +3,7 @@
 **Track ID:** camera-processing_20261207
 **Spec:** [spec.md](./spec.md)
 **Created:** 2026-12-07
-**Status:** [~] In Progress
+**Status:** [x] Complete (merged as #67, 2026-12-08)
 
 **Phase checkpoints:** stop for maintainer verification after each phase (workflow
 default). The probe runs first because the design depends on it. Every other hardware

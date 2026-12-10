@@ -35,7 +35,7 @@ backend is used:
 
 Extras are declared as their driver lands. Most backends need more than the
 extra: vendor SDKs (Spinnaker, Aravis, GenTL producers), system libraries, udev
-rules or OS permissions. The [setup guides](docs/setup/index.md) walk through
+rules or OS permissions. The [setup guides](https://educelab.github.io/educelab-devices/setup/) walk through
 each platform, and `el-devices setup check` reports what a machine still lacks.
 
 # Usage
@@ -47,9 +47,9 @@ with SimulatedStage() as stage:
     print(stage.position())
 ```
 
-See [docs/basics.md](docs/basics.md) for how every device behaves (lifecycle,
-threading, errors, events), [docs/cameras/preview.md](docs/cameras/preview.md) for building a
-live preview into an application, and [docs/hardware/](docs/hardware/README.md) for
+See [how every device behaves](https://educelab.github.io/educelab-devices/basics/) (lifecycle,
+threading, errors, events), [building a live preview](https://educelab.github.io/educelab-devices/cameras/preview/)
+into an application, and [the hardware notes](https://educelab.github.io/educelab-devices/hardware/) for
 what we know about each piece of hardware.
 
 ## Command line

@@ -3,7 +3,7 @@
 **Track ID:** docs-site_20261012
 **Spec:** [spec.md](./spec.md)
 **Created:** 2026-10-12 (setup scope merged in 2026-10-23)
-**Status:** [~] In Progress
+**Status:** [x] Complete (merged as #77, 2026-12-10)
 
 ## Overview
 
@@ -201,7 +201,7 @@ The maintainer handed the walkthroughs to a student (2026-12-09), so they don't 
 
 ### Verification
 
-- [ ] The site is live and the deploy job is green.
+- [x] The site is live and the deploy job is green. (2026-12-10: the Docs run on the merge commit passed, and the site answers at the Pages URL.)
 
 ## Final Verification
 

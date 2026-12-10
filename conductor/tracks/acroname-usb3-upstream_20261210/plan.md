@@ -1,0 +1,33 @@
+# Implementation Plan: Acroname Hub Upstream Link Warning
+
+**Track ID:** acroname-usb3-upstream_20261210
+**Spec:** [spec.md](./spec.md)
+**Created:** 2026-12-10
+**Status:** [ ] Pending
+
+**Hardware:** the Asahi MacBook and the hub are needed for Phase 1 and the end-of-track run. List what's owed here and run it together at the end.
+
+## Phase 1: Probe and record
+
+- [ ] Task 1.1: Write the evidence note from the issue's setup and log lines.
+- [ ] Task 1.2: List the BrainStem usb/system entity calls on the USBHub3p. Does any report the upstream link speed? Record the answer in the hub doc's SDK section.
+- [ ] Task 1.3: Test whether USB2 and DATA_OFF port settings survive `stem.system.reset()`. Record the result.
+- [ ] Task 1.4: Decision stop: pick the warning's source (BrainStem or host-side check) with the maintainer.
+
+## Phase 2: Warning
+
+- [ ] Task 2.1: Tests first, against the fake hub: downstream USB 3 with upstream USB 2 warns; matching speeds don't.
+- [ ] Task 2.2: Implement the upstream speed or host-side check and the `el-devices hub` output.
+- [ ] Task 2.3: Optional `AcronameHub.reset()` and `el-devices hub reset`, with reconnect, if Task 1.3 shows it is useful.
+
+## Phase 3: Docs
+
+- [ ] Task 3.1: Add the known issue to the Fedora Asahi setup guide and link it from the hub doc.
+- [ ] Task 3.2: Update the hub doc, `docs/reference/` and the contract tests.
+- [ ] Task 3.3: Review the docs site as CLAUDE.md ("Docs site") describes; `zensical build --strict`.
+
+## Owed to the maintainer
+
+- Hardware run for Tasks 1.2, 1.3 and 2.2 on the Asahi MacBook.
+- Whether to report `phy-apple-atc` upstream (Task: optional).
+- Whether to try another USB-C port on the Mac, or Fedora 44, to see if this is new with 45. Say so in the setup-guide entry and the evidence note either way.

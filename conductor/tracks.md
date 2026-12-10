@@ -25,5 +25,6 @@
 | [x] | [cm3-exposure_20261120](./tracks/_archive/cm3-exposure_20261120/index.md) | Exposure Integrity Across Capture Modes | 2026-11-20 | 2026-12-04 |
 | [x] | [label-printer_20261204](./tracks/_archive/label-printer_20261204/index.md) | Printers and the Brother PT-1950/1960 | 2026-12-04 | 2026-12-07 |
 | [x] | [camera-processing_20261207](./tracks/camera-processing_20261207/index.md) | On-Camera Processing, Black Level and Chunk Data | 2026-12-07 | 2026-12-08 |
+| [ ] | [acroname-usb3-upstream_20261210](./tracks/acroname-usb3-upstream_20261210/index.md) | Acroname Hub Upstream Link Warning | 2026-12-10 | 2026-12-10 |
 
 <!-- Tracks registered by /conductor:new-track. Planned order is in product.md. -->

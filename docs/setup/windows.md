@@ -141,7 +141,8 @@ Devices: MISHA LED panels, XLC2 lights and the X-Carve's X-Controller. Hardware 
     - **XLC2:** none. Windows' own USB serial driver binds the board as `USB Serial Device (COMn)`.
     - **X-Carve:** its FTDI bridge needs FTDI's VCP driver. Windows Update usually installs it (untried).
 3. **MISHA names must use only letters, digits and underscores** (`MISHA_2108d7a8`). On Windows, pyserial drops a serial number with any other character, and discovery can't see the panel.
-4. **XLC2:** give each board a unit ID once: `el-devices xlc --port COM4 --set-id XLC2-01`.
+4. **MISHA:** plug each panel into USB and switch on its 9 V supply. The board runs on USB power, and the supply only lights the LEDs.
+5. **XLC2:** give each board a unit ID once: `el-devices xlc --port COM4 --set-id XLC2-01`.
 
 Opening a serial port resets the board behind it, and a reset X-Carve loses its homing. While a rig is in use, don't run `el-devices discover` or other tools that open serial ports.
 
@@ -152,6 +153,14 @@ el-devices setup check --backend misha --backend misha-visnir --backend xlc --ba
 el-devices discover
 el-devices xcarve status    # no motion, but resets the controller
 ```
+
+### If it doesn't work {#serial-problems}
+
+| What you see | Cause | Fix |
+|---|---|---|
+| A MISHA panel isn't listed | Its bridge isn't named, or its name has a character other than letters, digits and underscores | [Name the panel](../hardware/misha.md#naming-a-panel) |
+| `no MISHA panel answered` | Unknown. Once, it went with the panel's 9 V supply being off | Switch on the supply and push its plug fully in, then try another USB port |
+| A MISHA panel answers but nothing lights | Its 9 V supply is off, or the plug isn't fully in | Switch it on and push the plug fully in |
 
 ## Foldio360 {#foldio360}
 

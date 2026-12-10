@@ -1,20 +1,6 @@
-# Setting up the MISHA LED panels
+# MISHA firmware
 
 ## Flashing the controller code
-### Download Arduino software 
-1. Download and install the Arduino IDE for your computer (macOS, Windows or Linux): https://www.arduino.cc/en/software
-
-###  Setup to program the Arduino Boards
-1. Open Arduino IDE
-2. Go to Tools → Manage Libraries...
-  - Search for `Adafruit MCP23017` and install version 2.3.2+
-  - Search for `SoftPWM` and install version 1.0.1+
-3. Close the Library Manager
-4. Go to Tools → Board → Arduino AVR Boards and select `Arduino Nano`
-5. Go to Tools → Processor and select `ATmega328P`
-6. Go to Tools → Port and select the device you want to program
-7. Choose the LED set (below), then use the regular `Upload` button
-
 ### Choosing the LED set
 The same sketch drives both LED sets the panels are built with. Build it for the
 LEDs fitted to the panel you're flashing:
@@ -33,9 +19,25 @@ build property instead (below).
 > Flashing the wrong LED set lights the wrong LEDs. VIS-NIR firmware on an original
 > panel lights 365 and 385 nm ultraviolet for `1040`, and 395 nm for `WHITE`. Original
 > firmware on a VIS-NIR panel lights the invisible 1040 nm LEDs for `365` and `385`,
-> and the white light for `395`. After flashing, send `ID` and check the name. The
+> and the white light for `395`. After flashing, open the Serial Monitor at 9600 baud
+> with Newline, send `ID`, and check the name. Then light position 3: VIS-NIR firmware
+> should light white for `WHITE,25`, and original firmware violet for `395,25`. The
 > `educelab-devices` driver refuses a panel whose name doesn't match the class used to
 > open it.
+
+### Download Arduino software 
+1. Download and install the Arduino IDE for your computer (macOS, Windows or Linux): https://www.arduino.cc/en/software
+
+###  Setup to program the Arduino Boards
+1. Open Arduino IDE
+2. Go to Tools → Manage Libraries...
+  - Search for `Adafruit MCP23017` and install version 2.3.2+
+  - Search for `SoftPWM` and install version 1.0.1+
+3. Close the Library Manager
+4. Go to Tools → Board → Arduino AVR Boards and select `Arduino Nano`
+5. Go to Tools → Processor and select `ATmega328P`
+6. Go to Tools → Port and select the device you want to program
+7. Set the LED set (above), then use the regular `Upload` button
 
 ### Flashing from the command line
 With [`arduino-cli`](https://arduino.github.io/arduino-cli/), from this directory:
@@ -122,6 +124,6 @@ Band keys:
   changing the LEDs; previously an unknown wavelength turned everything off silently,
   and only malformed commands got a reply (`Invalid command`). Added `STATE` and `OFF`.
   Changing the lit wavelength's intensity no longer blinks it off, and `<nm>,0` no
-  longer turns off a different wavelength. The `ID` reply is unchanged. The
-  `educelab-devices` MISHA driver requires this version.
+  longer turns off a different wavelength. The `ID` reply is unchanged. `MishaLight` in
+  `educelab-devices` needs this version or newer.
 - **1.0.0**: `ID` handshake added. Commands other than `ID` are not acknowledged.

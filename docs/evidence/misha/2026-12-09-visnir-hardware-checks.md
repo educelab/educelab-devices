@@ -25,5 +25,5 @@ firmware 2.1.0 built for the VIS-NIR set.
 
     - Each band from 420 to 940 nm lit the expected colour at the same position on both
       boards, in order.
-    - `1040nm`, seen through a phone camera, lit two positions per board.
+    - `1040nm`, seen through a lab camera, lit two positions per board.
     - `white` lit the white LED on both boards.

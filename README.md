@@ -64,7 +64,7 @@ el-devices setup check           # what this machine lacks for each backend
 el-devices setup install-rules   # Linux: install the udev rules and usbfs setting
 el-devices discover              # list devices the installed backends can find
 el-devices misha                 # light each band of the attached MISHA panel
-el-devices misha --visnir --port COM3   # ...a VIS-NIR panel that isn't named
+el-devices misha --visnir --port COM3   # ...a VIS-NIR panel, by port
 el-devices spinnaker             # benchmark the attached Spinnaker cameras
 el-devices genicam --backend aravis   # ...or USB3 Vision cameras (aravis|gentl)
 el-devices simulate              # exercise every simulated device

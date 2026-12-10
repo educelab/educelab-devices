@@ -49,8 +49,10 @@ The firmware comes first, then the driver, CLI and discovery, then the docs. All
   - 1040 nm on Spectralon needs about 15 times the exposure of 850 and 940 nm; scaled to the Nikon scans, about 2–5 s, so single captures at 100% are safe.
   - Decision (maintainer, 2026-12-10): no firmware or driver limit for now; the limits are documented instead. Single captures at 100% are safe, and the lasting fix is in the hardware: a lower supply won't work (the two-LED strings need about 7–7.5 V), but the unpopulated blower beside positions 1–3's drivers probably would.
   - Still owed: the white STCS2A temperature after 20 minutes at 70%.
-- [ ] Task 4.4: Flash 2.1.0 (original set) onto one original panel and run its hardware tests.
-- [ ] Task 4.5: Record the results in `docs/hardware/misha.md` (units, firmware, dates, Last run).
+- [x] Task 4.4: Flash 2.1.0 (original set) onto one original panel and run its hardware tests.
+  - `MISHA_5d5bbef1`, 2026-12-10: reports 2.1.0, hardware 1.1. `el-devices misha` lit every band from 365 to 940 nm and refused `--visnir`, saying to leave it out. 27 hardware tests passed (31 skipped: the VIS-NIR set).
+- [x] Task 4.5: Record the results in `docs/hardware/misha.md` (units, firmware, dates, Last run).
+  - Recorded 2026-12-10: Thermal shutdown, the power wiring, the corrected USB-power hazard, and Last run for both LED sets. The temperature reading owed under 4.3 goes in when it's taken.
 
 ## Final Verification
 

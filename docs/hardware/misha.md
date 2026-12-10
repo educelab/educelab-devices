@@ -31,7 +31,8 @@ Manual check: `el-devices misha`.
   or newer, and VIS-NIR panels need 2.1.0. See the
   [version history](../../firmware/misha/README.md#version-history). **Verified**:
   `MISHA-2108d7a8` and `MISHA-e6a00ad8` both report firmware 2.0.0, hardware 1.1,
-  2026-10-20; so does `MISHA_5d5bbef1`, 2026-11-23.
+  2026-10-20; so does `MISHA_5d5bbef1`, 2026-11-23, and it reports 2.1.0 built for the
+  original set on 2026-12-10.
 - **USB-serial bridge**: Silicon Labs CP2102N, VID:PID `10C4:EA60`, with a factory
   unique 128-bit serial number. **Verified** on three units: `MISHA-e6a00ad8` and
   `MISHA-2108d7a8`, 2026-10-13 (one of them had factory serial `c6f2674f…`), and
@@ -463,6 +464,14 @@ light bands at 25%, and also check that the other set's keys are rejected and th
 opening the panel with the other set's class is refused.
 
 ### Last run
+
+**2026-12-10, original set on 2.1.0**, macOS (MacBook Pro), Python 3.12.
+`MISHA_5d5bbef1`, firmware 2.1.0 built for the original set, hardware 1.1.
+
+- `el-devices misha`: nothing lit when opened, every band from 365 to 940 nm
+  acknowledged at 25%, nothing lit after all off. With `--visnir` it refused the
+  panel and said to leave the flag out.
+- Hardware tests: 27 passed, 31 skipped (the VIS-NIR set, and 1040 nm and white).
 
 **2026-12-09, VIS-NIR**, macOS (MacBook Pro). `MISHA_VISNIR_bc4a3981`, firmware 2.1.0,
 hardware 1.1.

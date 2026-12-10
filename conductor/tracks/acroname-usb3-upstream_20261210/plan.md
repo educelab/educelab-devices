@@ -9,7 +9,7 @@
 
 ## Phase 1: Probe and record
 
-- [ ] Task 1.1: Write the evidence note (`2026-12-10-asahi-usb3-after-sleep.md`) from the issue's findings and log lines; check the journal for a hung-task warning from the hang boot.
+- [ ] Task 1.1: Write the evidence note (`2026-12-10-asahi-usb3-after-sleep.md`) from the issue's findings and the log excerpts in the upstream draft; check the journal for a hung-task warning from the hang boot.
 - [ ] Task 1.2: List the BrainStem usb/system entity calls on the USBHub3p. Does any report the upstream link speed? Record the answer in the hub doc's SDK section.
 - [ ] Task 1.3: Test whether USB2 and DATA_OFF port settings survive `stem.system.reset()`. Record the result.
 - [ ] Task 1.4: Decision stop: pick the warning's source (BrainStem or host-side check) with the maintainer.
@@ -29,6 +29,6 @@
 ## Owed to the maintainer
 
 - Hardware run for Tasks 1.2, 1.3 and 2.2 on the Asahi MacBook.
-- Whether to report to Asahi upstream (draft: `asahi-usb3-after-s2idle-report.md`).
+- Whether to report to Asahi upstream (draft: [asahi-usb3-after-s2idle-report.md](./asahi-usb3-after-s2idle-report.md); its TODOs are the macOS/firmware version and the `asahi-diagnose` and journal attachments).
 - Port C after sleep, deeper sleep or lid-close, and whether the wake hang clears without a replug.
 - Whether to try another USB-C port on the Mac, or Fedora 44, to see if this is new with 45. Say so in the setup-guide entry and the evidence note either way.

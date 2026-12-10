@@ -1,5 +1,9 @@
 # EduceLab Devices
 
+[![Tests](https://github.com/educelab/educelab-devices/actions/workflows/tests.yml/badge.svg)](https://github.com/educelab/educelab-devices/actions/workflows/tests.yml)
+[![Docs](https://github.com/educelab/educelab-devices/actions/workflows/docs.yml/badge.svg)](https://educelab.github.io/educelab-devices/)
+[![PyPI](https://img.shields.io/pypi/v/educelab-devices)](https://pypi.org/project/educelab-devices/)
+
 `educelab-devices` provides Python APIs for the imaging hardware used across 
 EduceLab projects: cameras, lights, turntables, gantries, and similar devices.
 Device APIs are organized by hardware type (e.g. `educelab.devices.cameras`, 

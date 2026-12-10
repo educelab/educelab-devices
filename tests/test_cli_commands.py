@@ -206,3 +206,15 @@ def test_simulate_rejects_unknown_role(capsys):
     with pytest.raises(SystemExit) as info:
         main(["simulate", "laser"])
     assert info.value.code == 2
+
+
+def test_discover_says_why_a_backend_is_unavailable_only_when_verbose(backends, capsys):
+    backends(("MissingSdkDevice", ""))
+    main(["discover"])
+    quiet = capsys.readouterr().out
+    assert "not_a_real_sdk_module" not in quiet
+    assert "--verbose" in quiet
+    main(["discover", "--verbose"])
+    loud = capsys.readouterr().out
+    assert "MissingSdkDevice: " in loud
+    assert "not_a_real_sdk_module" in loud

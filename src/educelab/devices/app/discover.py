@@ -46,20 +46,26 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         description="List devices that the installed backends can find, "
         "without opening them.",
     )
+    parser.add_argument(
+        "-v",
+        "--verbose",
+        action="store_true",
+        help="also say why each backend that isn't set up can't be used",
+    )
     parser.set_defaults(func=run)
 
 
 def run(args: argparse.Namespace) -> int:
     sections = []
-    unavailable = []
+    unavailable: dict[str, str] = {}
     found = 0
     for backend in BACKENDS:
         try:
             module = importlib.import_module(backend.module)
             device_class: type[Device] = getattr(module, backend.device_class)
             infos = device_class.discover()
-        except ImportError:
-            unavailable.append(backend.name)
+        except ImportError as exc:
+            unavailable[backend.name] = str(exc) or type(exc).__name__
             continue
         except DeviceError as exc:
             sections.append(f"{backend.name}: discovery failed\n  {exc}")
@@ -80,10 +86,14 @@ def run(args: argparse.Namespace) -> int:
         print("\n\n".join(sections))
     if not found:
         print(("\n" if sections else "") + "No devices found.")
-    if unavailable:
+    if unavailable and getattr(args, "verbose", False):
+        reasons = "\n".join(f"  {name}: {why}" for name, why in unavailable.items())
+        print(f"\nNot set up on this machine:\n{reasons}")
+    elif unavailable:
         print(
             f"\nNot set up on this machine: {', '.join(unavailable)}.\n"
-            "Run `el-devices setup check` to see what each one needs."
+            "Run `el-devices setup check` to see what each one needs, "
+            "or `discover --verbose` for why."
         )
     _setup_hint()
     return 0

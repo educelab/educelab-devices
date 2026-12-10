@@ -4,33 +4,21 @@ setup files the package ships."""
 import argparse
 import sys
 from collections.abc import Callable, Sequence
-from typing import TYPE_CHECKING
 
+from educelab.devices.app import _checks
 from educelab.devices.app._machine import Machine
 from educelab.devices.app._setup_files import (
     SHIPPED,
     USBFS_MEMORY_MB,
     USBFS_PARAMETER,
     ShippedFile,
+    installed_text,
     shipped_text,
+    usbfs_is_enough,
 )
 
-if TYPE_CHECKING:
-    from educelab.devices.app import _checks
-
-# The names `el-devices discover` prints; _checks.BACKENDS has the same keys.
-BACKEND_NAMES = (
-    "acroname",
-    "aravis",
-    "foldio360",
-    "gentl",
-    "gphoto2",
-    "misha",
-    "ptouch",
-    "spinnaker",
-    "xcarve",
-    "xlc",
-)
+# The names `el-devices discover` prints.
+BACKEND_NAMES = tuple(_checks.BACKENDS)
 
 
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
@@ -89,14 +77,16 @@ def check(machine: Machine, backends: Sequence[str] | None, color: str = "auto")
         The exit status: 1 if a requested backend isn't ready, or, when none
         was requested, if an installed backend isn't; else 0.
     """
-    from educelab.devices.app import _checks
-
     paint = _painter(_use_color(machine, color))
     names = list(dict.fromkeys(backends)) if backends else list(BACKEND_NAMES)
     reports = [_checks.check_backend(machine, name) for name in names]
     # Machine checks for the backends asked about, or else the installed ones.
     relevant = {r.backend for r in reports if backends or r.unavailable is None}
-    findings = [f for f in _checks.check_machine(machine) if f.affects & relevant]
+    findings = (
+        [f for f in _checks.check_machine(machine) if f.affects & relevant]
+        if relevant
+        else []
+    )
 
     rows = []
     failed = False
@@ -129,7 +119,7 @@ def check(machine: Machine, backends: Sequence[str] | None, color: str = "auto")
         if report.unavailable is not None and report.reason:
             print(f"  note  {report.reason}")
         if report.fix:
-            _print_fix(report.fix, paint=paint)
+            _print_fix(report.fix, paint)
         for finding in report.findings:
             _print_finding(finding, paint)
         if blocked:
@@ -151,10 +141,8 @@ _STATE_COLORS = {
 }
 
 
-def _summary(report: "_checks.Report", state: "_checks.State", blocked: bool) -> str:
+def _summary(report: _checks.Report, state: _checks.State, blocked: bool) -> str:
     """The one-line reason shown beside a backend's state."""
-    from educelab.devices.app import _checks
-
     if state is _checks.State.NOT_INSTALLED:
         return (report.fix or "").splitlines()[0] if report.fix else ""
     if state is _checks.State.NOT_SUPPORTED:
@@ -190,10 +178,7 @@ def _painter(enabled: bool) -> Callable[[str, str], str]:
     return lambda color, text: f"\033[{_CODES[color]}m{text}\033[0m"
 
 
-def _print_finding(
-    finding: "_checks.Finding", paint: Callable[[str, str], str] | None = None
-) -> None:
-    paint = paint or _painter(False)
+def _print_finding(finding: _checks.Finding, paint: Callable[[str, str], str]) -> None:
     label, color = {
         True: ("ok", "green"),
         False: ("FAIL", "red"),
@@ -204,15 +189,10 @@ def _print_finding(
     for line in rest:
         print(f"        {line}")
     if finding.fix:
-        _print_fix(finding.fix, "see" if finding.ok is None else "fix", paint)
+        _print_fix(finding.fix, paint, "see" if finding.ok is None else "fix")
 
 
-def _print_fix(
-    fix: str,
-    label: str = "fix",
-    paint: Callable[[str, str], str] | None = None,
-) -> None:
-    paint = paint or _painter(False)
+def _print_fix(fix: str, paint: Callable[[str, str], str], label: str = "fix") -> None:
     first, *rest = fix.splitlines()
     print(f"        {paint('dim', label + ':')} {first}")
     for line in rest:
@@ -224,18 +204,13 @@ def _usbfs_is_low(machine: Machine) -> bool:
         value = int(machine.path(USBFS_PARAMETER).read_text())
     except (OSError, ValueError):
         return False
-    return value != 0 and value < USBFS_MEMORY_MB
+    return not usbfs_is_enough(value)
 
 
 def _stale_files(machine: Machine) -> list[ShippedFile]:
     stale = []
     for shipped in SHIPPED:
-        path = machine.path(shipped.target)
-        try:
-            current = path.read_text()
-        except OSError:
-            current = None
-        if current != shipped_text(shipped):
+        if installed_text(machine.path(shipped.target)) != shipped_text(shipped):
             stale.append(shipped)
     return stale
 

@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 from importlib.resources import files
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 
 
 @dataclass(frozen=True)
@@ -27,6 +27,19 @@ SHIPPED = (UDEV_RULES, USBFS_CONFIG)
 
 USBFS_PARAMETER = PurePosixPath("/sys/module/usbcore/parameters/usbfs_memory_mb")
 USBFS_MEMORY_MB = 1000
+
+
+def usbfs_is_enough(megabytes: int) -> bool:
+    """Whether a ``usbfs_memory_mb`` value holds whole frames (0 means no limit)."""
+    return megabytes == 0 or megabytes >= USBFS_MEMORY_MB
+
+
+def installed_text(path: Path) -> str | None:
+    """What's at ``path``, or None if it can't be read."""
+    try:
+        return path.read_text()
+    except OSError:
+        return None
 
 
 def shipped_text(shipped: ShippedFile) -> str:

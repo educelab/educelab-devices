@@ -17,7 +17,9 @@ from educelab.devices.app._setup_files import (
     UDEV_RULES,
     USBFS_MEMORY_MB,
     USBFS_PARAMETER,
+    installed_text,
     shipped_text,
+    usbfs_is_enough,
 )
 from educelab.devices.app._usb import KnownDevice, known_device
 
@@ -219,7 +221,7 @@ def check_aravis(machine: Machine) -> Report:
         where = (
             f"GI_TYPELIB_PATH is {typelib_path}"
             if typelib_path
-            else ("GI_TYPELIB_PATH isn't set")
+            else "GI_TYPELIB_PATH isn't set"
         )
         report.problem(
             f"the Aravis {ARAVIS_VERSION} typelib isn't found ({exc}; {where})", fix
@@ -234,8 +236,9 @@ def check_aravis(machine: Machine) -> Report:
         getattr(aravis, f"get_{part}_version", None)
         for part in ("major", "minor", "micro")
     ]
-    if all(callable(get) for get in getters):
-        report.ok("Aravis " + ".".join(str(get()) for get in getters if get))
+    versions = [str(get()) for get in getters if callable(get)]
+    if len(versions) == len(getters):
+        report.ok("Aravis " + ".".join(versions))
     else:
         report.ok("Aravis (the typelib doesn't report its version)")
     return report
@@ -482,12 +485,15 @@ def unopenable_devices(machine: Machine) -> list[UnopenableDevice]:
         try:
             vendor_id = (entry / "idVendor").read_text().strip()
             product_id = (entry / "idProduct").read_text().strip()
+        except OSError:
+            continue  # interfaces have neither
+        known = known_device(vendor_id, product_id)
+        if known is None:
+            continue
+        try:
             bus = int((entry / "busnum").read_text())
             dev = int((entry / "devnum").read_text())
         except (OSError, ValueError):
-            continue  # interfaces and hubs without these
-        known = known_device(vendor_id, product_id)
-        if known is None:
             continue
         node = f"/dev/bus/usb/{bus:03d}/{dev:03d}"
         path = machine.path(node)
@@ -508,10 +514,7 @@ def check_machine(machine: Machine) -> list[Finding]:
 def _linux_findings(machine: Machine) -> Iterator[Finding]:
     prep = guide(machine, "machine-prep")
     fix = f"{INSTALL_RULES}\n{prep}"
-    try:
-        installed: str | None = machine.path(UDEV_RULES.target).read_text()
-    except OSError:
-        installed = None
+    installed = installed_text(machine.path(UDEV_RULES.target))
     # Rules from elsewhere (the vendor's SDK, the distro, a manual setup) also
     # work, so only an unopenable device, reported below, is a problem.
     if installed is None:
@@ -528,7 +531,7 @@ def _linux_findings(machine: Machine) -> Iterator[Finding]:
     except (OSError, ValueError):
         usbfs = None
     if usbfs is not None:
-        enough = usbfs == 0 or usbfs >= USBFS_MEMORY_MB
+        enough = usbfs_is_enough(usbfs)
         text = f"usbfs_memory_mb is {usbfs}"
         if not enough:
             text += f"; cameras need {USBFS_MEMORY_MB} for whole frames"
@@ -585,7 +588,7 @@ def _serial_group(machine: Machine) -> Iterator[Finding]:
 def _macos_findings(machine: Machine) -> Iterator[Finding]:
     try:
         running = machine.run(["pgrep", "-x", "ptpcamerad"]).returncode == 0
-    except (FileNotFoundError, OSError):
+    except OSError:
         return
     if running:
         yield Finding(

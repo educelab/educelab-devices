@@ -28,9 +28,6 @@ theme:
         icon: lucide/moon
         name: Switch to light mode
 
-# Run logs and evidence stay in the repository, off the site (CLAUDE.md).
-exclude_docs: |
-  evidence/
 markdown_extensions:
   - admonition
   - attr_list

@@ -15,7 +15,7 @@ First the setup steps scattered through the docs are collected into one inventor
 
 - **Phase 2, Linux machine (Fedora 45, 2026-12-09):**
   - Done: `install-rules` ran without root (it printed the sudo command) and with it. It needs the full `sudo "$VIRTUAL_ENV/bin/python" -m …` form, since `sudo` can't see the venv. `usbfs_memory_mb` reads 1000, including after a reboot. `usbcore` is built in. `udevadm verify` on the rules file reports no errors.
-  - Owed: a FLIR camera, the Acroname hub and the PT-1950 open without root. Waiting on the devices.
+  - Done: a FLIR camera, the Acroname hub and the PT-1950 open without root on Fedora 45 (2026-12-10).
 - **Task 7.4, wording approved 2026-12-09 and added to `CLAUDE.md` and `workflow.md`** (kept here for reference):
   - `CLAUDE.md`, a new bullet after "Setup guides":
     > **Docs site:** Update the docs site once the work is done, as the last step before a track or PR closes, rather than while it's under way. Review what the change touched: the setup guides and their matrix, `docs/basics.md` and the device pages, the hardware docs, `docs/reference/` for new public classes or modules, and `mkdocs.yml`'s `nav` for new pages. Then run `zensical build --strict`.
@@ -87,7 +87,7 @@ Collect every setup step that exists today and settle the spec's open questions.
 ### Verification
 
 - [x] Suite, Ruff and format pass (2026-12-08: 3974 passed).
-- [ ] `install-rules` works on a Linux machine, and the devices it covers open without root. Works on Fedora 45; the devices are still owed (see above).
+- [x] `install-rules` works on a Linux machine, and the devices it covers open without root. Confirmed on Fedora 45 with a FLIR camera, the Acroname hub and the PT-1950.
 
 ## Phase 3: `el-devices setup check`
 

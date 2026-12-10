@@ -1,7 +1,7 @@
 """Black level, processing and chunk probe for GenICam cameras
 (camera-processing_20261207, Task 1.1).
 
-    venv/bin/python conductor/tracks/camera-processing_20261207/probe/probe.py CHECK \
+    venv/bin/python conductor/tracks/_archive/camera-processing_20261207/probe/probe.py CHECK \
         [--backend aravis|spinnaker|gentl] [--serial S ...] [--formats F ...]
 
 Checks, from the track's plan:

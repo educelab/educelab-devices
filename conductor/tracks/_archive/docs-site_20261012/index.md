@@ -1,7 +1,7 @@
 # Track: Documentation Site and Machine Setup
 
 **ID:** docs-site_20261012
-**Status:** In Progress
+**Status:** Complete (archived)
 
 ## Documents
 
@@ -15,5 +15,5 @@
 
 ## Quick Links
 
-- [Back to Tracks](../../tracks.md)
-- [Product Context](../../product.md)
+- [Back to Tracks](../../../tracks.md)
+- [Product Context](../../../product.md)

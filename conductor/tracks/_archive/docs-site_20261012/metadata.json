@@ -2,9 +2,9 @@
   "id": "docs-site_20261012",
   "title": "Documentation Site and Machine Setup",
   "type": "feature",
-  "status": "in_progress",
+  "status": "complete",
   "created": "2026-10-12T00:00:00Z",
-  "updated": "2026-12-09T00:00:00Z",
+  "updated": "2026-12-10T00:00:00Z",
   "phases": {
     "total": 7,
     "completed": 2

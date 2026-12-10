@@ -42,6 +42,7 @@ el-devices = "educelab.devices.app.cli:main"
 
 [project.urls]
 Homepage = "https://github.com/educelab/educelab-devices"
+Documentation = "https://educelab.github.io/educelab-devices/"
 Repository = "https://github.com/educelab/educelab-devices"
 
 [dependency-groups]

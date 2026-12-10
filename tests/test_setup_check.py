@@ -417,7 +417,7 @@ def test_missing_rules_file_with_a_blocked_device_is_a_problem(linux):
     node = _usb_device(linux, "2-1", "1e10", "3300", bus=2, dev=4)
     linux.can_open = lambda path: path != node
     (problem,) = [f for f in _checks.check_machine(linux) if f.ok is False]
-    assert "can't be opened" in problem.text
+    assert "can't open" in problem.text
     assert "el-devices setup install-rules" in problem.fix
 
 

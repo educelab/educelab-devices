@@ -109,10 +109,10 @@ def _setup_hint() -> None:
     if not blocked:
         return
     listed = ", ".join(f"{d.known.name} {d.vendor_id}:{d.product_id}" for d in blocked)
+    pronoun = "it" if len(blocked) == 1 else "them"
     print(
-        f"\n{len(blocked)} attached USB device(s) can't be opened by this user "
-        f"({listed}), so the backends can't list them.\n"
-        "Run `el-devices setup check` for the fix."
+        f"\nPlugged in but not listed, because this account can't open {pronoun}: "
+        f"{listed}.\nRun `el-devices setup check` for the fix."
     )
 
 

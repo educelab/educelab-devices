@@ -517,7 +517,9 @@ def _linux_findings(machine: Machine) -> Iterator[Finding]:
     if installed is None:
         yield Finding("the udev rules aren't installed", None, fix, _USB)
     elif installed != shipped_text(UDEV_RULES):
-        yield Finding("the udev rules differ from the ones shipped", None, fix, _USB)
+        yield Finding(
+            "the udev rules differ from the ones this package ships", None, fix, _USB
+        )
     else:
         yield Finding(f"udev rules in {UDEV_RULES.target}", affects=_USB)
 
@@ -537,7 +539,8 @@ def _linux_findings(machine: Machine) -> Iterator[Finding]:
         listed = "\n".join(f"  {device}" for device in blocked)
         affects = frozenset(b for d in blocked for b in d.known.backends)
         yield Finding(
-            f"{len(blocked)} USB device(s) can't be opened by {machine.user}:\n{listed}",
+            f"{machine.user} can't open {len(blocked)} attached USB "
+            f"{'device' if len(blocked) == 1 else 'devices'}:\n{listed}",
             False,
             fix,
             affects,

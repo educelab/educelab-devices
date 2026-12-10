@@ -274,7 +274,7 @@ el-devices xcarve status    # no motion, but resets the controller
 | Permission denied opening the port | Not in `dialout` in this login | Install, step 2; check with `id` |
 | The port disappears right after it appears | `brltty` claimed the bridge | Install, step 2 |
 | `no MISHA answered` | The USB port can't power the panel's board | Use another port or a powered hub |
-| A MISHA panel answers but nothing lights | Its 9 V supply is off, or the plug isn't fully in | Switch it on and seat the plug |
+| A MISHA panel answers but nothing lights | Its 9 V supply is off, or the plug isn't fully in | Switch it on and push the plug fully in |
 
 ## Foldio360 {#foldio360}
 

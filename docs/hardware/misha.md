@@ -19,9 +19,9 @@ inspecting a board. The marked ones come from at most four units.
 
 ## Start here
 
-- **Plug the panel into a USB port that can power it, and switch on its 9 V supply.**
-  The board runs on USB power, and the supply only lights the LEDs. On a weak port the
-  panel shows up but never answers; with the supply off it answers but stays dark
+- **Use a USB port that can power the board, and switch on the 9 V supply.** The board
+  runs on USB power; the supply only lights the LEDs. On a weak port the panel shows up
+  but never answers. With the supply off, it answers but stays dark
   ([Hazards](#hazards)).
 - **Use the driver for the panel's LED set.** `MishaVisNirLight` for a VIS-NIR panel,
   `MishaLight` for an original one. Each refuses the other's panels
@@ -209,10 +209,10 @@ off. It checks that the panel reports each level it set, and exits 1 on a mismat
   and asks for one.
 
 The hardware tests run with `pytest -m hardware tests/test_misha_hardware.py`, once per
-LED set. Each set uses its one attached named panel, or the one named in
-`MISHA_SERIAL_NUMBER`, and is skipped if there's none. They light bands at 25%. They
-also check that the other set's band keys are rejected, and that opening the panel with
-the other set's class is refused.
+LED set. For each set they use the attached named panel of that set, or the panel
+`MISHA_SERIAL_NUMBER` names, and skip the set if there's none. They light bands at 25%.
+They also check that the panel rejects the other set's band keys, and that the other
+set's class refuses to open it.
 
 Dated runs are in [Hardware runs](#hardware-runs).
 
@@ -268,8 +268,8 @@ firmware reflashes. Write the name on the panel's housing too.
 
 The original and VIS-NIR LED sets use the same PCB (rev 1.1) and the same drive
 components, resistors included. Only the LEDs at positions 1–3 differ (**assumed**,
-from the VIS-NIR bill of materials and schematic). The lab has one VIS-NIR system, a
-pair of panels.
+from the VIS-NIR bill of materials and schematic). The lab has one VIS-NIR panel,
+`MISHA_VISNIR_bc4a3981`.
 
 | Position | Original | VIS-NIR |
 |---|---|---|
@@ -313,10 +313,11 @@ panel), a 1040 nm capture would need about 2–5 s (**estimate**).
 ### Current and heat
 
 Every position has its own STCS2A driver with R1 = 0.2 Ω, which sets 500 mA. Each
-driver runs a string of LEDs in series on its board: one for positions 1–4 (365–420 nm,
-so also 1040 nm and white), three for 940 nm and two for every other band (**assumed**,
-from the schematic and the bill of materials). Each driver dissipates about
-(9 V − the string's forward voltage) × 0.5 A:
+driver lights a string of LEDs in series on its board: one LED at positions 1–4
+(365–420 nm, so also 1040 nm and white), three for 940 nm and two for every other band
+(**assumed**, from the schematic and the bill of materials). Each driver burns off the
+supply voltage its string doesn't use, so it dissipates about (9 V minus the string's
+forward voltage) × 0.5 A:
 
 | Band | Drivers lit (both boards) | Panel current | Each driver dissipates |
 |---|---|---|---|
@@ -364,12 +365,13 @@ cool panel ([evidence](https://github.com/educelab/educelab-devices/blob/main/do
 
 - **One board always tripped first**, for both bands, so the two boards' cooling
   differs.
-- **The trip point fits about 50 °C/W** from junction to air. That is the datasheet's
-  figure for the recommended footprint with no extra copper (**estimate**). By that
-  figure, white reaches about 115 °C at 60% and about 130 °C at 70% (unmeasured). The
-  datasheet specifies operation up to 125 °C.
+- **The trips fit a thermal resistance of about 50 °C/W**, from the driver's junction
+  to the air (**estimate**). That is the datasheet's figure for the recommended
+  footprint with no extra copper. By that figure, white's drivers reach about 115 °C at
+  60% and about 130 °C at 70% (unmeasured). The datasheet specifies operation up to
+  125 °C.
 
-What follows for use:
+What this means in use:
 
 - **The working light**: hold white at 60% or less. 70% held for 20 minutes, but how
   much margin it leaves isn't known. Below 100% the light flickers at about 60 Hz, so
@@ -589,7 +591,7 @@ Runs from 2026-12-09 on are in
 - [2026-12-10: original set on firmware 2.1.0](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/misha/2026-12-10-original-firmware-2-1-0.md)
   on `MISHA_5d5bbef1`.
 
-### Last run before the evidence folder
+### 2026-10-20: original panels on firmware 2.0.0
 
 **2026-10-20**, macOS (Apple Silicon), Python 3.14. Two panels, both firmware 2.0.0,
 hardware 1.1: `MISHA_2108d7a8` and `MISHA_e6a00ad8`. Raw logs: `misha-1-check.log`,

@@ -198,7 +198,7 @@ Devices: MISHA LED panels, XLC2 lights and the X-Carve's X-Controller. Hardware 
 1. Install the `serial` extra: `pip install "educelab-devices[serial]"`. macOS has drivers for all three USB-serial bridges, so nothing else is needed.
 2. **MISHA:** a panel is found only once its bridge's USB serial number is set to a MISHA name. Name each new panel once, on any machine: see [Naming a panel](../hardware/misha.md#naming-a-panel).
 3. **XLC2:** give each board a unit ID once: `el-devices xlc --port <port> --set-id XLC2-01`.
-4. The MISHA panel's board runs on USB power, and its 9 V supply only lights the LEDs. Without the supply it answers but stays dark. On a USB port that can't power it, the port appears but nothing answers.
+4. Plug each MISHA panel into a USB port that can power its board, and switch on its 9 V supply. On a weak port, the panel's port appears but nothing answers. Without the supply, it answers but stays dark.
 
 Opening a serial port resets the board behind it, and a reset X-Carve loses its homing. While a rig is in use, don't run `el-devices discover` or other tools that open serial ports.
 
@@ -216,7 +216,7 @@ el-devices xcarve status    # no motion, but resets the controller
 |---|---|---|
 | A MISHA panel isn't listed | Its bridge isn't named | [Name the panel](../hardware/misha.md#naming-a-panel) |
 | `no MISHA answered` | The USB port can't power the panel's board | Use another port or a powered hub |
-| A MISHA panel answers but nothing lights | Its 9 V supply is off, or the plug isn't fully in | Switch it on and seat the plug |
+| A MISHA panel answers but nothing lights | Its 9 V supply is off, or the plug isn't fully in | Switch it on and push the plug fully in |
 | `Could not exclusively lock port ... [Errno 35]` | Another program has the port open | Close `screen`, `minicom` or the other program |
 
 ## Foldio360 {#foldio360}

@@ -78,8 +78,8 @@ original panel `MISHA_2108d7a8`, every band at 100%) used 250 ms at 730 nm, 167 
 850 nm and 250 ms at 940 nm. Scaling each by the ratios above gives 1.2 s, 2.4 s and
 3.8 s for 1040 nm.
 
-The Nikon loses sensitivity toward the infrared faster than the IDS camera. Per ms, its
-white-reference reading at 940 nm was about 0.73 times its reading at 850 nm, relative
-to the IDS camera's. Continuing that fall-off to 1040 nm puts a 1040 nm capture at about
-2–5 s, depending on the target level. This is an estimate: the panels differ, and the
+The Nikon loses sensitivity toward the infrared faster than the IDS camera. From 850 nm
+to 940 nm, its white-reference signal per ms fell about a quarter more than the IDS
+camera's. If it keeps falling that way to 1040 nm, a 1040 nm capture needs about 2–5 s,
+depending on how bright the target should read. This is an estimate: the panels differ, and the
 Nikon's response at 1040 nm wasn't measured.

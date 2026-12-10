@@ -133,7 +133,9 @@ def check(machine: Machine, backends: Sequence[str] | None, color: str = "auto")
         for finding in report.findings:
             _print_finding(finding, paint)
         if blocked:
-            print(f"  {paint('red', 'FAIL')}  fixed in the Machine section below")
+            print(
+                f"  {paint('red', 'FAIL')}  see the Machine section below for what to fix"
+            )
     if findings:
         print("\nMachine")
         for finding in findings:
@@ -160,7 +162,7 @@ def _summary(report: "_checks.Report", state: "_checks.State", blocked: bool) ->
     failures = [f.text.splitlines()[0] for f in report.findings if f.ok is False]
     if state is _checks.State.NOT_READY:
         if not failures:
-            return "fixed in the Machine section below" if blocked else ""
+            return "see the Machine section below for what to fix" if blocked else ""
         more = f" (and {len(failures) - 1} more)" if len(failures) > 1 else ""
         return failures[0] + more
     passed = [f.text.splitlines()[0] for f in report.findings if f.ok]

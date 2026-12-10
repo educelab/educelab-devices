@@ -613,3 +613,15 @@ def test_find_producers_reads_the_given_environment(tmp_path):
     folder = _producers(tmp_path, "a.cti", "notes.txt")
     env = {"GENICAM_GENTL64_PATH": os.pathsep.join([str(folder), ""])}
     assert find_producers(env) == [str(folder / "a.cti")]
+
+
+def test_several_blocked_devices_are_counted_and_each_listed(linux):
+    nodes = [
+        _usb_device(linux, f"2-{n}", "1e10", "3300", bus=2, dev=n + 3)
+        for n in (1, 2, 3)
+    ]
+    linux.can_open = lambda path: path not in nodes
+    (problem,) = [f for f in _checks.check_machine(linux) if f.ok is False]
+    first, *listed = problem.text.splitlines()
+    assert first == "lab can't open 3 attached USB devices:"
+    assert len(listed) == 3

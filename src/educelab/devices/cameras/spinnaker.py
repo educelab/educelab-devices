@@ -1,7 +1,7 @@
 """FLIR/Teledyne machine-vision cameras, through the Spinnaker SDK (PySpin).
 
-PySpin is imported on first use, so this module imports without it. See
-``docs/hardware/spinnaker.md`` for installing the SDK.
+PySpin is imported on first use, so this module imports without it. The setup
+guides (``docs/setup/``) say how to install the SDK.
 """
 
 import functools
@@ -64,8 +64,8 @@ T = TypeVar("T")
 MIN_SPINNAKER_VERSION = (4, 4, 0)
 
 _INSTALL_DOCS = (
-    "See docs/hardware/spinnaker.md: https://github.com/educelab/educelab-devices/"
-    "blob/main/docs/hardware/spinnaker.md"
+    "Setup steps for each OS, and `el-devices setup check` to see what's missing: "
+    "https://educelab.github.io/educelab-devices/setup/"
 )
 PYSPIN_INSTALL_HINT = (
     "PySpin is not on PyPI. Install the Spinnaker SDK "

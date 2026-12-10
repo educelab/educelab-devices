@@ -86,7 +86,7 @@ def test_missing_genicam_names_the_extra(monkeypatch):
 
 def test_the_install_hint_names_the_producer_variable():
     assert "GENICAM_GENTL64_PATH" in GENTL_INSTALL_HINT
-    assert "usb3-vision.md" in GENTL_INSTALL_HINT
+    assert "educelab-devices/setup/" in GENTL_INSTALL_HINT
 
 
 def test_producers_are_found_on_the_gentl_path(tmp_path, monkeypatch):

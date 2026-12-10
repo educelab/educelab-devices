@@ -88,7 +88,7 @@ def test_unknown_serial_fails(pyspin, capsys):
 def test_without_pyspin_points_to_the_install_docs(monkeypatch, capsys):
     monkeypatch.setitem(sys.modules, "PySpin", None)
     assert main(["spinnaker"]) == 1
-    assert "docs/hardware/spinnaker.md" in capsys.readouterr().err
+    assert "educelab-devices/setup/" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize("bad", [["--frames", "-1"], ["--exposure", "0"]])

@@ -234,8 +234,8 @@ def check_aravis(machine: Machine) -> Report:
         getattr(aravis, f"get_{part}_version", None)
         for part in ("major", "minor", "micro")
     ]
-    if all(getters):
-        report.ok("Aravis " + ".".join(str(get()) for get in getters))
+    if all(callable(get) for get in getters):
+        report.ok("Aravis " + ".".join(str(get()) for get in getters if get))
     else:
         report.ok("Aravis (the typelib doesn't report its version)")
     return report
@@ -512,10 +512,12 @@ def _linux_findings(machine: Machine) -> Iterator[Finding]:
         installed: str | None = machine.path(UDEV_RULES.target).read_text()
     except OSError:
         installed = None
+    # Rules from elsewhere (the vendor's SDK, the distro, a manual setup) also
+    # work, so only an unopenable device, reported below, is a problem.
     if installed is None:
-        yield Finding("the udev rules aren't installed", False, fix, _USB)
+        yield Finding("the udev rules aren't installed", None, fix, _USB)
     elif installed != shipped_text(UDEV_RULES):
-        yield Finding("the udev rules are out of date", False, fix, _USB)
+        yield Finding("the udev rules differ from the ones shipped", None, fix, _USB)
     else:
         yield Finding(f"udev rules in {UDEV_RULES.target}", affects=_USB)
 

@@ -395,17 +395,30 @@ def test_brother_matches_only_the_pt_1950(linux):
     assert [f for f in _checks.check_machine(linux) if f.ok is False] == []
 
 
-def test_missing_rules_file_is_a_problem(linux):
+def test_missing_rules_file_is_only_a_note_when_devices_open(linux):
     linux.path(UDEV_RULES.target).unlink()
+    findings = _checks.check_machine(linux)
+    assert [f for f in findings if f.ok is False] == []
+    (note,) = [f for f in findings if f.ok is None]
+    assert "udev rules" in note.text
+    assert "el-devices setup install-rules" in note.fix
+
+
+def test_other_rules_file_is_only_a_note_when_devices_open(linux):
+    _write(linux, UDEV_RULES.target, "# someone else's rules\n")
+    findings = _checks.check_machine(linux)
+    assert [f for f in findings if f.ok is False] == []
+    (note,) = [f for f in findings if f.ok is None]
+    assert "differ" in note.text
+
+
+def test_missing_rules_file_with_a_blocked_device_is_a_problem(linux):
+    linux.path(UDEV_RULES.target).unlink()
+    node = _usb_device(linux, "2-1", "1e10", "3300", bus=2, dev=4)
+    linux.can_open = lambda path: path != node
     (problem,) = [f for f in _checks.check_machine(linux) if f.ok is False]
-    assert "udev rules" in problem.text
+    assert "can't be opened" in problem.text
     assert "el-devices setup install-rules" in problem.fix
-
-
-def test_outdated_rules_file_is_a_problem(linux):
-    _write(linux, UDEV_RULES.target, "# an older version\n")
-    (problem,) = [f for f in _checks.check_machine(linux) if f.ok is False]
-    assert "out of date" in problem.text
 
 
 @pytest.mark.parametrize(("value", "ok"), [("16", False), ("1000", True), ("0", True)])

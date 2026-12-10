@@ -22,7 +22,8 @@ From issue #79.
 - **`connected usb3` is a port-to-device link only.** It says nothing about the hub's link to the host.
 - **Unknown:** whether BrainStem reports the hub's upstream link speed.
 - **Unknown:** whether USB2 and DATA_OFF port settings survive `stem.system.reset()`.
-- **Unknown:** whether this began with Fedora Asahi 45 or also happens on 44; whether port C, deeper sleep or lid-close behave differently; whether the hang clears without a replug.
+- **Related upstream:** [AsahiLinux/linux#497](https://github.com/AsahiLinux/linux/issues/497) (M2 Max, kernels 6.19 and 7.0): devices attached during s2idle are lost on resume (`xHC error in resume, USBSTS 0x401, Reinit`) and come back on replug. So the sleep problem predates Fedora Asahi 45. #497 doesn't mention the pipehandler error or USB 2 only after a replug. Its workaround is `tuxvdmtool disconnect`.
+- **Unknown:** whether the USB-2-only-after-sleep part is new with Fedora Asahi 45 or also happens on 44; whether port C, deeper sleep or lid-close behave differently; whether the hang clears without a replug.
 - **Environment:** MacBook Pro 14" M3 Max, Fedora Asahi 45, kernel 7.3.4-401.asahi.fc45.aarch64+16k; USBHub3p serial 0x1A43352C, firmware 2.9.20.
 
 ## Requirements

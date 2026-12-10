@@ -163,6 +163,7 @@ This may be unrelated. It's included in case it matters.
 - The `Failed to lock pipehandler` message on **disconnect** appears in every case and doesn't predict failure. The same message at **connect**, just before the xHCI buses are registered, coincides with SuperSpeed failing.
 - The behavior looks like ATC PHY or USB 3 pipe state that isn't restored after s2idle resume, on all ATC PHYs, not only the one in use when the system suspended.
 - Not yet tested: lid-close vs. manual suspend; suspend length beyond about 2 minutes; s2idle followed by hot-plug on port C; whether the hang on resume eventually clears without a replug.
+- Possibly related: [AsahiLinux/linux#497](https://github.com/AsahiLinux/linux/issues/497) (M2 Max, 6.19 and 7.0) reports devices attached during s2idle missing on resume after `xHC error in resume, USBSTS 0x401, Reinit`. That matches our hang case, but #497 doesn't report the pipehandler error or a High-Speed-only replug. _TODO: check whether the hang boot logged `USBSTS 0x401` on resume or `CMD_RUN timeout` on suspend, and whether `tuxvdmtool disconnect` (the workaround in #497) restores SuperSpeed._
 - Happy to test patches, or collect more debug output (dynamic debug for `phy-apple-atc`, `dwc3`, `xhci_hcd`, or traces).
 
 Attachments: _TODO: `asahi-diagnose` output, and full `journalctl -k -b <n>` for the affected boots_

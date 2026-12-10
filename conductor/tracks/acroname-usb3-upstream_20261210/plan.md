@@ -31,4 +31,7 @@
 - Hardware run for Tasks 1.2, 1.3 and 2.2 on the Asahi MacBook.
 - Whether to report to Asahi upstream (draft: [asahi-usb3-after-s2idle-report.md](./asahi-usb3-after-s2idle-report.md); its TODOs are the macOS/firmware version and the `asahi-diagnose` and journal attachments).
 - Port C after sleep, deeper sleep or lid-close, and whether the wake hang clears without a replug.
-- Whether to try another USB-C port on the Mac, or Fedora 44, to see if this is new with 45. Say so in the setup-guide entry and the evidence note either way.
+- Whether to try another USB-C port on the Mac, or Fedora 44, to see if the USB-2-only part is new with 45 (the sleep problem itself isn't: see [AsahiLinux/linux#497](https://github.com/AsahiLinux/linux/issues/497)). Say so in the setup-guide entry and the evidence note either way.
+- Check the hang boot's journal for `xHC error in resume, USBSTS 0x401, Reinit` and `CMD_RUN timeout`. If present, the attached-during-sleep part is #497.
+- Try `tuxvdmtool disconnect` after a sleep (does it support the M3 Max?). If it restores USB 3 without a reboot, it goes in the setup-guide workaround.
+- Rewrite the upstream draft by hand before posting; #497 asked a reporter not to paste Claude output. File it as its own issue and link #497.

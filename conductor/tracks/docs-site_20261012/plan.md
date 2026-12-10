@@ -29,6 +29,10 @@ First the setup steps scattered through the docs are collected into one inventor
 - **Phase 3, the same Linux machine:**
   - Done: before `install-rules`, `setup check` and `discover` named the devices this user couldn't open. After it, `setup check` reported nothing missing.
   - Not available: a user outside `dialout` to try.
+- **Code review of `src/` and `tests/` (2026-12-10):** `/code-review high --fix`, `/ux-writing` and `/simplify` ran on the setup check, `install-rules` and `discover` changes, and their fixes are committed.
+  - A missing or different udev rules file is now a note, not a failure. A known device that can't be opened is still a failure.
+  - `el-devices discover --verbose` says why a backend isn't set up. Without it, `discover` only names those backends.
+  - Larger refactors from `/simplify` (a shared import helper, one backend registry, generating the rules file) were left out on purpose.
 
 ## Phase 1: Inventory and design
 
@@ -201,7 +205,7 @@ The maintainer handed the walkthroughs to a student (2026-12-09), so they don't 
 
 ## Final Verification
 
-- [x] All acceptance criteria met, except the Linux checks owed above and the live-site check after merge
+- [x] All acceptance criteria met, except the live-site check after merge
 - [x] Tests passing
 - [x] Documentation updated
 - [x] Ready for review

@@ -39,8 +39,8 @@ the firmware in [`firmware/misha/`](https://github.com/educelab/educelab-devices
 units may differ in parts such as the USB-serial bridge. Record what each unit has.
 
 Unless marked **verified**, board facts on this page come from the schematic, bill of
-materials and Gerbers in the lab's OneDrive (EduceLab - General › FLEX › Photo Lab
-Outfitting › MISHA Spectral System), not from inspecting a board. The marked ones come from at most four units.
+materials and Gerbers that RIT provided, not from inspecting a board. The marked ones
+come from at most four units.
 
 ## Identity
 

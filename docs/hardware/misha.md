@@ -59,6 +59,12 @@ Manual check: `el-devices misha`.
   which lights two positions; see [LED sets](#led-sets)). Both driver classes declare
   `concurrency = ChannelConcurrency.EXCLUSIVE`. Because a band set to 0% doesn't turn
   the lit one off, the driver sends any level above 0 as at least 1%.
+- **Power**: the Arduino Nano runs on USB power. Its VIN pin isn't connected, and its
+  5 V pin supplies the expanders on both boards. The 9 V barrel jack (CUI PJ-002BH)
+  feeds only the LED drivers, the fan header and the second board's drivers, through
+  the power switch, a reverse-polarity diode and a 220 µF capacitor (**assumed**, from
+  the schematic). So with the 9 V off, the board still answers and accepts commands
+  but lights nothing. **Verified** on `MISHA_VISNIR_bc4a3981`, 2026-12-09.
 
 ### How a panel shows up on the host
 
@@ -139,11 +145,51 @@ about (9 V − the LED's forward voltage) × 0.5 A:
 | VIS-NIR white | 2 | about 1 A | about 3.1 W |
 | Any other band | 2 | about 1 A | up to about 3.1 W (850 nm, the hottest original band) |
 
-Both new LEDs run below their rated maximum. White is the first band meant to be held
-on for long periods, at about the heat of the original 850 nm band, and the blower fan
-in the bill of materials is unpopulated. Neither the firmware nor the driver limits
-brightness; a 60-minute soak at 100% (see [Unknowns](#unknowns)) decides whether one is
-needed. A change to R1 changes every figure in this table.
+Both new LEDs run below their rated maximum, but their drivers don't: see
+[Thermal shutdown](#thermal-shutdown). The blower fan in the bill of materials is
+unpopulated. A change to R1 or to the supply voltage changes every figure in this table.
+
+### Thermal shutdown
+
+**At 100%, the 1040 nm and white drivers overheat and switch themselves off.** The
+STCS2A turns its output off when its junction reaches 155 °C and back on once it has
+cooled by 25 °C (datasheet). Held on, a hot LED blinks off for a moment at a time and
+comes back. The firmware doesn't notice, and `STATE` still reports the set level.
+**Measured** on `MISHA_VISNIR_bc4a3981`, 2026-12-09 and 10: each run held one band
+from cold and photographed the panel once a second, tracking each LED separately.
+
+| Band and level | Each driver dissipates | Hold | First dropout |
+|---|---|---|---|
+| 1040 nm at 100% | about 3.65 W | 2 min | 33–48 s |
+| White at 100% | about 3.05 W | 5 min | 127 s on one board, 297 s on the other |
+| 1040 nm at 75% | about 2.7 W | 2 min, then 5 min | none in 2 min; 135 s in 5 min |
+| White at 70% | about 2.1 W | 20 min | none |
+| White at 60% | about 1.8 W | 20 min | none |
+
+- **One board always tripped first**, for both bands, so the boards' cooling differs.
+- **The trip point fits about 50 °C/W** from junction to air, the datasheet's figure
+  for the recommended footprint with no extra copper (**estimate**). By that figure,
+  white reaches about 115 °C at 60% and about 130 °C at 70% (unmeasured; the datasheet
+  specifies operation up to 125 °C).
+- **The working light**: hold white at 60% or less. 70% held for 20 minutes, but how
+  much margin it leaves isn't known. Below 100% the light flickers at about 60 Hz, so
+  frame and focus under it with exposures of 1/60 s or longer (see
+  [Brightness and exposure](#brightness-and-exposure)).
+- **1040 nm captures**: a single exposure at 100% is safe. On 99% Spectralon, 1040 nm
+  needed 4.9 times the exposure of 730 nm, 14.5 times 850 nm and 15 times 940 nm (IDS
+  U3-36PxXCP-M, 2026-12-10). Scaled to the Nikon Z 7II scans of 2026-11-05 (f/11,
+  ISO 400, an original panel), that is about 2–5 s, well inside the 33 s before the
+  first dropout. Don't hold 1040 nm on for framing or focusing, and let the panel rest
+  between repeated captures.
+- **A lower supply voltage would fix it at the source.** The 9 V supply feeds only the
+  drivers (see [What the firmware drives](#what-the-firmware-drives)), and everything
+  above the LED's forward voltage turns into heat in the driver. At 6 V each driver
+  would dissipate about 2.15 W for 1040 nm and 1.5 W for white (**estimate**). 5 V may
+  leave the blue bands too little headroom to reach full current. Before switching,
+  check that every band at 100% is as bright on the new supply as on 9 V, and that its
+  plug and polarity match.
+
+Neither the firmware nor the driver limits brightness.
 
 ## Naming a panel
 
@@ -280,7 +326,8 @@ port took 5–115 ms more. Round trips over 20 tries: `ID` 36 ms median (max 37 
 
 **Run bands at 100% and set exposure with the camera.** Below 100% the light flickers,
 so dimming a band changes brightness from frame to frame unless the exposure is long
-enough. To trim exposure against a reference such as Spectralon, keep to these limits:
+enough. The exception is holding 1040 nm or white on for long periods: see
+[Thermal shutdown](#thermal-shutdown). To trim exposure against a reference such as Spectralon, keep to these limits:
 
 | Level | Exposure that stays within ~1% frame to frame |
 |---|---|
@@ -326,10 +373,13 @@ level and shutter speed, comparing the frame-to-frame spread of the mean against
 
 ## Hazards
 
-- **The bridge runs on USB power.** With the panel's 9 V supply off, the port still
-  appears and discovery still lists the panel, but nothing answers at any baud rate
-  and opening fails with "no MISHA answered". Check the supply first. **Verified** on
-  `MISHA_5d5bbef1`, 2026-11-23.
+- **The board runs on USB power.** The 9 V supply only lights the LEDs, so with it off
+  or unseated, a panel answers and acknowledges every command but stays dark
+  (**verified** on `MISHA_VISNIR_bc4a3981`, 2026-12-09). On a USB port that can't
+  power the board, the port still appears and discovery still lists the panel, but
+  nothing answers at any baud rate and opening fails with "no MISHA answered"
+  (**verified** on `MISHA_5d5bbef1`, 2026-11-23). If nothing answers, try another port
+  or a powered hub; if nothing lights, check the supply.
 - **Opening the port resets the board.** The DTR line pulses when a port opens, which
   resets an Arduino-style board. Asking pyserial to keep DTR low doesn't reliably stop
   it on Linux or macOS. **Verified** on macOS: reopening a MISHA panel resets it (see
@@ -350,23 +400,24 @@ level and shutter speed, comparing the frame-to-frame spread of the mean against
 - **1040 nm is invisible.** A VIS-NIR panel lit at 1040 nm looks dark, so you can't
   tell by looking whether it's on. Ask `STATE`, or check with a camera without an IR
   cut filter.
-- **White is held on.** The white working light is meant to stay lit for long
-  periods, at about the heat of the original 850 nm band, with no fan fitted (see
-  [Current and heat](#current-and-heat)). Until the soak test is done, don't leave it
-  on at 100% unattended.
+- **1040 nm and white overheat at 100%.** Held on, their drivers switch off and back
+  on by themselves within a minute or two, and the panel reports nothing wrong (see
+  [Thermal shutdown](#thermal-shutdown)). Run the white working light at 60% or less,
+  and don't hold 1040 nm on between captures.
 - **Locking the bridge's configuration** in Xpress Configurator is permanent.
 
 ## Unknowns
 
-- **Whether the white light needs a brightness limit.** Settle it with a soak: white at
-  100% for 60 minutes, recording the star's and the white position's STCS2A
-  temperatures and `STATE` every 10 minutes, plus one exposure-length run of `1040nm`
-  at 100%.
+- **How hot the drivers actually get.** The working-light limit rests on dropouts, not
+  temperatures. Reading the hotter board's white STCS2A after 20 minutes at 70% would
+  show its margin: under about 120 °C, 70% is comfortable; near 140 °C, keep to 60%.
+- **Whether a 5 or 6 V supply lights every band fully.** A bench supply and a photo of
+  each band at 100% on 9, 6 and 5 V would settle it.
+- **The 1040 nm exposure on the Nikon Z 7II.** The 2–5 s under
+  [Thermal shutdown](#thermal-shutdown) is scaled from another camera; one test shot
+  would settle it.
 - The 1040 nm LED's spectral width. The preliminary datasheet gives 40 nm FWHM, but a
   distributor lists 80 nm for the `-XS-T` variant. A spectrometer would settle it.
-- Nothing about the VIS-NIR panels has been checked on hardware yet: their bridge,
-  naming, firmware, and the driver.
-
 - Whether units beyond the three checked use the CP2102N, and what else they might use.
   Check each new unit's USB IDs.
 - Boot time on units other than `MISHA-e6a00ad8`. `MISHA-2108d7a8` opened every time
@@ -396,7 +447,19 @@ opening the panel with the other set's class is refused.
 
 ### Last run
 
-**2026-10-20**, macOS (Apple Silicon), Python 3.14. Two panels, both firmware 2.0.0,
+**2026-12-09, VIS-NIR**, macOS (MacBook Pro). `MISHA_VISNIR_bc4a3981`, firmware 2.1.0,
+hardware 1.1.
+
+- `el-devices discover` listed it as `misha-visnir`. `el-devices misha` read back every
+  band, and refused the panel without `--visnir`, saying to add it.
+- Hardware tests: 26 passed, 32 skipped (the original set and the UV bands).
+- Band positions, checked by eye: each band from 420 to 940 nm lit the right colour at
+  the same position on both boards, in order. `1040nm`, seen through a phone camera,
+  lit two positions per board, and `white` lit the white LED on both.
+- Hold tests and band brightness, 2026-12-09 and 10: see
+  [Thermal shutdown](#thermal-shutdown).
+
+**2026-10-20, original set**, macOS (Apple Silicon), Python 3.14. Two panels, both firmware 2.0.0,
 hardware 1.1: `MISHA-2108d7a8` and `MISHA-e6a00ad8`. Raw logs: `misha-1-check.log`,
 `misha-2-tests*.log`.
 

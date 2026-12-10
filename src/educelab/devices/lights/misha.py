@@ -139,11 +139,12 @@ class _MishaPanels(Light):
 
     @classmethod
     def discover(cls) -> list[DeviceInfo]:
-        """List the named panels attached, without opening their ports.
+        """List the attached named panels of this LED set, without opening their ports.
 
         Panels whose USB serial number hasn't been set to a MISHA name aren't
-        listed (docs/hardware/misha.md#naming-a-panel). The firmware version is only
-        known once a panel is opened.
+        listed: see Naming a panel in the MISHA hardware notes
+        (https://educelab.github.io/educelab-devices/hardware/misha/#naming-a-panel).
+        The firmware version is only known once a panel is opened.
 
         Raises:
             ImportError: pyserial isn't installed.
@@ -187,8 +188,8 @@ class _MishaPanels(Light):
             identity = handshake(transport, "ID", _parse_identity, HANDSHAKE_TIMEOUT_S)
             if identity is None:
                 raise DeviceNotFound(
-                    f"no {self._MODEL} answered on {self._port!r}; check the port, "
-                    "or that the board isn't held by another program"
+                    f"no MISHA panel answered on {self._port!r}; check that its "
+                    "9 V supply is on and that no other program has the port open"
                 )
             name, hardware, firmware = identity
             if name.casefold() != self._ID_NAME.casefold():
@@ -201,8 +202,8 @@ class _MishaPanels(Light):
             if parse_version(firmware) < self._MIN_FIRMWARE:
                 minimum = ".".join(map(str, self._MIN_FIRMWARE))
                 raise DeviceError(
-                    f"{self!r} has firmware {firmware}, but this driver needs "
-                    f"{minimum} or newer. {REFLASH_HINT}"
+                    f"{self!r} has firmware {firmware}, but {type(self).__name__} "
+                    f"needs {minimum} or newer. {REFLASH_HINT}"
                 )
             self._hardware_version = hardware
             self._firmware_version = firmware
@@ -271,15 +272,18 @@ class _MishaPanels(Light):
 
 
 class MishaLight(_MishaPanels):
-    """The MISHA LED panels: 16 monochromatic bands from 365 nm to 940 nm.
+    """A MISHA panel with the original LED set: 16 bands from 365 nm to 940 nm.
 
     Only one band is lit at a time, so `concurrency` is ``EXCLUSIVE``:
     setting a level above zero on one channel turns the others off, and
     setting an unlit band to zero changes nothing. Levels are sent as whole
     percent, and any level above zero as at least 1%. Levels are read from the
-    panel, and opening leaves it as it was. Closing turns everything off.
+    panel. Opening changes no band itself, but opening the port usually resets
+    the board, which turns every band off. Closing turns everything off.
     Needs firmware 2.0.0 or newer. A VIS-NIR panel is refused when opened:
     use `MishaVisNirLight` for those.
+
+    The 365, 385 and 395 nm bands are ultraviolet.
 
     Args:
         port: Serial port, e.g. ``"COM3"`` or ``"/dev/ttyUSB0"``.
@@ -290,9 +294,13 @@ class MishaLight(_MishaPanels):
             pyserial. For tests.
 
     With neither ``port`` nor ``serial_number``, `open()` uses the one named
-    panel attached, failing if there are none or several, and later opens
-    look for that same panel. Ports are only ever opened once matched, since
-    opening one resets the board behind it.
+    panel of this LED set attached, failing if there are none or several, and
+    later opens look for that same panel. Ports are only ever opened once
+    matched, since opening one resets the board behind it.
+
+    `open()` raises `DeviceNotFound` if no panel is found, its port can't be
+    opened, or nothing answers. It raises `DeviceError` for a panel of the other
+    LED set, older firmware, several panels, or a state it can't read.
 
     Raises:
         ValueError: Both ``port`` and ``serial_number`` were given.
@@ -308,22 +316,33 @@ class MishaLight(_MishaPanels):
 
 
 class MishaVisNirLight(_MishaPanels):
-    """The MISHA VIS-NIR panels: 420 nm to 1040 nm, and a white working light.
+    """A MISHA panel with the VIS-NIR LED set: 420–940 nm, 1040 nm and white.
 
     The same panels as `MishaLight`, with 1040 nm LEDs and a white light
     fitted in place of the three ultraviolet bands. Channels are ``420nm`` to
     ``940nm``, ``1040nm``, and ``white``, which has no wavelength. They behave
-    as `MishaLight`'s do, and the arguments are the same. Needs firmware 2.1.0
-    or newer built for the VIS-NIR LED set (``firmware/misha/README.md``). An
-    original panel is refused when opened: use `MishaLight` for those.
+    as `MishaLight`'s do, and opening and errors work the same way. Needs
+    firmware 2.1.0 or newer built for the VIS-NIR LED set (see
+    https://github.com/educelab/educelab-devices/blob/main/firmware/misha/README.md).
+    An original panel is refused when opened: use `MishaLight` for those.
+
+    At 100%, the 1040 nm and white bands overheat their LED drivers within a
+    minute (1040 nm) or a few minutes (white) and blink off. Single captures
+    are fine; for a working light, keep white at 60% or less
+    (https://educelab.github.io/educelab-devices/hardware/misha/#thermal-shutdown).
 
     Args:
         port: Serial port, e.g. ``"COM3"`` or ``"/dev/ttyUSB0"``.
-        serial_number: USB serial number of the panel's port, e.g.
-            ``"MISHA_VISNIR_3f9a2c7e"``. Without one, the named panels whose
-            serial number contains ``VISNIR`` are this LED set's.
+        serial_number: USB serial number of the panel's port, matched exactly
+            but ignoring case, e.g. ``"MISHA_VISNIR_3f9a2c7e"``. Found again
+            on each `open()`, so it survives the port being renamed after a
+            replug.
         transport: Connection to use instead of opening ``port`` with
             pyserial. For tests.
+
+    With neither ``port`` nor ``serial_number``, `open()` uses the one named
+    panel attached whose serial number contains ``VISNIR``, failing if there
+    are none or several.
 
     Raises:
         ValueError: Both ``port`` and ``serial_number`` were given.

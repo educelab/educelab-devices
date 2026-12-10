@@ -416,7 +416,8 @@ def _unnamed_misha(machine: Machine, report: Report, ports: list) -> None:
     for port in (p for p in bridges if not NAMED_PANELS.matches(p)):
         report.note(
             f"{port.device} is a CP2102N bridge without a MISHA name; if it's "
-            "a MISHA panel, name it so discovery finds it",
+            "a MISHA panel, name it MISHA_<hex> or MISHA_VISNIR_<hex> so "
+            "discovery finds it",
             guide(machine, "serial"),
         )
 
@@ -451,7 +452,7 @@ BACKENDS: dict[str, Callable[[Machine], Report]] = {
     "foldio360": check_foldio360,
     "gentl": check_gentl,
     "gphoto2": check_gphoto2,
-    "misha": _serial_check("misha", _misha_matches, "named MISHA panel(s)"),
+    "misha": _serial_check("misha", _misha_matches, "named original MISHA panel(s)"),
     "misha-visnir": _serial_check(
         "misha-visnir", _misha_visnir_matches, "named MISHA VIS-NIR panel(s)"
     ),

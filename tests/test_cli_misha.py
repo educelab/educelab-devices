@@ -82,10 +82,17 @@ def test_missing_panel_is_reported(monkeypatch, capsys):
     assert "no named MISHA" in capsys.readouterr().err
 
 
-@pytest.mark.parametrize("level", ["0", "1.5", "x"])
+@pytest.mark.parametrize("level", ["0", "0.004", "1.5", "x"])
 def test_level_must_be_a_fraction_above_zero(level, capsys):
     with pytest.raises(SystemExit) as info:
         main(["misha", "--level", level])
+    assert info.value.code == 2
+
+
+@pytest.mark.parametrize("dwell", ["-1", "x"])
+def test_dwell_must_be_zero_or_more_seconds(dwell, capsys):
+    with pytest.raises(SystemExit) as info:
+        main(["misha", "--dwell", dwell])
     assert info.value.code == 2
 
 
@@ -141,6 +148,7 @@ def test_a_port_is_opened_as_an_original_panel_and_never_retried(visnir_panel, c
     assert main(["misha", "--dwell", "0", "--port", "COM7"]) == 1
     err = capsys.readouterr().err
     assert "VIS-NIR" in err and "add --visnir" in err
+    assert "reflash" in err
     assert "MishaVisNirLight" not in err
     assert fake.written == ["ID"]
 
@@ -148,7 +156,20 @@ def test_a_port_is_opened_as_an_original_panel_and_never_retried(visnir_panel, c
 def test_visnir_flag_on_an_original_panel_says_to_leave_it_out(panel, capsys):
     fake, _ = panel
     assert main(["misha", "--dwell", "0", "--port", "COM7", "--visnir"]) == 1
-    assert "leave out --visnir" in capsys.readouterr().err
+    err = capsys.readouterr().err
+    assert "leave out --visnir" in err and "reflash" in err
+    assert fake.written == ["ID"]
+
+
+def test_a_visnir_name_on_an_original_panel_points_to_the_port(
+    panel, monkeypatch, capsys
+):
+    fake, _ = panel
+    monkeypatch.setattr(_serial, "list_ports", lambda: [VISNIR_PANEL])
+    assert main(["misha", "--dwell", "0"]) == 1
+    err = capsys.readouterr().err
+    assert "serial number" in err and "--port" in err
+    assert "--visnir" not in err
     assert fake.written == ["ID"]
 
 

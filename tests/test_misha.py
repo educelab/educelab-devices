@@ -144,9 +144,11 @@ def test_default_transport_uses_the_misha_port_settings():
 )
 def test_open_fails_unless_a_misha_answers(replies):
     fake = ScriptedSerial([("ID", replies)])
-    with pytest.raises(DeviceNotFound, match="ttyMISHA"):
+    with pytest.raises(DeviceNotFound, match="ttyMISHA") as raised:
         opened(fake)
     assert not fake.is_open
+    assert "no MISHA panel answered" in str(raised.value)
+    assert "9 V supply" in str(raised.value)
 
 
 @pytest.mark.parametrize("version", ["1.0.0", "1.9", "dev"])

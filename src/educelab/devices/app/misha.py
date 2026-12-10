@@ -35,12 +35,12 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         "--level",
         type=_level,
         default=0.25,
-        help="brightness for each band, above 0 and up to 1 (default: 0.25, "
+        help="brightness for each band, from 0.01 to 1 (default: 0.25, "
         "easy on the eyes; use 1 to see the panel at full power)",
     )
     parser.add_argument(
         "--dwell",
-        type=float,
+        type=_seconds,
         default=1.0,
         help="seconds to leave each band lit (default: 1)",
     )
@@ -52,9 +52,20 @@ def _level(text: str) -> float:
         level = float(text)
     except ValueError:
         raise argparse.ArgumentTypeError(f"not a number: {text!r}") from None
-    if not 0.0 < level <= 1.0:
-        raise argparse.ArgumentTypeError(f"must be above 0 and up to 1, not {level}")
+    # The panel takes whole percent, and lights anything above 0 at 1% or more.
+    if not 0.01 <= level <= 1.0:
+        raise argparse.ArgumentTypeError(f"must be from 0.01 to 1, not {level}")
     return level
+
+
+def _seconds(text: str) -> float:
+    try:
+        seconds = float(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"not a number: {text!r}") from None
+    if seconds < 0:
+        raise argparse.ArgumentTypeError(f"must be 0 or more, not {seconds}")
+    return seconds
 
 
 def run(args: argparse.Namespace) -> int:
@@ -65,15 +76,9 @@ def run(args: argparse.Namespace) -> int:
     try:
         light.open()
     except _WrongLedSet as exc:
-        fix = (
-            "add --visnir"
-            if exc.led_class is MishaVisNirLight
-            else "leave out --visnir"
-        )
         where = args.port or args.serial_number or light.info.address
-        raise DeviceError(
-            f"the panel at {where} is a {exc.led_class._MODEL} panel; {fix}"
-        ) from exc
+        reports_visnir = exc.led_class is MishaVisNirLight
+        raise DeviceError(_wrong_led_set(where, reports_visnir, args.visnir)) from exc
     mismatches = 0
     with light:
         info = light.info
@@ -95,6 +100,24 @@ def run(args: argparse.Namespace) -> int:
         mismatches += after != "nothing"
         print(f"  after all off: {after}")
     return 1 if mismatches else 0
+
+
+def _wrong_led_set(where: str, reports_visnir: bool, visnir_flag: bool) -> str:
+    """What to do about a panel whose firmware reports the other LED set."""
+    if reports_visnir:
+        return (
+            f"the panel at {where} reports the VIS-NIR LED set; add --visnir, "
+            "or reflash it if its LEDs are the original set"
+        )
+    if visnir_flag:
+        return (
+            f"the panel at {where} reports the original LED set; leave out "
+            "--visnir, or reflash it if its LEDs are the VIS-NIR set"
+        )
+    return (
+        f"the panel at {where} reports the original LED set, but its serial "
+        "number says VIS-NIR; open it with --port, or rename or reflash it"
+    )
 
 
 def _led_set(args: argparse.Namespace) -> "type[MishaLight | MishaVisNirLight]":

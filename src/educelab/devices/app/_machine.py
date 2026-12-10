@@ -28,12 +28,20 @@ def _group_names() -> set[str]:
     except ImportError:  # Windows
         return set()
     names = set()
-    for gid in os.getgroups():
+    # getgroups() may leave out the primary group.
+    for gid in {*os.getgroups(), os.getgid()}:
         try:
             names.add(grp.getgrgid(gid).gr_name)
         except KeyError:
             continue
     return names
+
+
+def _user() -> str:
+    try:
+        return getpass.getuser()
+    except (KeyError, OSError):  # no passwd entry, e.g. a container's arbitrary uid
+        return str(os.getuid()) if hasattr(os, "getuid") else "unknown"
 
 
 def _can_open(path: Path) -> bool:
@@ -81,7 +89,7 @@ class Machine:
             executable=sys.executable,
             environ=os.environ,
             python_version=(sys.version_info.major, sys.version_info.minor),
-            user=getpass.getuser(),
+            user=_user(),
             run=_run,
             import_module=importlib.import_module,
             group_names=_group_names,

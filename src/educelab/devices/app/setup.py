@@ -163,8 +163,9 @@ def _summary(report: "_checks.Report", state: "_checks.State", blocked: bool) ->
             return "needs the machine fixes below" if blocked else ""
         more = f" (and {len(failures) - 1} more)" if len(failures) > 1 else ""
         return failures[0] + more
-    found = ", ".join(f.text.splitlines()[0] for f in report.findings if f.ok)
-    return found if len(found) <= 70 else f"{len(report.findings)} checks passed"
+    passed = [f.text.splitlines()[0] for f in report.findings if f.ok]
+    found = ", ".join(passed)
+    return found if len(found) <= 70 else f"{len(passed)} checks passed"
 
 
 def _use_color(machine: Machine, choice: str) -> bool:
@@ -261,13 +262,21 @@ def install_rules(machine: Machine) -> int:
 
     for shipped in stale:
         path = machine.path(shipped.target)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(shipped_text(shipped))
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(shipped_text(shipped))
+        except OSError as exc:
+            print(f"Couldn't write {shipped.target}: {exc}")
+            return 1
         print(f"Wrote {shipped.target}")
     if stale and not _reload_udev(machine):
         return 1
     if usbfs_low:
-        machine.path(USBFS_PARAMETER).write_text(f"{USBFS_MEMORY_MB}\n")
+        try:
+            machine.path(USBFS_PARAMETER).write_text(f"{USBFS_MEMORY_MB}\n")
+        except OSError as exc:
+            print(f"Couldn't raise usbfs_memory_mb: {exc}")
+            return 1
         print(f"Raised usbfs_memory_mb to {USBFS_MEMORY_MB} until the next boot.")
     print("Done. If a device still can't be opened, replug it.")
     return 0

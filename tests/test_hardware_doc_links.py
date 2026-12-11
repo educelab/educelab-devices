@@ -36,7 +36,7 @@ def _slug(heading: str) -> str:
 
 def _anchors(page: Path) -> set[str]:
     anchors = set()
-    for line in page.read_text().splitlines():
+    for line in page.read_text(encoding="utf-8").splitlines():
         if heading := re.match(r"#+\s+(.*)$", line):
             anchors.add(_slug(heading.group(1)))
             if explicit := re.search(r"\{#([\w-]+)\}\s*$", line):
@@ -45,7 +45,7 @@ def _anchors(page: Path) -> set[str]:
 
 
 def _links(source: Path) -> list[tuple[Path, str | None]]:
-    text = source.read_text()
+    text = source.read_text(encoding="utf-8")
     found = [(ROOT / path, anchor) for path, anchor in REPO_URL.findall(text)]
     found += [(ROOT / path, anchor) for path, anchor in DOC_PATH.findall(text)]
     if source.is_relative_to(DOCS / "evidence"):
@@ -77,7 +77,8 @@ def test_finds_broken_links(tmp_path):
     source.write_text(
         "# docs/evidence/misha/1999-01-01-missing.md\n"
         "# docs/hardware/misha.md#no-such-section\n"
-        "# docs/hardware/misha.md#naming-a-panel\n"
+        "# docs/hardware/misha.md#naming-a-panel\n",
+        encoding="utf-8",
     )
     assert _broken(source) == [
         "docs/evidence/misha/1999-01-01-missing.md doesn't exist",

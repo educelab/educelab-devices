@@ -64,9 +64,9 @@ def test_discover_asks_every_driver_with_discovery():
         for name, cls in inspect.getmembers(module, inspect.isclass):
             if (
                 issubclass(cls, Device)
-                and cls is not Device
+                and not name.startswith("_")
                 and cls.__module__ == module.__name__
-                and "discover" in vars(cls)
+                and cls.discover.__func__ is not Device.discover.__func__
             ):
                 drivers.add((module.__name__, name))
     listed = {(b.module, b.device_class) for b in discover.BACKENDS}

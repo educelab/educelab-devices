@@ -14,3 +14,4 @@ Architecture decision records (ADRs) are the design decisions behind the API. Ea
 | 0008 | [Timing settings are held, not just written](0008-timing-settings-are-held-not-just-written.md) |
 | 0009 | [Preview keeps a capture's auto-exposure reach](0009-preview-keeps-a-captures-auto-exposure-reach.md) |
 | 0010 | [Printers print images; layout belongs to consumers](0010-printers-print-images-layout-belongs-to-consumers.md) |
+| 0011 | [MISHA LED sets share a firmware and differ by driver class](0011-misha-led-sets-share-a-firmware-and-differ-by-driver-class.md) |

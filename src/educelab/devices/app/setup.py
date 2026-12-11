@@ -112,6 +112,8 @@ def check(machine: Machine, backends: Sequence[str] | None, color: str = "auto")
         print(f"  {report.backend:<{name_width}}  {label}  {summary}".rstrip())
 
     # Details for what needs attention, or for every backend that was asked about.
+    # A note two backends share (e.g. the MISHA LED sets') is printed once.
+    noted: set[tuple[str, str | None]] = set()
     for report, state, blocked in rows:
         if not (backends or state is _checks.State.NOT_READY):
             continue
@@ -121,6 +123,10 @@ def check(machine: Machine, backends: Sequence[str] | None, color: str = "auto")
         if report.fix:
             _print_fix(report.fix, paint)
         for finding in report.findings:
+            if finding.ok is None:
+                if (finding.text, finding.fix) in noted:
+                    continue
+                noted.add((finding.text, finding.fix))
             _print_finding(finding, paint)
         if blocked:
             print(

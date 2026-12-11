@@ -4,54 +4,90 @@ Author: Reed Terdal
 Date: 08/01/2021
 */
 
+// Which LEDs are fitted. Uncomment for VIS-NIR panels, or build with
+// -DMISHA_LED_SET_VISNIR (README). Flashing the wrong set lights the wrong LEDs.
+// #define MISHA_LED_SET_VISNIR
+
 // Libraries required for operation
 #include <SoftPWM.h>
 #include <SoftPWM_timer.h>
 #include <Adafruit_MCP23X17.h>
 #include <Wire.h>
-#include "HashMap.h"
 #include <Arduino.h>
 
 // Device identification, reported in response to the "ID" handshake command
-#define DEVICE_NAME "MISHA LED Panels"
 #define HW_VERSION  "1.1"
-#define SW_VERSION  "2.0.0"
+#define SW_VERSION  "2.1.0"
 
-// Variables used for wavelength look-up
-const byte NUM_LEDS = 16; 
-HashType<int,int> hashRawArray[NUM_LEDS + 1]; 
-HashMap<int,int> pinMapping = HashMap<int,int>( hashRawArray , NUM_LEDS + 1 ); 
+// A band is lit by command key (a wavelength in nm, or a word) and lights
+// one or more LED positions, 1 to 16, on both boards.
+struct Band {
+  int nm;              // wavelength key, or 0 for a word key
+  const char *word;    // word key, or NULL
+  uint16_t positions;  // bit n-1 is position n
+};
+#define POSITION(n) (1u << ((n) - 1))
+
+#ifdef MISHA_LED_SET_VISNIR
+#define DEVICE_NAME "MISHA LED Panels (VIS-NIR)"
+// 1040 nm lights two positions, so it draws about 2 A of the 4 A supply.
+const Band BANDS[] = {
+  {420, NULL, POSITION(4)},
+  {450, NULL, POSITION(5)},
+  {470, NULL, POSITION(6)},
+  {500, NULL, POSITION(7)},
+  {530, NULL, POSITION(8)},
+  {560, NULL, POSITION(9)},
+  {590, NULL, POSITION(10)},
+  {615, NULL, POSITION(11)},
+  {630, NULL, POSITION(12)},
+  {660, NULL, POSITION(13)},
+  {730, NULL, POSITION(14)},
+  {850, NULL, POSITION(15)},
+  {940, NULL, POSITION(16)},
+  {1040, NULL, POSITION(1) | POSITION(2)},
+  {0, "WHITE", POSITION(3)},
+};
+#else
+#define DEVICE_NAME "MISHA LED Panels"
+const Band BANDS[] = {
+  {365, NULL, POSITION(1)},
+  {385, NULL, POSITION(2)},
+  {395, NULL, POSITION(3)},
+  {420, NULL, POSITION(4)},
+  {450, NULL, POSITION(5)},
+  {470, NULL, POSITION(6)},
+  {500, NULL, POSITION(7)},
+  {530, NULL, POSITION(8)},
+  {560, NULL, POSITION(9)},
+  {590, NULL, POSITION(10)},
+  {615, NULL, POSITION(11)},
+  {630, NULL, POSITION(12)},
+  {660, NULL, POSITION(13)},
+  {730, NULL, POSITION(14)},
+  {850, NULL, POSITION(15)},
+  {940, NULL, POSITION(16)},
+};
+#endif
+const int NUM_BANDS = sizeof(BANDS) / sizeof(BANDS[0]);
+
+// What findBand() returns for a key that isn't a band of this LED set.
+const int KEY_OFF = -2;      // 0, the 1.0.0 way of saying OFF
+const int KEY_UNKNOWN = -3;  // a wavelength this LED set doesn't have
+const int KEY_INVALID = -4;  // neither a number nor one of this set's words
 
 // Variables for driving the LEDs
 Adafruit_MCP23X17 mcp1;
 Adafruit_MCP23X17 mcp2;
 
-// The lit wavelength and its intensity in percent; both 0 when all are off.
-// Only one wavelength is lit at a time: they share one PWM output, and each
-// draws about 1 A from a 4 A supply (docs/hardware/misha.md#what-the-firmware-drives).
-int litWavelength = 0;
+// The lit band (an index into BANDS, or NOT_LIT) and its intensity in percent.
+// Only one band is lit at a time: they share one PWM output, and each draws
+// at least 1 A from a 4 A supply (docs/hardware/misha.md#what-the-firmware-drives).
+const int NOT_LIT = -1;
+int litBand = NOT_LIT;
 int litIntensity = 0;
 
 void setup() {
-  // Configure the mapping of wavelength to 1-indexed pin number.
-  // Using 1-based values so that 0 unambiguously means "not found".
-  pinMapping[0](365,1);
-  pinMapping[1](385,2);
-  pinMapping[2](395,3);
-  pinMapping[3](420,4);
-  pinMapping[4](450,5);
-  pinMapping[5](470,6);
-  pinMapping[6](500,7);
-  pinMapping[7](530,8);
-  pinMapping[8](560,9);
-  pinMapping[9](590,10);
-  pinMapping[10](615,11);
-  pinMapping[11](630,12);
-  pinMapping[12](660,13);
-  pinMapping[13](730,14);
-  pinMapping[14](850,15);
-  pinMapping[15](940,16);
-
   // Start the PWM
   SoftPWMBegin();
   SoftPWMSet(3, 0);
@@ -110,7 +146,18 @@ void loop() {
     if(input.equalsIgnoreCase("STATE"))
     {
       Serial.print("OK ");
-      Serial.print(litWavelength);
+      if(litBand == NOT_LIT)
+      {
+        Serial.print(0);
+      }
+      else if(BANDS[litBand].word != NULL)
+      {
+        Serial.print(BANDS[litBand].word);
+      }
+      else
+      {
+        Serial.print(BANDS[litBand].nm);
+      }
       Serial.print(",");
       Serial.println(litIntensity);
       return;
@@ -122,13 +169,11 @@ void loop() {
       return;
     }
 
-    // "wavelength,intensity"
+    // "key,intensity"
     int comma = input.indexOf(',');
-    long wavelength;
+    int band = comma < 0 ? KEY_INVALID : findBand(input.substring(0, comma));
     long intensity;
-    if(comma < 0
-       || !parseNumber(input.substring(0, comma), wavelength)
-       || !parseNumber(input.substring(comma + 1), intensity))
+    if(band == KEY_INVALID || !parseNumber(input.substring(comma + 1), intensity))
     {
       Serial.println("ERR invalid command");
       return;
@@ -138,20 +183,13 @@ void loop() {
       Serial.println("ERR intensity out of range");
       return;
     }
-
-    // "0,0" is the 1.0.0 way of saying OFF, kept for hosts written for it.
-    if(wavelength == 0)
+    if(band == KEY_OFF)
     {
       turnOffAll();
       Serial.println("OK");
       return;
     }
-
-    // Look up the 1-indexed pin number for this wavelength.
-    // getValueOf() returns 0 when the key is not found, which is
-    // unambiguously "not found" because all valid entries are >= 1.
-    int pinNumber = pinMapping.getValueOf((int)wavelength);
-    if(pinNumber < 1 || pinNumber > NUM_LEDS)
+    if(band == KEY_UNKNOWN)
     {
       Serial.println("ERR unknown wavelength");
       return;
@@ -159,13 +197,13 @@ void loop() {
 
     if(intensity == 0)
     {
-      // Turning off a wavelength that isn't lit leaves the lit one alone.
-      if(wavelength == litWavelength)
+      // Turning off a band that isn't lit leaves the lit one alone.
+      if(band == litBand)
       {
         turnOffAll();
       }
     }
-    else if(wavelength == litWavelength)
+    else if(band == litBand)
     {
       // Already lit: only the brightness changes, with no dark gap.
       SoftPWMSetPercent(3, (int)intensity);
@@ -174,15 +212,51 @@ void loop() {
     else
     {
       turnOffAll();
-      int pin = pinNumber - 1;  // convert to 0-indexed MCP pin
       SoftPWMSetPercent(3, (int)intensity);
-      mcp1.digitalWrite(pin, HIGH);
-      mcp2.digitalWrite(pin, HIGH);
-      litWavelength = (int)wavelength;
+      for(int idx = 0; idx < 16; idx++)
+      {
+        if(BANDS[band].positions & (1u << idx))
+        {
+          mcp1.digitalWrite(idx, HIGH);
+          mcp2.digitalWrite(idx, HIGH);
+        }
+      }
+      litBand = band;
       litIntensity = (int)intensity;
     }
     Serial.println("OK");
   }
+}
+
+// The index in BANDS of the band a key names, or one of the KEY_ values.
+// Words are matched first, ignoring case.
+int findBand(String text)
+{
+  text.trim();
+  for(int idx = 0; idx < NUM_BANDS; idx++)
+  {
+    if(BANDS[idx].word != NULL && text.equalsIgnoreCase(BANDS[idx].word))
+    {
+      return idx;
+    }
+  }
+  long nm;
+  if(!parseNumber(text, nm))
+  {
+    return KEY_INVALID;
+  }
+  if(nm == 0)
+  {
+    return KEY_OFF;
+  }
+  for(int idx = 0; idx < NUM_BANDS; idx++)
+  {
+    if(BANDS[idx].word == NULL && BANDS[idx].nm == nm)
+    {
+      return idx;
+    }
+  }
+  return KEY_UNKNOWN;
 }
 
 // Parses a non-negative decimal number of at most 4 digits, with nothing else.
@@ -207,7 +281,7 @@ bool parseNumber(String text, long &value)
 void turnOffAll()
 {
   // Turns off all LEDs
-  litWavelength = 0;
+  litBand = NOT_LIT;
   litIntensity = 0;
   SoftPWMSetPercent(3, 0);
   for(int idx = 0; idx < 16; idx++)

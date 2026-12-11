@@ -327,9 +327,52 @@ def test_misha_lists_named_panels_and_flags_unnamed_bridges(linux):
     )
     report = _checks.check_backend(linux, "misha")
     assert report.state is _checks.State.READY
-    assert any("1 named MISHA panel" in t for t in _texts(report.findings, ok=True))
+    assert any(
+        "1 named original MISHA panel" in t for t in _texts(report.findings, ok=True)
+    )
     (note,) = [f for f in report.findings if f.ok is None]
     assert "/dev/ttyUSB1" in note.text and note.fix.endswith("#serial")
+
+
+def _both_led_sets_and_an_unnamed_bridge(machine):
+    _fake_comports(
+        machine,
+        ("/dev/ttyUSB0", 0x10C4, 0xEA60, "MISHA_2108d7a8"),
+        ("/dev/ttyUSB1", 0x10C4, 0xEA60, "MISHA_VISNIR_bc4a3981"),
+        ("/dev/ttyUSB2", 0x10C4, 0xEA60, "a1b2c3d4e5f6"),
+    )
+
+
+@pytest.mark.parametrize(
+    ("backend", "listed", "what"),
+    [
+        ("misha", "/dev/ttyUSB0", "1 named original MISHA panel"),
+        ("misha-visnir", "/dev/ttyUSB1", "1 named MISHA VIS-NIR panel"),
+    ],
+)
+def test_each_misha_led_set_lists_only_its_own_panels(linux, backend, listed, what):
+    _both_led_sets_and_an_unnamed_bridge(linux)
+    report = _checks.check_backend(linux, backend)
+    assert report.state is _checks.State.READY
+    (found,) = [t for t in _texts(report.findings, ok=True) if what in t]
+    assert f"({listed})" in found
+
+
+@pytest.mark.parametrize("backend", ["misha", "misha-visnir"])
+def test_a_named_panel_of_the_other_led_set_isnt_called_unnamed(linux, backend):
+    _both_led_sets_and_an_unnamed_bridge(linux)
+    report = _checks.check_backend(linux, backend)
+    (note,) = [f for f in report.findings if f.ok is None]
+    assert "/dev/ttyUSB2" in note.text
+
+
+def test_an_unnamed_bridge_is_noted_once_for_both_misha_backends(command, capsys):
+    _missing_all_sdks(command)
+    _both_led_sets_and_an_unnamed_bridge(command)
+    main(["setup", "check", "--backend", "misha", "--backend", "misha-visnir"])
+    out = capsys.readouterr().out
+    assert out.count("without a MISHA name") == 1
+    assert "MISHA_VISNIR_" in out
 
 
 def test_ptouch_without_libusb_is_not_ready(linux):
@@ -437,7 +480,7 @@ def test_user_outside_the_serial_group_is_told_to_join_and_reboot(tmp_path):
     assert "dialout" in problem.text
     assert "sudo usermod -aG dialout lab" in problem.fix
     assert "reboot" in problem.fix.lower()
-    assert problem.affects == {"misha", "xlc", "xcarve"}
+    assert problem.affects == {"misha", "misha-visnir", "xlc", "xcarve"}
 
 
 def test_user_added_to_the_group_since_login_is_told_to_reboot(tmp_path):

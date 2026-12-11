@@ -28,7 +28,7 @@ INSTALL_RULES = "el-devices setup install-rules"
 
 _CAMERAS = frozenset({"spinnaker", "aravis", "gentl"})
 _USB = _CAMERAS | {"gphoto2", "acroname", "ptouch"}
-_SERIAL = frozenset({"misha", "xlc", "xcarve"})
+_SERIAL = frozenset({"misha", "misha-visnir", "xlc", "xcarve"})
 
 
 class State(enum.Enum):
@@ -401,29 +401,37 @@ def _serial_check(
         found = [p for p in ports if any(m.matches(p) for m in matches())]
         listed = ", ".join(p.device for p in found)
         report.ok(f"{len(found)} {what} attached" + (f" ({listed})" if found else ""))
-        if backend == "misha":
-            _unnamed_misha(machine, report, ports, found)
+        if backend.startswith("misha"):
+            _unnamed_misha(machine, report, ports)
         return report
 
     return check
 
 
-def _unnamed_misha(machine: Machine, report: Report, ports: list, named: list) -> None:
+def _unnamed_misha(machine: Machine, report: Report, ports: list) -> None:
     from educelab.devices._serial import PortMatch
+    from educelab.devices.lights.misha import NAMED_PANELS
 
     bridges = PortMatch(vid=0x10C4, pid=0xEA60).matching(ports)
-    for port in (p for p in bridges if p not in named):
+    for port in (p for p in bridges if not NAMED_PANELS.matches(p)):
         report.note(
             f"{port.device} is a CP2102N bridge without a MISHA name; if it's "
-            "a MISHA panel, name it so discovery finds it",
+            "a MISHA panel, name it MISHA_<hex> or MISHA_VISNIR_<hex> so "
+            "discovery finds it",
             guide(machine, "serial"),
         )
 
 
 def _misha_matches() -> Iterable[Any]:
-    from educelab.devices.lights.misha import NAMED_PANELS
+    from educelab.devices.lights.misha import ORIGINAL_PANELS
 
-    return (NAMED_PANELS,)
+    return (ORIGINAL_PANELS,)
+
+
+def _misha_visnir_matches() -> Iterable[Any]:
+    from educelab.devices.lights.misha import VISNIR_PANELS
+
+    return (VISNIR_PANELS,)
 
 
 def _xlc_matches() -> Iterable[Any]:
@@ -444,7 +452,10 @@ BACKENDS: dict[str, Callable[[Machine], Report]] = {
     "foldio360": check_foldio360,
     "gentl": check_gentl,
     "gphoto2": check_gphoto2,
-    "misha": _serial_check("misha", _misha_matches, "named MISHA panel(s)"),
+    "misha": _serial_check("misha", _misha_matches, "named original MISHA panel(s)"),
+    "misha-visnir": _serial_check(
+        "misha-visnir", _misha_visnir_matches, "named MISHA VIS-NIR panel(s)"
+    ),
     "ptouch": check_ptouch,
     "spinnaker": check_spinnaker,
     "xcarve": _serial_check("xcarve", _xcarve_matches, "X-Controller(s)"),

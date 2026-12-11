@@ -197,15 +197,15 @@ Devices: MISHA LED panels, XLC2 lights and the X-Carve's X-Controller. Hardware 
 
 1. Install the `serial` extra: `pip install "educelab-devices[serial]"`. macOS has drivers for all three USB-serial bridges, so nothing else is needed.
 2. **MISHA:** a panel is found only once its bridge's USB serial number is set to a MISHA name. Name each new panel once, on any machine: see [Naming a panel](../hardware/misha.md#naming-a-panel).
-3. **XLC2:** give each board a unit ID once: `el-devices xlc --port <port> --set-id XLC2-01`.
-4. The MISHA panel's 9 V supply must be on. The USB port appears without it, but nothing answers.
+3. **MISHA:** plug each panel into USB and switch on its 9 V supply. The board runs on USB power, and the supply only lights the LEDs.
+4. **XLC2:** give each board a unit ID once: `el-devices xlc --port <port> --set-id XLC2-01`.
 
 Opening a serial port resets the board behind it, and a reset X-Carve loses its homing. While a rig is in use, don't run `el-devices discover` or other tools that open serial ports.
 
 ### Check
 
 ```bash
-el-devices setup check --backend misha --backend xlc --backend xcarve
+el-devices setup check --backend misha --backend misha-visnir --backend xlc --backend xcarve
 el-devices discover
 el-devices xcarve status    # no motion, but resets the controller
 ```
@@ -215,7 +215,8 @@ el-devices xcarve status    # no motion, but resets the controller
 | What you see | Cause | Fix |
 |---|---|---|
 | A MISHA panel isn't listed | Its bridge isn't named | [Name the panel](../hardware/misha.md#naming-a-panel) |
-| `no MISHA answered` | The panel's 9 V supply is off | Turn it on |
+| `no MISHA panel answered` | Unknown. Once, it went with the panel's 9 V supply being off | Switch on the supply and push its plug fully in, then try another USB port |
+| A MISHA panel answers but nothing lights | Its 9 V supply is off, or the plug isn't fully in | Switch it on and push the plug fully in |
 | `Could not exclusively lock port ... [Errno 35]` | Another program has the port open | Close `screen`, `minicom` or the other program |
 
 ## Foldio360 {#foldio360}

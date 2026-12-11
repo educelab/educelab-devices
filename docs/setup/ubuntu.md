@@ -255,14 +255,15 @@ Devices: MISHA LED panels, XLC2 lights and the X-Carve's X-Controller. Hardware 
 1. Install the `serial` extra: `pip install "educelab-devices[serial]"`. The kernel has drivers for all three bridges.
 2. Join `dialout`, remove `brltty` and reboot ([machine prep](#machine-prep), steps 3 and 4).
 3. **MISHA:** a panel is found only once its bridge's USB serial number is set to a MISHA name. Name each new panel once: see [Naming a panel](../hardware/misha.md#naming-a-panel).
-4. **XLC2:** give each board a unit ID once: `el-devices xlc --port /dev/ttyACM0 --set-id XLC2-01`.
+4. **MISHA:** plug each panel into USB and switch on its 9 V supply. The board runs on USB power, and the supply only lights the LEDs.
+5. **XLC2:** give each board a unit ID once: `el-devices xlc --port /dev/ttyACM0 --set-id XLC2-01`.
 
 Opening a serial port resets the board behind it, and a reset X-Carve loses its homing. While a rig is in use, don't run `el-devices discover` or other tools that open serial ports.
 
 ### Check
 
 ```bash
-el-devices setup check --backend misha --backend xlc --backend xcarve
+el-devices setup check --backend misha --backend misha-visnir --backend xlc --backend xcarve
 el-devices discover
 el-devices xcarve status    # no motion, but resets the controller
 ```
@@ -273,7 +274,8 @@ el-devices xcarve status    # no motion, but resets the controller
 |---|---|---|
 | Permission denied opening the port | Not in `dialout` in this login | Install, step 2; check with `id` |
 | The port disappears right after it appears | `brltty` claimed the bridge | Install, step 2 |
-| `no MISHA answered` | The panel's 9 V supply is off | Turn it on |
+| `no MISHA panel answered` | Unknown. Once, it went with the panel's 9 V supply being off | Switch on the supply and push its plug fully in, then try another USB port |
+| A MISHA panel answers but nothing lights | Its 9 V supply is off, or the plug isn't fully in | Switch it on and push the plug fully in |
 
 ## Foldio360 {#foldio360}
 

@@ -39,10 +39,11 @@ Setting an unlit channel to 0 changes nothing. Neither case raises an error, so 
 
 | Light | Class | Hardware notes |
 |---|---|---|
-| MISHA LED panels | [`MishaLight`](reference/lights.md#educelab.devices.lights.misha.MishaLight) | [MISHA](hardware/misha.md) |
+| MISHA LED panels, original set | [`MishaLight`](reference/lights.md#educelab.devices.lights.misha.MishaLight) | [MISHA](hardware/misha.md) |
+| MISHA LED panels, VIS-NIR set | [`MishaVisNirLight`](reference/lights.md#educelab.devices.lights.misha.MishaVisNirLight) | [MISHA](hardware/misha.md#led-sets) |
 | XLC2 light controller | [`XLC2`](reference/lights.md#educelab.devices.lights.xlc.XLC2) | [XLC2](hardware/xlc2.md) |
 | Foldio360's halo | [`Foldio360.halo`](reference/stages.md#educelab.devices.stages.Foldio360.halo) | [Foldio360](hardware/foldio360.md) |
 
-Both serial lights open by port or by `serial_number=`, and `el-devices discover` lists them.
+`MishaLight`, `MishaVisNirLight` and `XLC2` open by port or by `serial_number=`, and `el-devices discover` lists them.
 
 To learn how devices open, close and share threads, read [Basics](basics.md). The [API reference](reference/lights.md) has every method.

@@ -44,34 +44,33 @@ come from at most four units.
 
 ## Identity
 
-- **Name**: the first field of the `ID` reply is `MISHA LED Panels`, or
-  `MISHA LED Panels (VIS-NIR)` for a [VIS-NIR panel](#led-sets). Each driver class
-  accepts only its own and refuses the other, naming the class to use.
-- **Hardware revision**: `1.1`, as the `ID` reply reports it. The firmware has this as a
-  compiled-in `HW_VERSION` define, and nothing reads it from the board. It's only as
-  accurate as whoever last edited the firmware.
-- **Firmware versions**: `1.0.0` (from `usb-dslr-capture-demo`), and `2.0.0` and
-  `2.1.0` (this repository). 2.1.0 adds the VIS-NIR LED set, chosen when the firmware
-  is built. Built for the original set, it behaves as 2.0.0. `MishaLight` needs 2.0.0
-  or newer, and `MishaVisNirLight` needs 2.1.0. See the
-  [version history](https://github.com/educelab/educelab-devices/blob/main/firmware/misha/README.md#version-history).
-  **Verified**:
+A panel identifies itself in two ways. The `ID` command ([Protocol](#protocol)) replies
+with its name, hardware revision and firmware version: `<name>,<hardware>,<firmware>`.
+Those are the same on every panel with the same build. Its USB-serial bridge carries a
+serial number, which tells one panel from another once it's named
+([Naming a panel](#naming-a-panel)).
 
-    - `MISHA_2108d7a8` and `MISHA_e6a00ad8` both report firmware 2.0.0, hardware 1.1
-      (2026-10-20).
-    - `MISHA_5d5bbef1` reported 2.0.0 (2026-11-23), and 2.1.0 built for the original
-      set (2026-12-10).
-    - `MISHA_VISNIR_bc4a3981` reports 2.1.0 built for the VIS-NIR set, hardware 1.1
-      (2026-12-09).
+- **Name**: which LED set the firmware was built for. `MISHA LED Panels` for the
+  original set, `MISHA LED Panels (VIS-NIR)` for the [VIS-NIR set](#led-sets). Each
+  driver class accepts only its own and refuses the other, naming the class to use.
+- **Hardware revision**: the PCB revision, `1.1` on every panel checked. It's a
+  `HW_VERSION` define compiled into the firmware, not read from the board, so it's only
+  as accurate as whoever last edited the firmware.
+- **Firmware version**: the lab's firmware in
+  [`firmware/misha/`](https://github.com/educelab/educelab-devices/blob/main/firmware/misha/README.md#version-history).
+  The driver classes check it on every open, and refuse a panel that's too old.
 
-- **USB-serial bridge**: Silicon Labs CP2102N, VID:PID `10C4:EA60`, with a factory
-  unique 128-bit serial number. **Verified** on three units:
+    | Version | What it changed | Needed by |
+    |---|---|---|
+    | 1.0.0 | The `ID` reply, from `usb-dslr-capture-demo`. Only `ID` and malformed commands get a reply. | nothing here |
+    | 2.0.0 | Every command answered with `OK` or `ERR` ([ADR 0004](../adr/0004-lab-firmware-acknowledges-every-command.md)), and `STATE` and `OFF` added. | `MishaLight` |
+    | 2.1.0 | The VIS-NIR LED set, chosen when the firmware is built. Built for the original set, it behaves as 2.0.0. | `MishaVisNirLight` |
 
-    - `MISHA_e6a00ad8` and `MISHA_2108d7a8`, 2026-10-13. One had factory serial
-      `c6f2674f…`.
-    - `MISHA_5d5bbef1`, 2026-11-23, factory serial `d840451d…`.
-
-  Units come from an external design, so check each new one.
+- **Serial number**: the bridge's USB serial number. A factory-unique 32 hex digits
+  until it's named, then `MISHA_<8 hex>` or `MISHA_VISNIR_<8 hex>`.
+- **USB-serial bridge**: Silicon Labs CP2102N, VID:PID `10C4:EA60` (**verified** on the
+  three original panels checked; the VIS-NIR panel has the same USB IDs). The design is
+  external, so check each new unit.
 
 ### What the firmware drives
 

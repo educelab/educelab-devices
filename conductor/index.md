@@ -25,7 +25,6 @@ Project-level context outside this directory:
 - [Lab Board Connection and GRBL Link](./tracks/serial-drivers_20261104/index.md) — pending
 - [Second Roles and Stage Helpers](./tracks/stages-second-roles_20261104/index.md) — pending
 - [Camera Lens Information](./tracks/camera-lens-info_20261118/index.md) — pending
-- [MISHA VIS-NIR Panels](./tracks/misha-visnir_20261207/index.md) — pending
 
 ## Completed Tracks
 
@@ -48,6 +47,7 @@ Project-level context outside this directory:
 - [Printers and the Brother PT-1950/1960](./tracks/_archive/label-printer_20261204/index.md) — complete (archived)
 - [On-Camera Processing, Black Level and Chunk Data](./tracks/_archive/camera-processing_20261207/index.md) — complete (archived)
 - [Documentation Site and Machine Setup](./tracks/_archive/docs-site_20261012/index.md) — complete (archived)
+- [MISHA VIS-NIR Panels](./tracks/_archive/misha-visnir_20261207/index.md) — complete (archived)
 
 ## Getting Started
 

@@ -39,29 +39,29 @@ As a developer of a capture app, I want to drive a VIS-NIR MISHA panel through t
 ## Acceptance Criteria
 
 **Firmware**
-- [ ] `MISHA.ino` 2.1.0 keeps its band table as key → position mask. Built with no define, it behaves exactly as 2.0.0 apart from the version in `ID`.
-- [ ] Built with `MISHA_LED_SET_VISNIR`, it accepts `420`–`940`, `1040` (positions 1 and 2) and `WHITE` (position 3), and rejects `365`, `385` and `395` with `ERR unknown wavelength`. `STATE`, `OFF` and `<key>,0` follow ADR 0004 for every key.
-- [ ] The firmware README gives IDE and `arduino-cli` steps for both LED sets, warns about flashing the wrong set, and adds 2.1.0 to the version history.
-- [ ] Both LED sets compile with `arduino-cli`.
+- [x] `MISHA.ino` 2.1.0 keeps its band table as key → position mask. Built with no define, it behaves exactly as 2.0.0 apart from the version in `ID`.
+- [x] Built with `MISHA_LED_SET_VISNIR`, it accepts `420`–`940`, `1040` (positions 1 and 2) and `WHITE` (position 3), and rejects `365`, `385` and `395` with `ERR unknown wavelength`. `STATE`, `OFF` and `<key>,0` follow ADR 0004 for every key.
+- [x] The firmware README gives IDE and `arduino-cli` steps for both LED sets, warns about flashing the wrong set, and adds 2.1.0 to the version history.
+- [x] Both LED sets compile with `arduino-cli`.
 
 **Driver**
-- [ ] `MishaVisNirLight` offers `420nm`…`940nm`, `1040nm` (`wavelength_nm=1040.0`) and `white` (no wavelength), in that order, `EXCLUSIVE`. `info` reports backend `misha-visnir` and model `MISHA VIS-NIR`.
-- [ ] Each class accepts only its own `ID` name. Opening the wrong panel raises `DeviceError` naming the right class, and nothing is lit.
-- [ ] Discovery: `MishaVisNirLight` finds serials containing `MISHA_VISNIR`; `MishaLight` finds those containing `MISHA` but not `VISNIR`. `PortMatch` is unchanged.
-- [ ] Both classes and both fake firmware LED sets pass the light contract, with protocol tests against `tests/fakes/misha.py`, which gains an LED-set parameter.
-- [ ] `el-devices discover` lists the `misha-visnir` backend. `el-devices misha` picks the class from the serial name and takes `--visnir` for `--port` or an unnamed panel; it never retries with the other class.
+- [x] `MishaVisNirLight` offers `420nm`…`940nm`, `1040nm` (`wavelength_nm=1040.0`) and `white` (no wavelength), in that order, `EXCLUSIVE`. `info` reports backend `misha-visnir` and model `MISHA VIS-NIR`.
+- [x] Each class accepts only its own `ID` name. Opening the wrong panel raises `DeviceError` naming the right class, and nothing is lit.
+- [x] Discovery: `MishaVisNirLight` finds serials containing `MISHA_VISNIR`; `MishaLight` finds those containing `MISHA` but not `VISNIR`. `PortMatch` is unchanged.
+- [x] Both classes and both fake firmware LED sets pass the light contract, with protocol tests against `tests/fakes/misha.py`, which gains an LED-set parameter.
+- [x] `el-devices discover` lists the `misha-visnir` backend. `el-devices misha` picks the class from the serial name and takes `--visnir` for `--port` or an unnamed panel; it never retries with the other class.
 
 **Docs**
-- [ ] ADR 0011, "MISHA LED sets share a firmware and differ by driver class": the four decisions, the alternatives turned down, and a section "When a new MISHA doesn't fit this" (see Technical Notes).
-- [ ] `CONTEXT.md` gains "LED set" and "VIS-NIR panel".
-- [ ] `docs/hardware/misha.md` gains an LED sets section (band tables, parts, datasheet links, currents and dissipation, VIS-NIR identity and USB name, the wrong-set flash hazard, invisible 1040 nm output, the unpopulated fan), fixes the "planned IR1050 variant" line, and records the hardware runs. The hardware index lists "MISHA (original and VIS-NIR)".
-- [ ] `docs/guide.md`, `README.md`, `conductor/product.md` and `CLAUDE.md` are updated wherever they list MISHA drivers or backends.
+- [x] ADR 0011, "MISHA LED sets share a firmware and differ by driver class": the four decisions, the alternatives turned down, and a section "When a new MISHA doesn't fit this" (see Technical Notes).
+- [x] `CONTEXT.md` gains "LED set" and "VIS-NIR panel".
+- [x] `docs/hardware/misha.md` gains an LED sets section (band tables, parts, datasheet links, currents and dissipation, VIS-NIR identity and USB name, the wrong-set flash hazard, invisible 1040 nm output, the unpopulated fan), fixes the "planned IR1050 variant" line, and records the hardware runs. The hardware index lists "MISHA (original and VIS-NIR)".
+- [x] `docs/guide.md`, `README.md`, `conductor/product.md` and `CLAUDE.md` are updated wherever they list MISHA drivers or backends.
 
 **Hardware**
-- [ ] The VIS-NIR system is named, flashed, and passes `el-devices misha` and its hardware tests.
-- [ ] White soak: 100% for 60 minutes, with star and white-position STCS2A temperatures and `STATE` recorded every 10 minutes. The result decides whether a firmware limit is needed.
-- [ ] One original panel runs 2.1.0 and passes its hardware tests.
-- [ ] Opening with the wrong class is refused on hardware.
+- [x] The VIS-NIR system is named, flashed, and passes `el-devices misha` and its hardware tests.
+- [x] White soak: 100% for 60 minutes, with star and white-position STCS2A temperatures and `STATE` recorded every 10 minutes. The result decides whether a firmware limit is needed. *Replaced by the hold tests (thermal shutdown at 100%, no dropouts at 60% and 70% for 20 minutes); no limit, decided 2026-12-10. Temperature readings moved to #82.*
+- [x] One original panel runs 2.1.0 and passes its hardware tests.
+- [x] Opening with the wrong class is refused on hardware.
 
 ## Dependencies
 

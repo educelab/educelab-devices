@@ -2,19 +2,19 @@
   "id": "misha-visnir_20261207",
   "title": "MISHA VIS-NIR Panels",
   "type": "feature",
-  "status": "in_progress",
+  "status": "complete",
   "created": "2026-12-07T00:00:00Z",
-  "updated": "2026-12-10T00:00:00Z",
+  "updated": "2026-12-10T20:00:00Z",
   "phases": {
     "total": 4,
-    "completed": 3
+    "completed": 4
   },
   "tasks": {
     "total": 19,
-    "completed": 18
+    "completed": 19
   },
   "current_phase": 4,
-  "current_task": "4.3",
+  "current_task": null,
   "commits": [
     "96ff81b: Emulate the VIS-NIR LED set in the MISHA fake firmware (misha-visnir_20261207)",
     "48f3d06: Make the MISHA firmware table-driven with a VIS-NIR LED set (misha-visnir_20261207)",
@@ -30,5 +30,10 @@
     "3028b4f: List the VIS-NIR MISHA in the README (misha-visnir_20261207)",
     "df7b5c1: Record ADR 0011: MISHA LED sets share a firmware and differ by driver class (misha-visnir_20261207)",
     "ee18cbe: Tell the MISHA LED sets apart by one rule everywhere (misha-visnir_20261207)"
+  ],
+  "issues": [
+    82,
+    83,
+    84
   ]
 }

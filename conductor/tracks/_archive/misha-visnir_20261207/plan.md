@@ -3,7 +3,7 @@
 **Track ID:** misha-visnir_20261207
 **Spec:** [spec.md](./spec.md)
 **Created:** 2026-12-07
-**Status:** [~] In Progress
+**Status:** [x] Complete (2026-12-10)
 
 ## Overview
 
@@ -44,21 +44,21 @@ The firmware comes first, then the driver, CLI and discovery, then the docs. All
 - [x] Task 4.2: `el-devices discover`, `el-devices misha` and `pytest -m hardware tests/test_misha_hardware.py` on the VIS-NIR system, including the wrong-class refusal.
   - `MISHA_VISNIR_bc4a3981` on the MacBook Pro, 2026-12-09: discovered as `misha-visnir`; `el-devices misha` read back every band ok; 26 hardware tests passed (32 skipped: original set and UV bands); the CLI refuses it without `--visnir` and says to add it. First run was dark: the supply cable wasn't seated, but the board answered and accepted every command on USB power.
   - Band positions checked by eye, 2026-12-09: each band 420–940 nm lit the right colour at the same position on both boards, in order; `1040nm` (seen on a lab camera) lit two positions per board; `white` lit the white LED on both.
-- [~] Task 4.3: White soak: 100% for 60 min. Every 10 min, record the star and white-position STCS2A temperatures and `STATE`. Also one exposure-length run of `1040nm` at 100%. A firmware limit follows only if this shows a problem.
+- [x] Task 4.3: White soak: 100% for 60 min. Every 10 min, record the star and white-position STCS2A temperatures and `STATE`. Also one exposure-length run of `1040nm` at 100%. A firmware limit follows only if this shows a problem.
   - Without a temperature gun, held bands while photographing the panel once a second, tracking each LED (2026-12-09 and 10). At 100% the STCS2A drivers hit thermal shutdown: 1040 nm from 33–48 s, white from 127 s. 1040 nm at 75% tripped at 135 s. White at 60% and 70% held for 20 minutes with no dropouts. `STATE` reported the set level throughout. Results in `docs/hardware/misha.md` (Thermal shutdown).
   - 1040 nm on Spectralon needs about 15 times the exposure of 850 and 940 nm; scaled to the Nikon scans, about 2–5 s, so single captures at 100% are safe.
   - Decision (maintainer, 2026-12-10): no firmware or driver limit for now; the limits are documented instead. Single captures at 100% are safe, and the lasting fix is in the hardware: a lower supply won't work (the two-LED strings need about 7–7.5 V), but the unpopulated blower beside positions 1–3's drivers probably would.
-  - Still owed: the white STCS2A temperature after 20 minutes at 70%.
+  - Closed 2026-12-10: the hold tests replaced the 60-minute soak. The STCS2A temperature readings and the fan test need parts that hadn't arrived, so they moved to #82.
 - [x] Task 4.4: Flash 2.1.0 (original set) onto one original panel and run its hardware tests.
   - `MISHA_5d5bbef1`, 2026-12-10: reports 2.1.0, hardware 1.1. `el-devices misha` lit every band from 365 to 940 nm and refused `--visnir`, saying to leave it out. 27 hardware tests passed (31 skipped: the VIS-NIR set).
 - [x] Task 4.5: Record the results in `docs/hardware/misha.md` (units, firmware, dates, Last run).
-  - Recorded 2026-12-10: Thermal shutdown, the power wiring, the corrected USB-power hazard, and Last run for both LED sets. The temperature reading owed under 4.3 goes in when it's taken.
+  - Recorded 2026-12-10: Thermal shutdown, the power wiring, the corrected USB-power hazard, and Last run for both LED sets. The temperature readings owed under 4.3 are tracked in #82. Later review fixes (2026-12-10) moved the runs into `docs/evidence/misha/`.
 
 ## Final Verification
 
-- [ ] All acceptance criteria met
-- [ ] `pytest`, `ruff check .`, `ruff format --check .` pass
-- [ ] Hardware doc reflects the runs
+- [x] All acceptance criteria met, except the 60-minute soak with temperatures: the hold tests replaced it, and the temperature readings moved to #82
+- [x] `pytest`, `ruff check .`, `ruff format --check .` pass (4113 passed, 91 skipped, 2026-12-10)
+- [x] Hardware doc reflects the runs
 
 ---
 

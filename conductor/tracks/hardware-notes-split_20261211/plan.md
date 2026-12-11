@@ -13,7 +13,8 @@
 
 ## Phase 2: Spinnaker and USB3 Vision
 
-- [ ] Task 2.1: `spinnaker.md`: hardware runs (#59, CM3 runs, the 2026-10 runs, Last run) to evidence; Protocol section to `spinnaker-protocol.md`.
+- [x] Task 2.1: `spinnaker.md`: hardware runs (#59, CM3 runs, the 2026-10 runs, Last run) to evidence; Protocol section to `spinnaker-protocol.md`.
+    - Deviation (maintainer, 2026-12-11): the "Protocol" section is behaviour, not a protocol, so it stays on the page, promoted to top-level sections before State and recovery. `-protocol.md` pages are only for real protocols.
 - [ ] Task 2.2: `usb3-vision.md`: hardware runs, "Checked on a lab Mac" and research notes to evidence; settle conflicting figures into one stated fact linking each run.
 - [ ] Task 2.3: Fix the links between these pages and `cameras/preview.md`.
 
@@ -21,7 +22,7 @@
 
 - [ ] Task 3.1: `ids-u3-36p0xcp.md`
 - [ ] Task 3.2: `gphoto2-cameras.md`
-- [ ] Task 3.3: `foldio360.md` (protocol to `foldio360-protocol.md` if long; capture provenance to evidence)
+- [ ] Task 3.3: `foldio360.md` (protocol to `foldio360-protocol.md` if long and a real protocol; capture provenance to evidence)
 - [ ] Task 3.4: `pt-1950.md` (same)
 
 ## Phase 4: XLC2, X-Carve, Acroname, MISHA

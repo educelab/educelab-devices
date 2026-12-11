@@ -279,7 +279,7 @@ class Backend(Protocol):
 # count comes from pgs-scan (and multi_pyspin before it). See spinnaker.md.
 TIMESTAMP_SAMPLES = 20
 # Newer cameras name the latched value "Timestamp", older ones
-# "TimestampLatchValue" (docs/hardware/spinnaker.md, Protocol).
+# "TimestampLatchValue" (docs/hardware/spinnaker.md#timestamps).
 _TIMESTAMP_NODES = ("Timestamp", "TimestampLatchValue")
 
 # Exposure time, in microseconds: SFNC's name, then the older one that some

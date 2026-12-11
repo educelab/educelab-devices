@@ -752,7 +752,7 @@ This is the color Chameleon3 (`19299005`, listed by Aravis as `01267ABD`, firmwa
 | Changing pixel format: the change, then the first fresh frame after asking | 0.13 s, 0.19–0.24 s | 0.14 s, 0.20–0.24 s | 0.13 s, 0.18–0.24 s |
 | `link_recoveries` per open and close | about 1 | about 1 in 3 | about 1 |
 
-Frame rates and MB/s matched to the digit on all three ([spinnaker.md](spinnaker.md#pixel-formats)). The YCbCr buffers came with the older `YUV` codes on all three. The preview move test passes, but Bayer previews correlate about 0.85 with their region, near its 0.8 bar ([spinnaker.md](spinnaker.md#cm3-u3-31s4c-2026-11-19)).
+Frame rates and MB/s matched to the digit on all three ([spinnaker.md](spinnaker.md#pixel-formats)). The YCbCr buffers came with the older `YUV` codes on all three. The preview move test passes, but Bayer previews correlate about 0.85 with their region, near its 0.8 bar ([spinnaker.md](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/spinnaker/2026-11-19-cm3-u3-31s4c.md)).
 
 ## Research notes
 

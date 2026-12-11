@@ -1,7 +1,7 @@
 """Offline tests for the Foldio360 driver, against a fake transport.
 
 They cover the command/response pairing hazards and the client-side validation
-documented in docs/hardware/foldio360.md.
+documented in docs/hardware/foldio360/index.md.
 """
 
 import ast

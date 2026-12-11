@@ -31,7 +31,7 @@ Manual check: `el-devices misha`.
 - **Allow about 2 s to open a panel.** Opening usually resets the board, so every band
   starts off ([Timing](#timing)).
 
-## Sources
+## Where the facts come from
 
 The board design (Carlos Barrios, RIT, schematic rev 1.1, 2021) and the original firmware
 (Reed Terdal, 2021) come from outside the lab. The lab owns its units and maintains
@@ -40,7 +40,8 @@ units may differ in parts such as the USB-serial bridge. Record what each unit h
 
 Unless marked **verified**, board facts on this page come from the schematic, bill of
 materials and Gerbers that RIT provided, not from inspecting a board. The marked ones
-come from at most four units.
+come from at most four units. Each verified fact links to the evidence file that
+records its run, with the unit and setup ([Hardware runs](#hardware-runs)).
 
 ## Identity
 
@@ -121,11 +122,13 @@ This section is from the schematic; units may differ.
 | macOS port | e.g. `/dev/cu.usbserial-110` (named by USB location) | `/dev/cu.usbserial-MISHA_2108d7a8` (named by serial) |
 
 The macOS port names are **verified**, 2026-10-13, with the panels plugged straight
-into the Mac. On 2026-12-09, `MISHA_VISNIR_bc4a3981`, on an Acroname hub, appeared as
-`/dev/cu.usbserial-21310`, named by location. It may not have been replugged after
+into the Mac ([evidence](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/misha/2026-10-13-naming-and-macos-ports.md)). On 2026-12-09 the VIS-NIR
+panel, on an Acroname hub, appeared as `/dev/cu.usbserial-21310`, named by location
+([evidence](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/misha/2026-12-09-visnir-hardware-checks.md)). It may not have been replugged after
 naming; why is **unknown**.
 
-On Linux the port is `/dev/ttyUSB<n>` (**verified** 2026-11-23). Windows gives a renamed
+On Linux the port is `/dev/ttyUSB<n>` (**verified** 2026-11-23,
+[evidence](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/misha/2026-11-23-windows-and-linux.md)). Windows gives a renamed
 device a new COM port number (**assumed**, from how Windows names CP210x ports).
 
 **Linux needs your user in the serial group.** The kernel's `cp210x` driver handles the
@@ -136,7 +139,8 @@ group (`uucp` on Arch), and opening it without that group fails with permission 
   systemd user session, tmux server or IDE remote server keeps the old groups.
 - `id` shows the groups your session has. `getent group dialout` reads the database
   instead.
-- **Verified** 2026-11-23: `id` lacked `dialout` until a reboot.
+- **Verified** 2026-11-23: `id` lacked `dialout` until a reboot
+  ([evidence](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/misha/2026-11-23-windows-and-linux.md)).
 - On Ubuntu, `brltty` may claim `10C4:EA60` as a braille display. The port then
   disappears right after it appears (**assumed**, from reports about CP210x devices).
 
@@ -149,7 +153,7 @@ driver. Setup steps: [Windows](../setup/windows.md#serial).
 
 With the driver, the port's description is the driver's name (`Silicon Labs CP210x USB
 to UART Bridge (COM<n>)`), not the product string. Discovery doesn't use the
-description. **Verified** 2026-11-23.
+description. **Verified** 2026-11-23 ([evidence](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/misha/2026-11-23-windows-and-linux.md)).
 
 ## Hazards
 
@@ -157,11 +161,13 @@ description. **Verified** 2026-11-23.
   behaved differently with the supply off, and why is **unknown**
   ([Unknowns](#unknowns)):
 
-    - `MISHA_VISNIR_bc4a3981`, its supply plug not fully in, answered and acknowledged
-      every command but stayed dark. **Verified** 2026-12-09, macOS.
-    - `MISHA_5d5bbef1`, its supply off, didn't answer at any baud rate, and opening
+    - The VIS-NIR panel, its supply plug not fully in, answered and acknowledged
+      every command but stayed dark. **Verified** 2026-12-09, macOS
+      ([evidence](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/misha/2026-12-09-visnir-hardware-checks.md)).
+    - An original panel, its supply off, didn't answer at any baud rate, and opening
       failed with "no MISHA answered". Its port still appeared, discovery listed it,
-      and its bridge could be renamed. **Verified** 2026-11-23, Windows.
+      and its bridge could be renamed. **Verified** 2026-11-23, Windows
+      ([evidence](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/misha/2026-11-23-windows-and-linux.md)).
     - If nothing lights or nothing answers, check the supply first.
 
 - **Opening the port resets the board.** The DTR line pulses when a port opens, which
@@ -208,6 +214,30 @@ description. **Verified** 2026-11-23.
 - **Locking the bridge's configuration** in Xpress Configurator is permanent (see
   [Naming a panel](#naming-a-panel)).
 
+## Manual check
+
+`el-devices misha` identifies the panel, steps through every band, and turns everything
+off. It checks that the panel reports each level it set, and exits 1 on a mismatch.
+`--level` (0.01 to 1, default 0.25) and `--dwell` (default 1 s) set how bright and how
+long. With no `--port` or `--serial-number`, it uses the one named panel attached.
+
+- It reads back what the panel was told, not what lit, so it passes with the 9 V supply
+  off. Watch the panel to see each band light. Use a camera for 1040 nm, and don't look
+  straight at the UV bands ([Hazards](#hazards)).
+- It takes the LED set from the serial number: one containing `VISNIR` is VIS-NIR. Add
+  `--visnir` for a VIS-NIR panel opened with `--port`, or with a serial number that
+  doesn't contain `VISNIR`.
+- A wrong guess is refused, not retried. The error says what to do: add or leave out
+  `--visnir`, open the panel by port, or reflash it.
+- With several named panels attached, it lists them and stops. Run it again with
+  `--serial-number`.
+
+The hardware tests run with `pytest -m hardware tests/test_misha_hardware.py`, once per
+LED set. For each set they use the attached named panel of that set, or the panel
+`MISHA_SERIAL_NUMBER` names. They skip a set with no panel, and fail if it has several.
+They light bands at 25%, and one test at 50%. They also check that the panel rejects
+the other set's band keys, and that the other set's class refuses to open it.
+
 ## Naming a panel
 
 Name each panel so discovery can find it without opening its port. `discover()` and
@@ -234,12 +264,13 @@ character, taking it for an ID Windows made up. The port then reports an empty s
 (`hwid` shows `SER= LOCATION=…`), and discovery can't see the panel.
 
 - **Verified** 2026-11-23: a panel named with a hyphen wasn't found on Windows. Renamed
-  with an underscore, it was.
+  with an underscore, it was ([evidence](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/misha/2026-11-23-windows-and-linux.md)).
 - The original panels are named `MISHA_e6a00ad8`, `MISHA_2108d7a8` and
   `MISHA_5d5bbef1`, and the VIS-NIR panel `MISHA_VISNIR_bc4a3981`.
 
-To write the name (**verified** on `MISHA_e6a00ad8` and `MISHA_2108d7a8`, 2026-10-13,
-including rewriting `MISHA_2108d7a8`'s product string after it was first programmed):
+To write the name (**verified** on two panels, 2026-10-13, including rewriting one's
+product string after it was first programmed;
+[evidence](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/misha/2026-10-13-naming-and-macos-ports.md)):
 
 1. Install **Simplicity Studio 5**. Studio 6 doesn't support CP210x devices or Xpress
    Configurator (Silicon Labs community answer, 2026-10-13).
@@ -256,26 +287,6 @@ including rewriting `MISHA_2108d7a8`'s product string after it was first program
 
 The name lives in the bridge chip, so it stays with the board through power cycles and
 firmware reflashes. Write the name on the panel's housing too.
-
-## Manual check
-
-`el-devices misha` identifies the panel, steps through every band, and turns everything
-off. It checks that the panel reports each level it set, and exits 1 on a mismatch.
-`--level` (0.01 to 1, default 0.25) and `--dwell` (default 1 s) set how bright and how
-long. With no `--port` or `--serial-number`, it uses the one named panel attached.
-
-- It reads back what the panel was told, not what lit, so it passes with the 9 V supply
-  off. Watch the panel to see each band light. Use a camera for 1040 nm, and don't look
-  straight at the UV bands ([Hazards](#hazards)).
-- It takes the LED set from the serial number: one containing `VISNIR` is VIS-NIR. Add
-  `--visnir` for a VIS-NIR panel opened with `--port`, or with a serial number that
-  doesn't contain `VISNIR`.
-- A wrong guess is refused, not retried. The error says what to do: add or leave out
-  `--visnir`, open the panel by port, or reflash it.
-- With several named panels attached, it lists them and stops. Run it again with
-  `--serial-number`.
-
-The hardware tests are described with the [Hardware runs](#hardware-runs).
 
 ## LED sets
 
@@ -301,7 +312,7 @@ from the VIS-NIR bill of materials and schematic). The lab has one VIS-NIR panel
 | 3 | 395 nm | white |
 | 4–16 | 420–940 nm | the same |
 
-**Verified** by eye on `MISHA_VISNIR_bc4a3981`, 2026-12-09: each band from 420 to
+**Verified** by eye, 2026-12-09 ([evidence](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/misha/2026-12-09-visnir-hardware-checks.md)): each band from 420 to
 940 nm lit at the same position on both boards, in order. `1040nm`, seen through a
 lab camera, lit two positions per board, and `white` lit the white LED on both.
 
@@ -319,8 +330,8 @@ From the VIS-NIR bill of materials and the parts' datasheets, **assumed**:
 
 **1040 nm is much dimmer on a silicon camera than the other near-IR bands.** On 99%
 Spectralon at 100%, it needed 4.9 times the exposure of 730 nm, 14.5 times 850 nm and
-15 times 940 nm. **Verified** on `MISHA_VISNIR_bc4a3981` with an IDS U3-36PxXCP-M,
-2026-12-10. Scaled to the Nikon Z 7II scans of 2026-11-05 (f/11, ISO 400, an original
+15 times 940 nm. **Verified** with an IDS U3-36PxXCP-M, 2026-12-10
+([evidence](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/misha/2026-12-09-visnir-hold-tests.md#band-brightness-on-spectralon)). Scaled to the Nikon Z 7II scans of 2026-11-05 (f/11, ISO 400, an original
 panel), a 1040 nm capture would need about 2–5 s (**assumed**: the Nikon's response
 at 1040 nm wasn't measured, and the panels differ).
 
@@ -387,7 +398,7 @@ Why: the STCS2A turns its output off when its junction reaches 155 °C, and back
 it has cooled by 25 °C (datasheet). Held on, a hot LED blinks off for a moment at a time
 and comes back. The firmware doesn't notice, and `STATE` still reports the set level.
 
-**Verified** on `MISHA_VISNIR_bc4a3981`, 2026-12-09 and 10. Most holds started from a
+**Verified** 2026-12-09 and 10. Most holds started from a
 cool panel; the 33 s run started straight after a 2-minute hold at 25%
 ([evidence](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/misha/2026-12-09-visnir-hold-tests.md)):
 
@@ -435,8 +446,8 @@ Exposures shorter than 1/60 s weren't tested. Flicker grows as exposure shortens
 expect even 95% to vary by a few percent at 1/125 s.
 
 **Verified** 2026-10-14 at 530 nm on one panel running firmware 1.0.0 (the PWM code is
-unchanged in 2.0.0 and 2.1.0). A Nikon Z 7II photographed Spectralon, 10 RAW frames per
-level and shutter speed. The test compared the frame-to-frame spread of the mean against
+unchanged in 2.0.0 and 2.1.0) ([evidence](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/misha/2026-10-14-flicker-and-exposure.md)). A Nikon Z 7II
+photographed Spectralon, 10 RAW frames per level and shutter speed. The test compared the frame-to-frame spread of the mean against
 the ~1% spread at 100%. With 10 frames, differences under about 1% are within noise.
 
 - **100% is steady.** Its spread was 0.7–1.4% at every shutter speed, with no rise at
@@ -498,16 +509,12 @@ the ~1% spread at 100%. With 10 frames, differences under about 1% are within no
 
 Opening a panel therefore takes about 2 seconds.
 
-**Verified** 2026-10-14 on `MISHA_e6a00ad8`, firmware 2.0.0, from macOS. A probe opened
-the port, waited a set delay, and sent `ID` once. It did this three times for each delay,
-in 50 ms steps.
-
-- Nothing answered at 1.55 s or less. Everything answered from 1.60 s.
-- The slower replies at 1.60 s and 1.65 s put the board ready at about 1.665 s.
-- Most of that is the bootloader. `setup()` itself has only about 20 ms of delays.
-- Opening the port took 5–115 ms more.
-- Round trips over 20 tries: `ID` 36 ms median (max 37 ms), `STATE` 19 ms (max 21 ms).
-- Other units may boot at a different speed.
+**Verified** 2026-10-14 on one panel, firmware 2.0.0, from macOS
+([evidence](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/misha/2026-10-14-boot-time.md)). A probe that opened the port and waited in 50 ms steps
+before sending `ID` first got an answer at 1.60 s, putting the board ready at about
+1.665 s. Most of that is the bootloader: `setup()` itself has only about 20 ms of delays.
+Opening the port took 5–115 ms more. The round trips in the table are medians of 20.
+Other units may boot at a different speed.
 
 ## Transport
 
@@ -528,16 +535,17 @@ in 50 ms steps.
 Firmware 2.0.0 and 2.1.0 follow [ADR 0004](../adr/0004-lab-firmware-acknowledges-every-command.md).
 Every command gets exactly one reply line, and a rejected command changes nothing.
 
-**Verified** on `MISHA_2108d7a8` and `MISHA_e6a00ad8`, firmware 2.0.0, 2026-10-20, by
-the hardware tests (see [Hardware runs](#hardware-runs)). Each of these did what the table
+**Verified** on firmware 2.0.0, 2026-10-20, by the hardware tests
+([evidence](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/misha/2026-10-20-original-firmware-2-0-0.md)). Each of these did what the table
 below says, and each `ERR` left the lit band as it was:
 
 - `ID`, `STATE`, lighting each band, switching bands, and changing the lit band's level
 - `<nm>,0` on lit and unlit bands, and `OFF`
 - all three `ERR` replies
 
-The same tests passed on 2.1.0 for both LED sets: `MISHA_VISNIR_bc4a3981` (2026-12-09)
-and `MISHA_5d5bbef1` (2026-12-10). Not exercised on hardware: `?`, `0,<percent>`, and
+The same tests passed on 2.1.0 for both LED sets: VIS-NIR on 2026-12-09
+([evidence](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/misha/2026-12-09-visnir-hardware-checks.md)) and original on 2026-12-10
+([evidence](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/misha/2026-12-10-original-firmware-2-1-0.md)). Not exercised on hardware: `?`, `0,<percent>`, and
 blank lines.
 
 | Command | Effect | Reply |
@@ -608,18 +616,17 @@ unknown wavelength silently turned everything off. The driver refuses it.
 
 ## Hardware runs
 
-The hardware tests run with `pytest -m hardware tests/test_misha_hardware.py`, once per
-LED set. For each set they use the attached named panel of that set, or the panel
-`MISHA_SERIAL_NUMBER` names. They skip a set with no panel, and fail if it has several.
-They light bands at 25%, and one test at 50%. They also check that the panel rejects
-the other set's band keys, and that the other set's class refuses to open it.
-
 Each run is in its own file in
 [`docs/evidence/misha/`](https://github.com/educelab/educelab-devices/tree/main/docs/evidence/misha),
 in date order:
 
+- [2026-10-13: naming two panels, and their macOS ports](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/misha/2026-10-13-naming-and-macos-ports.md).
+- [2026-10-14: boot time after the port opens](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/misha/2026-10-14-boot-time.md).
+- [2026-10-14: flicker and brightness against level and exposure](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/misha/2026-10-14-flicker-and-exposure.md),
+  at 530 nm with a Nikon Z 7II.
 - [2026-10-20: original panels on firmware 2.0.0](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/misha/2026-10-20-original-firmware-2-0-0.md)
   on `MISHA_2108d7a8` and `MISHA_e6a00ad8`.
+- [2026-11-23: panels on Windows and Linux](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/misha/2026-11-23-windows-and-linux.md).
 - [2026-12-09: VIS-NIR hardware checks](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/misha/2026-12-09-visnir-hardware-checks.md)
   on `MISHA_VISNIR_bc4a3981`, firmware 2.1.0.
 - [2026-12-09 and 10: VIS-NIR hold tests](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/misha/2026-12-09-visnir-hold-tests.md):

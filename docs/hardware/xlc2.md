@@ -85,7 +85,7 @@ number. Windows binds Microsoft's in-box CDC driver. pyserial reports the descri
 - Both start off at power-up.
 - **Lit together**: the strip and the array have separate outputs, so `XLC2` declares
     `concurrency = ChannelConcurrency.INDEPENDENT`. **Verified**: both lit at once,
-    2026-11-19 (see [Last run](#last-run)).
+    2026-11-19 (see [the run](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/xlc2/2026-11-19-channels-together.md)).
 - **Flashes on reset**: the strip flashes briefly at some point when the port opens
     (**verified**, observed by the maintainer, 2026-10-29). This is harmless, but a camera
     exposing while the port opens could catch it.
@@ -153,6 +153,34 @@ Issue #39 tracks these.
     X-Carve ports.
 - Record the VID:PID of any unit with a CH340.
 
+## Flashing
+
+Open `firmware/xlc2/XLC2_firmware/` in the Arduino IDE, or use
+[`arduino-cli`](https://arduino.github.io/arduino-cli/). The sketch needs the
+**Adafruit DotStar** library. The board is an **Arduino Nano** (maintainer, 2026-10-29).
+The maintainer flashed 2.0.0 to it from the Arduino IDE. The `arduino-cli` route is
+untried:
+
+```shell
+arduino-cli lib install "Adafruit DotStar"
+arduino-cli compile -b arduino:avr:nano firmware/xlc2/XLC2_firmware
+arduino-cli upload -b arduino:avr:nano -p <port> firmware/xlc2/XLC2_firmware
+```
+
+Nanos with the old bootloader need `arduino:avr:nano:cpu=atmega328old` instead. Which
+bootloader this board has is **unknown**.
+
+## Compatibility with `pgs-scan` `dev`
+
+Checked by reading `pgs_scan/components/lights.py` on `dev` against the 2.0.0 replies,
+2026-10-29:
+
+- **Handshake**: `XLC2` matches `EduceLab XLC2 (FW 1.\d.\d)`. The 2.0.0 reply doesn't
+    match, so `dev` logs `Invalid handshake response` and disconnects.
+- **Commands**: `dev` sends only `<B,…>` and `<X,…>`, and both are still valid. It never
+    reads replies after the handshake, so it would ignore the `OK` lines, as it ignored
+    the old debug lines.
+
 ## State and recovery
 
 - Nothing persists. Both outputs are off after a reset, including the reset that opening
@@ -187,7 +215,7 @@ Issue #39 tracks these.
     it. `read_line` polls up to its own deadline.
 
     Library 0.3.0 changed the timeout right after sending the handshake. It never found
-    an XLC2 on Windows (see the [2026-11-02 run](#run-of-2026-11-02)).
+    an XLC2 on Windows (see the [2026-11-02 run](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/xlc2/2026-11-02-windows.md)).
 
     The fixed timeout has been run on Windows only from the `fix/serial-fixed-timeout`
     branch. No released version has been tried on Windows with an XLC2.
@@ -300,6 +328,17 @@ This firmware has two hazards, both fixed in 2.0.0:
     probes so far can't tell. This doesn't matter while the transport never changes the
     timeout.
 
+## Hardware runs
+
+Each run is in its own file in
+[`docs/evidence/xlc2/`](https://github.com/educelab/educelab-devices/tree/main/docs/evidence/xlc2),
+in date order:
+
+- [2026-10-29: first run on firmware 2.0.0](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/xlc2/2026-10-29-firmware-2-0-0.md)
+- [2026-11-02: Windows, with the fixed serial timeout](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/xlc2/2026-11-02-windows.md)
+- [2026-11-18: probing, exclusive open and the unit ID](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/xlc2/2026-11-18-unit-id.md)
+- [2026-11-19: white and 940 nm lit together](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/xlc2/2026-11-19-channels-together.md)
+
 ## Version history
 
 - **2.1.0**: adds a unit ID. `<U,id>` stores it in EEPROM, and the handshake reports it
@@ -313,95 +352,3 @@ This firmware has two hazards, both fixed in 2.0.0:
     `educelab-devices` driver requires this version.
 - **1.2.0**: as used by `pgs-scan` `dev` (see
     [Protocol before 2.0.0](#protocol-before-200-fw-120)).
-
-## Flashing
-
-Open `firmware/xlc2/XLC2_firmware/` in the Arduino IDE, or use
-[`arduino-cli`](https://arduino.github.io/arduino-cli/). The sketch needs the
-**Adafruit DotStar** library. The board is an **Arduino Nano** (maintainer, 2026-10-29).
-The maintainer flashed 2.0.0 to it from the Arduino IDE. The `arduino-cli` route is
-untried:
-
-```shell
-arduino-cli lib install "Adafruit DotStar"
-arduino-cli compile -b arduino:avr:nano firmware/xlc2/XLC2_firmware
-arduino-cli upload -b arduino:avr:nano -p <port> firmware/xlc2/XLC2_firmware
-```
-
-Nanos with the old bootloader need `arduino:avr:nano:cpu=atmega328old` instead. Which
-bootloader this board has is **unknown**.
-
-## Compatibility with `pgs-scan` `dev`
-
-Checked by reading `pgs_scan/components/lights.py` on `dev` against the 2.0.0 replies,
-2026-10-29:
-
-- **Handshake**: `XLC2` matches `EduceLab XLC2 (FW 1.\d.\d)`. The 2.0.0 reply doesn't
-    match, so `dev` logs `Invalid handshake response` and disconnects.
-- **Commands**: `dev` sends only `<B,…>` and `<X,…>`, and both are still valid. It never
-    reads replies after the handshake, so it would ignore the `OK` lines, as it ignored
-    the old debug lines.
-
-## Hardware runs
-
-### Last run
-
-2026-11-19, macOS 27.2.1, Python 3.12, pyserial 3.5, branch `light-concurrency`. The
-HT42B534 board (VID:PID 04D9:B534) at `/dev/cu.usbmodem00001`, unit ID `XLC2-01`,
-firmware 2.1.0, hardware 1.0, the only USB-serial device attached.
-
-- **White and 940 nm lit together**: `test_channels_stay_lit_together` lights both and
-    holds them for 3 s. At 0.25, and at white 0.1 with 940 nm 0.25, the light was too
-    bright to tell for sure. With both at 0.1, both were on at the same time
-    (maintainer, watching the 940 nm array through a camera). This backs the
-    `INDEPENDENT` declaration. The test's assert only checks that the board acknowledged
-    both commands, so the result rests on watching the rig.
-
-### Run of 2026-11-18
-
-2026-11-18, macOS 27.2, Python 3.12, pyserial 3.5, the HT42B534 board at
-`/dev/cu.usbmodem00001` (serial `0000`), the only USB-serial device attached. Branch
-`xlc2-unit-id`.
-
-On 2.0.0, before reflashing:
-
-- `XLC2.discover()` listed the port without opening it; `XLC2.probe()` found the board
-    (firmware 2.0.0, no unit ID) in 2.0 s.
-- `el-devices xlc` with no port probed, found the board, and lit and cleared both
-    channels.
-- `pytest -m hardware tests/test_xlc_hardware.py`: 9 passed, 2 skipped (unit ID).
-- **Exclusive open**: with the port held by one process, `el-devices xlc --port`
-    in another failed with `Could not exclusively lock port … [Errno 35] Resource
-    temporarily unavailable`, without resetting the board; a probe skipped the port. Once
-    the first process closed it, the port opened normally.
-
-Flashed 2.1.0 from the Arduino IDE (maintainer):
-
-- `el-devices xlc` reported `(no ID)`; `--set-id XLC2-01` was acknowledged, and
-    `--serial-number XLC2-01` then found and opened the board by probing.
-    `--serial-number XLC2-02` failed with `no XLC2 has unit ID 'XLC2-02'; found XLC2-01
-    at /dev/cu.usbmodem00001`.
-- `XLC2_UNIT_ID=XLC2-01 pytest -m hardware tests/test_xlc_hardware.py`: 11 passed.
-- The ID was still `XLC2-01` after a power cycle (unplug and replug; same port name)
-    and after reflashing 2.1.0 from the Arduino IDE.
-
-### Run of 2026-11-02
-
-2026-11-02, Windows 11, Python 3.12, pyserial 3.5, the same board at COM4. This was the
-`fix/serial-fixed-timeout` branch, which never changes the port's timeout.
-
-- `el-devices xlc`: found `XLC2 at COM4, firmware 2.0.0, hardware 1.0`, then set white
-    and 940 nm to 25% and turned all off, with no errors. On library 0.3.0 the same check
-    failed with `DeviceNotFound` (see [Transport](#transport)).
-
-### Run of 2026-10-29
-
-2026-10-29, macOS, the XLC2 at `/dev/cu.usbmodem00001` (HT42B534 bridge, serial `0000`),
-flashed with 2.0.0 from the Arduino IDE by the maintainer. Its port kept the same name
-after flashing.
-
-- `el-devices xlc`: handshake `EduceLab XLC2,1.0,2.0.0`; `<B,64>`, `<X,64>` and the
-    zeros each answered with one `OK`.
-- `pytest -m hardware tests/test_xlc_hardware.py` with `XLC2_PORT` set: 8 passed. Each
-    channel and all-off were acknowledged, and `<B,256>`, `<B>`, `<L,222,9>` and `<Q>`
-    were rejected with the documented reasons. **Verified**: the [2.0.0 protocol](#protocol-210).

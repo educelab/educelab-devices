@@ -199,7 +199,7 @@ def test_permission_failure_names_the_udev_rule(on, call, code):
     fake.fail[call] = code
     with pytest.raises(DeviceError, match="udev rule for 04f9:2019") as raised:
         PTouchPrinter(usb=FakeUsb(fake)).open()
-    assert "pt-1950.md" in str(raised.value)
+    assert "pt-1950/index.md" in str(raised.value)
 
 
 def test_access_failure_on_macos_doesnt_name_the_udev_rule(on):

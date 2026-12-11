@@ -1,0 +1,22 @@
+{
+  "id": "hardware-notes-split_20261211",
+  "title": "Split the Hardware Pages into Knowledge, Reference and Evidence",
+  "type": "docs",
+  "status": "complete",
+  "created": "2026-12-11T00:00:00Z",
+  "updated": "2026-12-11T00:00:00Z",
+  "current_phase": 5,
+  "current_task": null,
+  "phases": {
+    "total": 5,
+    "completed": 5
+  },
+  "tasks": {
+    "total": 14,
+    "completed": 14
+  },
+  "issues": [
+    75,
+    76
+  ]
+}

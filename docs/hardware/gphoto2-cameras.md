@@ -615,20 +615,10 @@ The lab's reference body.
 
 ## Hardware runs
 
-### 2026-11-12
+Each run is in its own file in
+[`docs/evidence/gphoto2-cameras/`](https://github.com/educelab/educelab-devices/tree/main/docs/evidence/gphoto2-cameras),
+in date order:
 
-The driver zoomed regions wider than 0.25 of the FX width and showed their middle for a short while; the maintainer ruled that out, and the driver now crops such regions from the unzoomed image on the host.
-
-### 2026-11-10, macOS
-
-macOS 27, Python 3.12, firmware V1.62, image area FX: 19 passed, 7 skipped. The skips were
-Bulb, which needs the shutter at Bulb, and six zoom regions over plain wall.
-
-### 2026-10-20, Linux
-
-Linux aarch64 (Python 3.14, python-gphoto2 2.6.4, libgphoto2 2.5.34), Z7 II `…03057001`
-with a Nikkor Z 24–120 mm f/4 in M and AF-S. The run was
-`el-devices dslr --exposure … --preview --capture … --focus-steps 2000`. It captured a
-JPEG, returned a 640×424 preview, and moved focus. All 13 hardware tests passed (12 in the
-full run, Bulb separately with the shutter at Bulb; `gphoto2-hw-linux-3.log`,
-`gphoto2-hw-bulb-linux-1.log`).
+- [2026-10-20: Z7 II on Linux, first hardware run](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/gphoto2-cameras/2026-10-20-linux.md)
+- [2026-11-10: Z7 II on macOS, hardware tests](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/gphoto2-cameras/2026-11-10-macos.md)
+- [2026-11-12: zoom regions wider than a quarter of the frame](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/gphoto2-cameras/2026-11-12-wide-zoom-regions.md)

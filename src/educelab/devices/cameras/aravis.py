@@ -62,7 +62,7 @@ ARAVIS_INSTALL_HINT = (
 
 BUFFER_COUNT = 4
 """Buffers in each stream. A 20 MP Mono8 frame is about 20 MB, so a few is
-plenty; Aravis drops frames when none is free (usb3-vision.md, Newest only)."""
+plenty; Aravis drops frames when none is free (usb3-vision.md, How the drivers differ)."""
 BUFFER_REST_S = 0.002
 """How long a buffer rests after its frame is read before it goes back to the
 stream. Returned within about a millisecond, Aravis's async mode loses it, and
@@ -82,7 +82,7 @@ _DEVICE_ERROR_DOMAIN = "arv-device-error-quark"
 _GC_ERROR_DOMAIN = "arv-gc-error-quark"
 
 # Aravis is not thread safe across interfaces, and device discovery goes
-# through them (usb3-vision.md, Thread safety).
+# through them (usb3-vision.md, How the drivers differ).
 _system_lock = threading.Lock()
 # Cameras this process has open, by (Aravis module, device ID). A failed second
 # open releases USB interfaces it never claimed; refusing it ourselves is a
@@ -223,7 +223,7 @@ class _AravisConnection:
         self._async = False
         # Refuse writes to read-only nodes before they reach the camera. Range
         # checks stay off: the core checks ranges itself, and Aravis's check
-        # refuses Mono16 on the CM3-U3-50S5M (usb3-vision.md, Hardware runs).
+        # refuses Mono16 on the CM3-U3-50S5M (usb3-vision.md, How the drivers differ).
         self._device.set_access_check_policy(arv.AccessCheckPolicy.ENABLE)
         # Async transfers everywhere: sync mode drops the IDS camera's frames on
         # Linux, and halts a CM3-U3-50S5M's stream for good after one malformed
@@ -261,7 +261,7 @@ class _AravisConnection:
         A stream enables the camera's stream channel as soon as it exists, and
         disables it when finalized (arvuvstream.c). So any old stream goes
         first, or finalizing it would stop the new one (seen on the
-        CM3-U3-50S5M; usb3-vision.md, Hardware runs).
+        CM3-U3-50S5M; usb3-vision.md, How the drivers differ).
         """
         self._stream = None
         self._resting.clear()
@@ -294,7 +294,7 @@ class _AravisConnection:
         if self._access(name) not in (modes.WO, modes.RW):
             return False
         # Aravis's access mode ignores pIsLocked (e.g. ExposureTime under auto
-        # exposure; usb3-vision.md, Hardware runs).
+        # exposure; usb3-vision.md, How the drivers differ).
         feature = self._device.get_feature(name)
         return not self._do(feature.is_locked)
 
@@ -499,7 +499,7 @@ def _keep_newest(arv: Any) -> tuple[Callable[..., None], Callable[[Any], None]]:
     a function that binds it to its stream.
 
     Without it, frames fill every buffer while nobody grabs, and Aravis then
-    drops the newer ones (usb3-vision.md, Newest only). It runs on Aravis's
+    drops the newer ones (usb3-vision.md, How the drivers differ). It runs on Aravis's
     stream thread, where only push and pop are safe. It holds the stream weakly,
     since the stream holds it.
     """

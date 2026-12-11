@@ -166,7 +166,7 @@ class GenICamHardwareTests(GenICamTimingContract):
 
     def test_info_has_model_and_firmware(self, camera, serial):
         # The camera's own serial, which can differ from the one it was opened by
-        # (Aravis lists FLIR cameras by USB serial).
+        # (Aravis lists FLIR serials in hex).
         info = camera.info
         print(f"info: {info} (opened as {serial})")
         assert info.serial_number

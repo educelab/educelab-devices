@@ -1,6 +1,6 @@
 # Hardware
 
-This section holds everything the lab knows about each piece of hardware: protocols, timings, quirks, firmware versions, and what went wrong. Read it when a device misbehaves, or before changing its driver.
+This section holds everything the lab knows about each piece of hardware: protocols, timings, quirks, firmware versions, and what went wrong. Read it when a device misbehaves, or before changing its driver. Each model's page lists the dated runs behind it under Hardware runs.
 
 To use a device, start with its page instead: [Cameras](../cameras/index.md), [Lights](../lights.md), [Stages](../stages.md), [Hubs](../hubs.md) or [Printers](../printers.md).
 
@@ -20,7 +20,7 @@ Adding a new model? See [Writing hardware notes](../developers/hardware-notes.md
 
 The notes mark every fact that isn't obvious with how the lab knows it:
 
-- **verified**: seen on real hardware. The note says on which unit or firmware, and when.
+- **verified**: seen on real hardware. The note says when, and on which firmware where it matters, and links to the evidence file that records the unit and setup.
 - **assumed**: believed but not tested: from vendor docs, another project's code, or a related measurement. The note says where it came from.
 - **unknown**: an open question that matters to a driver.
 

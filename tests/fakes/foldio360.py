@@ -40,11 +40,12 @@ class FakeNusTransport:
             or a cancel, instead of finishing them at once.
         cancel_acks_move: Whether cancelling a held rotation also sends the
             rotation's own OK, as well as the cancel's. The real behavior is
-            unknown (docs/hardware/foldio360.md, cancel).
+            unknown (docs/hardware/foldio360/protocol.md, cancel).
         cancelled_fraction: How much of a held rotation is done when it is
             cancelled.
         lost_acks: Commands that take effect but whose reply never arrives,
-            as under rapid writes (docs/hardware/foldio360.md, set_bright).
+            as under rapid writes
+            (docs/hardware/foldio360/protocol.md, set_bright).
         ack_delays: Seconds to hold back each command's reply.
     """
 

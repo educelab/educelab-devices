@@ -42,7 +42,7 @@ We observed everything here on one unit (serial `4110091493`, firmware `3.90.278
 
 ## Manual check
 
-The commands below list the cameras, then capture free-running, with software trigger and in 10-bit. The last line runs the hardware tests. Dated runs are below in [Last run](#last-run).
+The commands below list the cameras, then capture free-running, with software trigger and in 10-bit. The last line runs the hardware tests. Dated runs are listed in [Hardware runs](#hardware-runs).
 
 ```bash
 el-devices genicam --backend aravis --frames 0                 # list cameras
@@ -242,69 +242,30 @@ Verified 2026-11-04 (unless a bullet gives another date) with `arv-tool-0.8` on 
 
 ## Transport
 
-- **Aravis** works on macOS, and on Linux in async USB mode (22 passed, 2 skipped on Fedora). In sync mode it got only incomplete frames; see [Aravis on Linux](#aravis-on-linux). IDS's GenTL producer, part of IDS peak, has no macOS build, so on the lab Mac Aravis is the only option. Verified (no macOS build, per IDS's readmes).
+- **Aravis** works on macOS, and on Linux in async USB mode (22 passed, 2 skipped on Fedora). In sync mode it got only incomplete frames; see [Aravis on Linux](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/ids-u3-36p0xcp/2026-10-22-linux-asahi.md#aravis-on-linux). IDS's GenTL producer, part of IDS peak, has no macOS build, so on the lab Mac Aravis is the only option. Verified (no macOS build, per IDS's readmes).
 - **GenTL** through IDS peak's producer works, untimed, on Linux and on Windows. See [usb3-vision.md](usb3-vision.md#backends).
 
-    - Linux uses `ids_u3vgentl.cti` ([GenTL on Linux](#gentl-on-linux)).
-    - Windows uses `ids_u3vgentlk.cti` (17 passed, 7 skipped, 2026-10-23; see [Last run](#last-run)).
+    - Linux uses `ids_u3vgentl.cti` ([GenTL on Linux](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/ids-u3-36p0xcp/2026-10-22-linux-asahi.md#gentl-on-linux)).
+    - Windows uses `ids_u3vgentlk.cti` (17 passed, 7 skipped, [2026-10-23](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/ids-u3-36p0xcp/2026-10-23-windows-gentl.md)).
     - IDS's producer opens only IDS cameras. On Windows, IDS's kernel driver claims the camera, so Aravis can't open it there.
 - **GenTL can't date frames.** genicam's buffers carry no host arrival time, and this camera has no timestamp latch, so `GenTLCamera` can't relate frames to host time. It refuses `not_before` on this camera. Verified on Linux: every `not_before` capture was refused.
-- **USB 3 only.** IDS's readme says uEye XCP models don't work on USB 2.0. Assumed (IDS readme). A USB 2 link also failed; see [GenTL on Linux](#gentl-on-linux).
-- **Linux needs more usbfs memory.** Raise it with `usbfs_memory_mb=1000`. One Mono8 frame is 19.6 MB, more than the kernel's 16 MB default. At the default, CM3-U3-50S5Ms got only incomplete frames on Fedora, and 1000 fixed it (verified, [usb3-vision.md](usb3-vision.md#usbfs-memory)). On this camera it's assumed. Setup steps: [Fedora](../setup/fedora.md#machine-prep), [Ubuntu](../setup/ubuntu.md#machine-prep).
+- **USB 3 only.** IDS's readme says uEye XCP models don't work on USB 2.0. Assumed (IDS readme). A USB 2 link also failed; see [GenTL on Linux](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/ids-u3-36p0xcp/2026-10-22-linux-asahi.md#gentl-on-linux).
+- **Linux needs more usbfs memory.** Raise it with `usbfs_memory_mb=1000`. One Mono8 frame is 19.6 MB, more than the kernel's 16 MB default. At the default, CM3-U3-50S5Ms got only incomplete frames on Fedora, and 1000 fixed it (verified, [usb3-vision.md](usb3-vision.md#hazards)). On this camera it's assumed. Setup steps: [Fedora](../setup/fedora.md#machine-prep), [Ubuntu](../setup/ubuntu.md#machine-prep).
 
-### GenTL on Linux
+## Hardware runs
 
-Setup: Fedora on an Apple Silicon Mac (Asahi Linux, arm64), IDS peak 26.06.2's `ids_u3vgentl.cti` (archive install), Python 3.14.8, genicam 1.6.0, 2026-10-22. Verified for each point below, on this unit.
+Each run is in its own file in
+[`docs/evidence/ids-u3-36p0xcp/`](https://github.com/educelab/educelab-devices/tree/main/docs/evidence/ids-u3-36p0xcp),
+in date order:
 
-- **Rerun with the hardware tests that allow for it: 17 passed, 7 skipped** (the timing checks, plus no `ExposureAuto`). 300 captures without `not_before` ran at 7.0 per second with no incomplete frames.
-- **Over USB 3 (5000M in `lsusb -t`), it works, untimed.** 12 of 23 hardware tests passed, 1 skipped.
+- [2026-10-22: first runs on macOS, through Aravis](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/ids-u3-36p0xcp/2026-10-22-macos-aravis.md)
+- [2026-10-22: GenTL and Aravis on Fedora Asahi, over USB 2 and USB 3](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/ids-u3-36p0xcp/2026-10-22-linux-asahi.md)
+- [2026-10-23: Aravis on Fedora](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/ids-u3-36p0xcp/2026-10-23-fedora-aravis.md)
+- [2026-10-23: GenTL on Windows](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/ids-u3-36p0xcp/2026-10-23-windows-gentl.md)
+- [2026-10-29: macOS, Aravis sync and then async USB mode](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/ids-u3-36p0xcp/2026-10-29-macos-aravis.md)
+- [2026-11-04: frame-rate raise and gain steps](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/ids-u3-36p0xcp/2026-11-04-frame-rate-and-gain.md)
+- [2026-11-23: exposure-integrity probe, beside four CM3s](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/ids-u3-36p0xcp/2026-11-23-exposure-integrity.md)
+- [2026-11-24: the software-trigger exposure ceiling](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/ids-u3-36p0xcp/2026-11-24-trigger-ceiling.md)
 
-    - Every failure was the driver refusing `not_before`, because through GenTL this camera's frames can't be timed (see [Transport](#transport)).
-    - Captures without `not_before`, settings, pixel formats, the throughput limit, reopening and busy detection all worked.
-    - The hardware tests skip timing checks for a camera that can't be timed, and check the refusal instead.
-- **Over USB 2 it fails badly.** The first runs went through a USB 2 A-to-C adapter. Aravis reported `USB 2.10 (Low bandwidth)`, and its stream completed none of 218 frames.
-
-    - Through GenTL, only 6 of 23 tests passed.
-    - The control channel fell out of step (`ListenFailed with 'Input/Output Error'`, `ListenUnexpected command id 0x4356`, `unexpected request id 100<>101`), grabs timed out, and finally the camera disappeared.
-    - IDS says uEye XCP cameras don't work on USB 2.0. Check the link with `lsusb -t`: 480M is USB 2, 5000M is USB 3.
-- **Discovery** reports model `U3-36PxXCP-M`, serial `4110091493` and address `1409f4fb04e5 U3-36PxXCP-M`. genapi refuses an out-of-range exposure ("must be greater than or equal 31.712621").
-
-### Aravis on Linux
-
-Setup: the same machine and link, Aravis 0.8 built from source. Verified, 2026-10-22.
-
-In sync USB mode, only discovery passed. Opening timed out: every frame arrived incomplete while the driver waited for one complete frame to time the camera's arrivals. `arv-camera-test-0.8` then showed the cause. In sync mode it reported six or more errors, while in async mode the camera streamed cleanly. The driver uses async mode everywhere (on macOS from 2026-10-29).
-
-Rerun in async mode: 22 of 23 hardware tests passed, 2 skipped (no `ExposureAuto`; the refusal test, since Aravis times this camera). Verified for each point below.
-
-- The arrival-timed offset spread over 5 measurements was 0.99 ms.
-- The 20 triggered captures needed no second trigger. Exposures began 1.6–1.7 ms after the request (9.9 ms for the first, with the settle wait).
-- 300 `not_before` captures met 300 stale frames, at 2.5 captures per second, as on the Mac. After a 1 s pause, the frame taken was exposed 278 ms before the call.
-- Both pixel formats captured. The camera clamped an out-of-range exposure write to 31.7 µs, as on the Mac.
-
-## Last run
-
-2026-11-24, macOS (arm64), Python 3.12, Aravis 0.8.36, Mono8: the software-trigger ceiling checked through raw Aravis and by signal, as in [Frame rate](#frame-rate). The camera was left at 162 MB/s, 15 ms, trigger `"Off"`.
-
-2026-11-23, macOS (arm64), Python 3.12, Aravis 0.8.36, Mono8, with four [CM3-U3-50S5M](spinnaker.md) on the same hub: the exposure-integrity probe (the `cm3-exposure_20261120` probe in the repository history, runs `160416` and `160710`), as in [Frame rate](#frame-rate), [Software trigger](#software-trigger) and [Hazards](#hazards). The camera was left at 162 MB/s and 15 ms.
-
-2026-11-04, macOS 27 (arm64), Python 3.12.15, Aravis 0.8.36, Mono8 at 162 MB/s, through `AravisCamera` (a script, not the hardware tests): the frame-rate raise, as in [Frame rate](#frame-rate), and `gain` as 49 dB choices, each of which read back exactly; 6.0 dB was refused, and `el-devices genicam --gain 6` set 6.02 dB. `tests/test_aravis_hardware.py`: 24 passed, 2 skipped. The camera was left at 15 ms, 4.99971 Hz, factor 1, as found.
-
-2026-10-29, macOS 27 (arm64), Python 3.14.8, Aravis 0.8.36 (Homebrew), firmware `3.90.27889`, async USB mode (the driver's first macOS run in it): `tests/test_aravis_hardware.py` 23 passed, 2 skipped. Ten open/capture/close cycles, alternating Mono10g40IDS and Mono8, each closed in 0.22–0.28 s, with no hang and no incomplete frame in the next session. The five CM3-U3-50S5M on the same hub were idle.
-
-2026-10-29, macOS 27 (arm64), Python 3.12.15, Aravis 0.8.36, sync USB mode (before the switch to async): `test_settings_the_camera_offers` and `test_frame_size_matches_a_frame` passed, with the sizes in [Nodes](#nodes). The rest of the suite wasn't rerun.
-
-2026-10-23, Fedora (the second lab machine), Python 3.14.8, Aravis from source, async USB mode with the wait before a stream is dropped: `tests/test_aravis_hardware.py` 22 passed, 2 skipped. The arrival-timed offset spread was 0.92 ms. 300 `not_before` captures met 300 stale frames, at 2.5 captures per second. Switching to software trigger took 0.30 s, with a 139 ms turnaround, and the 20 triggered exposures began 2–10 ms after the request, none needing a second trigger.
-
-2026-10-23, Windows, Python 3.12.10, IDS peak's `ids_u3vgentlk.cti`, firmware `3.90.27889`: `tests/test_gentl_hardware.py` 17 passed, 7 skipped, the same as on Linux. Mono10g40IDS decoded to 10 bits. The IDS GigE Vision producer and Spinnaker's producer loaded beside it without trouble.
-
-2026-10-22, Fedora on Asahi Linux (arm64), Python 3.14.8, firmware `3.90.27889`, over USB 3:
-
-- `tests/test_aravis_hardware.py` (Aravis 0.8 from source, async USB mode): 22 passed, 2 skipped.
-- `tests/test_gentl_hardware.py` (IDS peak 26.06.2's `ids_u3vgentl.cti`): 17 passed, 7 skipped, the timing checks among them, since GenTL can't time this camera's frames.
-
-2026-10-22, macOS 27 (arm64), Python 3.12, Aravis 0.8.36, firmware `3.90.27889`:
-
-- `tests/test_aravis_hardware.py`: 20 passed, 1 skipped, 2 deselected (multi-camera), with all 20 triggered captures needing no second trigger.
-- `el-devices genicam`: free-running Mono10g40IDS 10/10 at 6.7 frames/s; software trigger 20/20, median 132 ms, one trigger fired again, two `size-mismatch` frames dropped.
-- History: the first session passed 8 of 23 hardware tests. The fixes that followed (stream only while acquiring, `TLParamsLocked` left alone, sync USB mode (async since 2026-10-29), arrival timing, Mono10g40IDS, dating triggered frames by their trigger, the trigger settle time) are recorded on this page and in [usb3-vision.md](usb3-vision.md#hardware-runs).
+The first session passed 8 of 23 hardware tests. The fixes that followed are recorded on
+this page and in [usb3-vision.md](usb3-vision.md#hardware-runs).

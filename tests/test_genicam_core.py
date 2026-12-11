@@ -365,7 +365,7 @@ def test_a_vendor_that_cant_be_read_doesnt_stop_open(backend, fake):
 
 
 def test_info_after_open_reports_the_cameras_own_serial(backend, fake):
-    # E.g. Aravis lists FLIR cameras by USB serial, but the camera knows its own.
+    # E.g. Aravis lists FLIR serials in hex, but the camera knows its own.
     fake.set("DeviceSerialNumber", "20298452")
     camera = GenICamCamera(MONO, backend)
     assert camera.info.serial_number == MONO

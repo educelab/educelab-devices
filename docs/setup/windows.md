@@ -164,7 +164,7 @@ el-devices xcarve status    # no motion, but resets the controller
 
 ## Foldio360 {#foldio360}
 
-Devices: the Foldio360 turntable, over Bluetooth LE. Hardware notes: [Foldio360](../hardware/foldio360.md).
+Devices: the Foldio360 turntable, over Bluetooth LE. Hardware notes: [Foldio360](../hardware/foldio360/index.md).
 
 This hasn't been tried on Windows.
 

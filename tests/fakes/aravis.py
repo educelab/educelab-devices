@@ -2,9 +2,9 @@
 
 `FakeRepository(cameras)` stands in for ``gi.repository`` after
 ``gi.require_version("Aravis", "0.8")``. Pass it to the Aravis driver in place
-of the real one. Names follow Aravis 0.8 through PyGObject
-(``docs/hardware/usb3-vision.md``, Aravis Python API); behaviour that hasn't
-been checked against real Aravis is marked there as inferred.
+of the real one. Names follow Aravis 0.8 through PyGObject (section 3 of
+``docs/evidence/usb3-vision/2026-10-21-research-notes.md``); behaviour that
+hasn't been checked against real Aravis is marked there as inferred.
 
 The stream follows Aravis's two queues. The driver pushes empty buffers into
 the input queue; frames land in the output queue. A blocking pop

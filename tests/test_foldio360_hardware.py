@@ -28,7 +28,7 @@ from educelab.devices.stages.foldio360 import (
 pytestmark = pytest.mark.hardware
 
 THETA = "theta"
-TOLERANCE = 1.0  # the counter's resolution; see docs/hardware/foldio360.md
+TOLERANCE = 1.0  # the counter's resolution; see docs/hardware/foldio360/index.md
 
 
 @pytest.fixture(scope="module")

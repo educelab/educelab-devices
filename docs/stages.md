@@ -54,7 +54,7 @@ counting past 360.
 
 | Stage | Class | Hardware notes |
 |---|---|---|
-| Foldio360 turntable (Bluetooth) | [`Foldio360`](reference/stages.md#educelab.devices.stages.Foldio360) | [Foldio360](hardware/foldio360.md) |
+| Foldio360 turntable (Bluetooth) | [`Foldio360`](reference/stages.md#educelab.devices.stages.Foldio360) | [Foldio360](hardware/foldio360/index.md) |
 | X-Carve gantry (GRBL) | [`XCarve`](reference/stages.md#educelab.devices.stages.XCarve) | [X-Carve](hardware/xcarve-grbl.md) |
 
 To learn how devices open, close and share threads, read [Basics](basics.md). The [API reference](reference/stages.md) has every method.

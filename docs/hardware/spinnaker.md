@@ -50,8 +50,8 @@ What to expect:
     2026-10-16).
 
     - It also has one Chameleon3 CM3-U3-31S4C (color, Sony IMX265, 2048 × 1536, `BayerRG`
-        mosaic), firmware 1.12.3.00, serial 19299005. Aravis lists it by its USB serial
-        `01267ABD`, as it does the 50S5M (verified 2026-11-19).
+        mosaic), firmware 1.12.3.00, serial 19299005. Aravis lists it as `01267ABD`, the same
+        number in hex, as it does the 50S5Ms (verified 2026-11-19).
     - Other `pgs-scan` rigs may have Blackfly S bodies (assumed).
 - **On the host,** the SDK enumerates the cameras, not a serial port or path. The serial
     number is how the driver addresses a camera.

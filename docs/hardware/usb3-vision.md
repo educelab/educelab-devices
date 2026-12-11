@@ -12,7 +12,7 @@ Tags: **[V]** verified against a primary source (source file, official doc, form
 ## Start here
 
 1. **Install the backend you need.** The setup pages are linked under [The drivers](#the-drivers).
-2. **Open a camera by the serial its backend lists.** FLIR serials differ between Aravis and GenTL ([The drivers](#the-drivers)).
+2. **Open a camera by the serial its backend lists.** Aravis shows a FLIR serial in hex, GenTL in decimal ([The drivers](#the-drivers)).
 3. **Use one backend per camera per machine,** especially on Windows ([Backends](#backends)).
 4. **Check the camera** with `el-devices genicam --backend aravis|gentl` ([Manual check](#manual-check)).
 5. **With several cameras on one USB link, set each camera's `throughput_limit`** after `pixel_format` ([Sharing a USB link](#sharing-a-usb-link)). On Linux, also raise `usbfs_memory_mb` ([Hazards](#hazards)).
@@ -25,7 +25,7 @@ From [How the drivers differ](#how-the-drivers-differ-from-aravis-and-gentl) on,
 
 ## The drivers
 
-- **Addressing.** Open a camera by the serial number its backend's `discover()` lists. Aravis lists a FLIR camera by its USB serial (`0135BAD4`). GenTL and Spinnaker list FLIR's decimal serial (`20298452`). IDS cameras report the same serial everywhere. After open, `info.serial_number` is always the camera's own `DeviceSerialNumber`, so code that maps saved settings to cameras sees the same serial from every backend. [V]
+- **Addressing.** Open a camera by the serial number its backend's `discover()` lists. GenTL and Spinnaker list a FLIR camera by FLIR's decimal serial (`20298452`). Aravis lists the same number in hex (`0135BAD4`), which is also the end of the camera's address (`1E100135BAD4`, after FLIR's USB vendor ID). Convert with `int("0135BAD4", 16)`. [V on three CM3s] IDS cameras report the same serial everywhere. After open, `info.serial_number` is always the camera's own `DeviceSerialNumber`, so code that maps saved settings to cameras sees the same serial from every backend. [V]
 - **Installing.** Install Aravis and PyGObject by hand, like PySpin. GenTL needs the `[gentl]` extra (which installs `genicam`) and a vendor producer listed in `GENICAM_GENTL64_PATH`. An entry there can be a folder, where every `.cti` file is loaded, or a `.cti` file. For IDS peak on Linux, name `ids_u3vgentl.cti` itself: its folder also holds a proxy producer that breaks opening ([IDS's proxy producer](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/usb3-vision/2026-10-22-linux-asahi-ids.md)). Both drivers import their library only when used, and point to this page when it's missing. [V]
 
     - Aravis setup: [macOS](../setup/macos.md#aravis), [Fedora](../setup/fedora.md#aravis), [Ubuntu](../setup/ubuntu.md#aravis).

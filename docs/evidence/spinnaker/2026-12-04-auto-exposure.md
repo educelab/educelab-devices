@@ -4,7 +4,7 @@ Three rounds of checks on one camera (issue [#59](https://github.com/educelab/ed
 
 ## Setup
 
-- Camera: CM3-U3-50S5M `0135BAD4` (its USB serial), through Aravis. Firmware not
+- Camera: CM3-U3-50S5M `0135BAD4` (20298452, as Aravis lists it in hex), through Aravis. Firmware not
     recorded.
 - Host: Fedora Asahi, aarch64.
 - Mono16, dim room, the same scene throughout.

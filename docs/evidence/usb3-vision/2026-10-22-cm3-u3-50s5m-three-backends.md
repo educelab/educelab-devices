@@ -11,7 +11,7 @@ This table compares the same camera (`20298452`, firmware `1.12.3.00`) on the sa
 | | `SpinnakerCamera` | `AravisCamera` | `GenTLCamera` (FLIR's producer) |
 |---|---|---|---|
 | Hardware tests | 16 of 16 | 23 of 23 | 23 of 23 |
-| Serial listed by `discover()` | `20298452` | `0135BAD4` (USB serial) | `20298452` |
+| Serial listed by `discover()` | `20298452` | `0135BAD4` (the same serial in hex) | `20298452` |
 | Timestamp offset spread (5 measurements) | 35 µs | 6 µs | 2 µs |
 | 300 `not_before` captures | 600 stale, about 11.9/s | 301 stale, 17.8/s | 600 stale, 11.9/s |
 | Switching to software trigger | 0.19 s | 1.1 s | 1.27 s |

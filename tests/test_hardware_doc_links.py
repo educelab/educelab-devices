@@ -61,9 +61,9 @@ def _broken(source: Path) -> list[str]:
     broken = []
     for target, anchor in _links(source):
         if not target.exists():
-            broken.append(f"{target.relative_to(ROOT)} doesn't exist")
+            broken.append(f"{target.relative_to(ROOT).as_posix()} doesn't exist")
         elif anchor and target.suffix == ".md" and anchor not in _anchors(target):
-            broken.append(f"{target.relative_to(ROOT)} has no #{anchor}")
+            broken.append(f"{target.relative_to(ROOT).as_posix()} has no #{anchor}")
     return broken
 
 

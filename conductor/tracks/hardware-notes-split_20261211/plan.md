@@ -32,8 +32,8 @@
 
 - [x] Task 4.1: `xlc2.md` (version history stays: it states device facts)
 - [x] Task 4.2: `xcarve-grbl.md`
-- [~] Task 4.3: `acroname-usbhub3p.md`
-- [ ] Task 4.4: `misha.md`: full pass; it has evidence files but isn't fully compliant.
+- [x] Task 4.3: `acroname-usbhub3p.md`
+- [~] Task 4.4: `misha.md`: full pass; it has evidence files but isn't fully compliant.
 
 ## Phase 5: Docs site
 

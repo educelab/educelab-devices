@@ -56,7 +56,10 @@ Use the headings that apply, in this order:
    to find the device.
 10. **Protocol**: commands and responses, the framing, and what an error looks like.
     For lab firmware, this follows ADR 0004 (one `OK` or `ERR <reason>` line per
-    command).
+    command). A wire protocol too long for the page goes in `<model>-protocol.md` beside
+    it, with the captures it was decoded from and its own `nav` entry. The page's
+    Protocol section then links there. Behaviour sections stay on the page, however
+    long.
 11. **Unknowns**: open questions that matter to a driver, each with what would settle it.
 12. **Hardware runs**: links to the model's evidence files, in date order, with a line
     on what each covers. The runs themselves go in the evidence files.
@@ -70,6 +73,8 @@ magic byte) link to the section here that justifies them.
 Logs, traces, per-run results and exploratory notes go in
 `docs/evidence/<model>/YYYY-MM-DD-topic.md`, one file per run or investigation. The
 folder is left out of the published site, so link to these files with GitHub URLs.
+`tests/test_hardware_doc_links.py` checks that those links, the evidence files' own
+links, and the `docs/hardware/` paths and anchors cited in code all resolve.
 
 Each file has:
 

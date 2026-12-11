@@ -3,7 +3,7 @@
 **Track ID:** hardware-notes-split_20261211
 **Spec:** [spec.md](./spec.md)
 **Created:** 2026-12-11
-**Status:** [~] In Progress
+**Status:** [x] Complete
 
 **Hardware:** none.
 
@@ -40,4 +40,5 @@
 ## Phase 5: Docs site
 
 - [x] Task 5.1: Section order per `hardware-notes.md` on every page; `mkdocs.yml` nav.
-- [~] Task 5.2: Review the docs site as CLAUDE.md ("Docs site") describes; `zensical build --strict`.
+- [x] Task 5.2: Review the docs site as CLAUDE.md ("Docs site") describes; `zensical build --strict`.
+    - `hardware-notes.md` documents `<model>-protocol.md` pages and the link test; the hardware README's **verified** now points to evidence; CLAUDE.md's Hardware docs rule names protocol pages. Setup guides, `basics.md`, device pages and `docs/reference/` needed no change.

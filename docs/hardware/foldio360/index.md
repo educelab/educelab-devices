@@ -3,22 +3,22 @@
 The Orangemonkie Foldio360 is a Bluetooth LE turntable with a built-in LED ring (the
 halo). The driver is `educelab.devices.stages.foldio360.Foldio360`. Check a unit by hand
 with `el-devices foldio` ([Manual check](#manual-check)). To use it from Python, see
-[Stages](../stages.md).
+[Stages](../../stages.md).
 
 The protocol facts here come from two Android HCI snoop captures of the official app
 driving a Foldio360 (firmware `V1.0.2_1712M02669`), plus live probing of the same unit
 from a direct client. Each capture holds a **single continuous BLE connection**: t = 53.8 s
 to 2230.0 s, one discovery pass, one CCCD write, and disconnect reason `0x16` (terminated
-by the local host). See [Capture provenance](foldio360-protocol.md#capture-provenance).
+by the local host). See [Capture provenance](protocol.md#capture-provenance).
 
 **Verified** means observed directly. **Assumed** and **unknown** mean untested. The
-driver treats them as hazards (see [How sure we are](README.md#how-sure-we-are)).
+driver treats them as hazards (see [How sure we are](../README.md#how-sure-we-are)).
 
 ## Start here
 
 1. Close the official app and power the turntable. Only one BLE central can hold the
     link, so turn off the app or the phone's Bluetooth. On macOS, give the terminal
-    Bluetooth permission ([macOS setup](../setup/macos.md#foldio360)).
+    Bluetooth permission ([macOS setup](../../setup/macos.md#foldio360)).
 2. Run `el-devices foldio scan` to find the address (a UUID on macOS).
 3. Run `el-devices foldio --address <address> status` to read the firmware, position and
     halo level.
@@ -29,7 +29,7 @@ driver treats them as hazards (see [How sure we are](README.md#how-sure-we-are))
 
 Moves block until they finish ([Timing](#timing)). Opening takes seconds
 ([Connecting](#connecting)). The halo is off at power-on. `run` accepts only some frame
-counts ([run / continue / ir_shutter](foldio360-protocol.md#run--continue--ir_shutter)). Read
+counts ([run / continue / ir_shutter](protocol.md#run--continue--ir_shutter)). Read
 [Hazards](#hazards) before you build on the position.
 
 ## Identity
@@ -38,8 +38,8 @@ counts ([run / continue / ir_shutter](foldio360-protocol.md#run--continue--ir_sh
 |---|---|
 | Vendor | Orangemonkie |
 | Model | Foldio360 |
-| Firmware seen | `V1.0.2_1712M02669` (one unit: the captures, the original client, and the driver's hardware run on 2026-10-16). The original client is the standalone Python client from the reverse-engineering runs ([Capture provenance](foldio360-protocol.md#capture-provenance)) |
-| Reading the version | `get_status` replies with the firmware string ([Command reference](foldio360-protocol.md#command-reference)) |
+| Firmware seen | `V1.0.2_1712M02669` (one unit: the captures, the original client, and the driver's hardware run on 2026-10-16). The original client is the standalone Python client from the reverse-engineering runs ([Capture provenance](protocol.md#capture-provenance)) |
+| Reading the version | `get_status` replies with the firmware string ([Command reference](protocol.md#command-reference)) |
 
 **Advertisement** (verified live against firmware `V1.0.2_1712M02669`, not from the
 captures — both captures begin after discovery):
@@ -72,15 +72,15 @@ with this turntable).
     obstruction leaves it wrong with no error, and a power cycle re-zeros it undetectably
     ([State and recovery](#state-and-recovery)).
 - **The app's Left/Right labels are inverted** relative to the wire values
-    ([rotate](foldio360-protocol.md#rotate)).
+    ([rotate](protocol.md#rotate)).
 - **`mode` is not validated** by the firmware, so a bad value is silently accepted
-    ([Response grammar](foldio360-protocol.md#response-grammar)).
+    ([Response grammar](protocol.md#response-grammar)).
 - **Untried `run` frame counts wedge** until cancelled
-    ([run / continue / ir_shutter](foldio360-protocol.md#run--continue--ir_shutter)).
+    ([run / continue / ir_shutter](protocol.md#run--continue--ir_shutter)).
 - **A jog outlives the process that started it.** It runs until cancelled. If your app
     can crash or be killed mid-jog, call `stop()` after opening.
 - **Acks are dropped** under back-to-back writes, which throws off a client that waits for
-    every one ([Command/response pairing](foldio360-protocol.md#commandresponse-pairing)).
+    every one ([Command/response pairing](protocol.md#commandresponse-pairing)).
 
 ## Manual check
 
@@ -119,7 +119,7 @@ How `Foldio360` maps the protocol onto the `Stage` role:
 - **Whole degrees.** The counter counts whole degrees. The driver rounds every target
     and offset to the nearest degree, and `position()` always reports whole degrees.
     A move counts as arrived when `get_position` reads within ±1° of the target, the
-    counter's resolution ([get_position / get_bright](foldio360-protocol.md#get_position--get_bright)). A
+    counter's resolution ([get_position / get_bright](protocol.md#get_position--get_bright)). A
     reading further off raises `PositionError`.
 - **Moves.** `move_to` reads the counter and turns the shorter way. An exact half-turn
     goes counter-clockwise. `move_by` is literal: `+720` turns twice.
@@ -146,7 +146,7 @@ How `Foldio360` maps the protocol onto the `Stage` role:
     - During a move it sends `cancel(1)` without waiting. The move then waits until the
         link has been quiet for 300 ms, discarding the OKs the cancel produced. That is one or
         two OKs: whether a cancelled `rotate` still sends its own OK is **unknown** (see
-        [cancel](foldio360-protocol.md#cancel)). The move then re-reads the counter and raises `PositionError`.
+        [cancel](protocol.md#cancel)). The move then re-reads the counter and raises `PositionError`.
     - `stop()` only cancels motion. It never sends `set_bright`, so the halo keeps its
         level. The firmware's own `cancel` leaves the halo alone too (**verified**
         2026-10-19 by `test_stop_leaves_the_halo_alone`, firmware `V1.0.2_1712M02669`).
@@ -207,7 +207,7 @@ How `Foldio360` maps the protocol onto the `Stage` role:
 ## Notes for a client
 
 Design advice for an asyncio client, most important first. It rests on
-[State and recovery](#state-and-recovery), [Timing](#timing) and [Protocol](foldio360-protocol.md).
+[State and recovery](#state-and-recovery), [Timing](#timing) and [Protocol](protocol.md).
 The driver follows it, except that its public API is blocking (ADR 0001). So `run` takes a
 per-frame callback instead of being an async iterator.
 
@@ -229,7 +229,7 @@ per-frame callback instead of being an async iterator.
     Terminate on index `0`.
 - **Ask the device where it is.** `get_position` returns a 0–359 angle. It survives
     reconnects and follows jog motion, but a power cycle re-zeros it
-    ([get_position / get_bright](foldio360-protocol.md#get_position--get_bright)). Don't dead-reckon from
+    ([get_position / get_bright](protocol.md#get_position--get_bright)). Don't dead-reckon from
     commanded angles. That is strictly worse.
 - **Home with the counter.** Read `get_position` and rotate the shorter signed difference.
     Expect ±1° from the counter's resolution. Don't iterate to close that last degree,
@@ -237,7 +237,7 @@ per-frame callback instead of being an async iterator.
 - **Don't reimplement the app's quirks.** Pass `speed` through for every angle, drop the
     trailing `cancel`, and implement repeat as a loop.
 - **Validate arguments in the client.** The firmware does validate (it answers `FAIL`,
-    [Response grammar](foldio360-protocol.md#response-grammar)), but `FAIL` does not say which argument was
+    [Response grammar](protocol.md#response-grammar)), but `FAIL` does not say which argument was
     at fault. Check `dir ∈ {CW, CCW}`, `speed ∈ 1..3`, `brightness ∈ 0..100`, `frames ≥ 1`,
     `deg ≥ 1` for fixed-angle moves.
 - **Name directions by the wire value** (`CW`/`CCW`), not the app's labels, and document
@@ -282,7 +282,7 @@ Consequences for a client:
     home optically from a reference frame.
 
     - There is no `set_position` to fold the offset into the device
-        ([get_position / get_bright](foldio360-protocol.md#get_position--get_bright)).
+        ([get_position / get_bright](protocol.md#get_position--get_bright)).
     - Per ADR 0003 the offset is the consumer's, not the driver's. The driver reports the
         device counter as machine coordinates and does not home.
 - Brightness resets to 0 as well, so the halo is off at power-on whatever its last level.
@@ -363,10 +363,10 @@ Other timings the driver relies on:
 
 | What | Value | Source |
 |---|---|---|
-| Reply to any command except a move | ≤ ~200 ms; driver waits 5 s | `get_status` 35–65 ms ([Connect sequence](#connect-sequence-used-by-the-app)); jog ack ~142 ms ([rotate](foldio360-protocol.md#rotate)) |
-| Gap below which an ack can be lost | ~100 ms | [rotate](foldio360-protocol.md#rotate), [set_bright](foldio360-protocol.md#set_bright) |
+| Reply to any command except a move | ≤ ~200 ms; driver waits 5 s | `get_status` 35–65 ms ([Connect sequence](#connect-sequence-used-by-the-app)); jog ack ~142 ms ([rotate](protocol.md#rotate)) |
+| Gap below which an ack can be lost | ~100 ms | [rotate](protocol.md#rotate), [set_bright](protocol.md#set_bright) |
 | Spacing between the two cancels of a blind stop | 150 ms | Clears the ~100 ms window above |
-| Brightness write pacing for reliable acks | ~50 ms | [set_bright](foldio360-protocol.md#set_bright) |
+| Brightness write pacing for reliable acks | ~50 ms | [set_bright](protocol.md#set_bright) |
 | Scan window when no address is given | 8 s | Opening by scan took ~9.5 s, by address ~1.8 s ([Connecting](#connecting)) |
 | `get_position` round trip | ~180 ms | Measured with the original client; why `position()` is cached during a move |
 | Default limit for a rotation | `2 × predicted + 1 s`, per leg | The watchdog above; loose because speed 2 rests on a single-angle fit and speed 3 on two angles |
@@ -406,7 +406,7 @@ Measured with the original standalone client:
 - **On macOS an empty scan is ambiguous.** A missing Bluetooth permission (System Settings
     > Privacy & Security > Bluetooth) and a switched-off turntable both return no devices,
     with no error. `scan_lines()` lists every advertiser. `EMPTY_SCAN_NOTE` explains this
-    for front ends to show. Setup steps: [macOS](../setup/macos.md#foldio360).
+    for front ends to show. Setup steps: [macOS](../../setup/macos.md#foldio360).
 
 ### Framing
 
@@ -436,19 +436,19 @@ app's wait is not response latency either.
 ## Protocol
 
 The commands, responses and framing are in
-[Foldio360 protocol](foldio360-protocol.md), with the capture they were decoded from.
+[Foldio360 protocol](protocol.md), with the capture they were decoded from.
 
 ## Unknowns
 
 | Question | How to settle it |
 |---|---|
-| Does a cancelled `rotate` send its own `OK` as well as the cancel's? | `cancel(1)` does stop it ([cancel](foldio360-protocol.md#cancel)); log the notifications around a cancel at `DEBUG` |
+| Does a cancelled `rotate` send its own `OK` as well as the cancel's? | `cancel(1)` does stop it ([cancel](protocol.md#cancel)); log the notifications around a cancel at `DEBUG` |
 | `set_signal` framing beyond the Canon match | Step the app's camera picker, diff the blobs |
 | `rotate(dir,0,speed,1)` behavior | Send it — the app never will |
 | `ir_shutter` arguments other than 0 | `2` is rejected; 1 and 3 untried |
-| What `mode` ≥ 2 actually does | Accepted with `OK` ([Response grammar](foldio360-protocol.md#response-grammar)) but its effect is unobserved |
-| `speed > 3`, `deg > 380` | `speed` 4 is rejected ([Response grammar](foldio360-protocol.md#response-grammar)); higher speeds and `deg > 380` untried |
-| Does any `frames` outside 24/36/48 work? | Twelve values tried, all wedge ([run / continue / ir_shutter](foldio360-protocol.md#run--continue--ir_shutter)). The set matches the app's presets exactly, so probably not |
+| What `mode` ≥ 2 actually does | Accepted with `OK` ([Response grammar](protocol.md#response-grammar)) but its effect is unobserved |
+| `speed > 3`, `deg > 380` | `speed` 4 is rejected ([Response grammar](protocol.md#response-grammar)); higher speeds and `deg > 380` untried |
+| Does any `frames` outside 24/36/48 work? | Twelve values tried, all wedge ([run / continue / ir_shutter](protocol.md#run--continue--ir_shutter)). The set matches the app's presets exactly, so probably not |
 | Acknowledged writes (0x12) on RX | Untested; the characteristic advertises support |
 | Does bleak on Linux or Windows address the turntable by MAC? | Run `el-devices foldio scan` on each |
 

@@ -5,7 +5,7 @@ async-only, so the transport runs a private asyncio loop on a daemon thread and
 every public method blocks on it (ADR 0001).
 
 Everything this module encodes about the hardware is documented, with how sure
-we are of it, in ``docs/hardware/foldio360.md``.
+we are of it, in ``docs/hardware/foldio360/index.md``.
 """
 
 import asyncio
@@ -480,7 +480,7 @@ class Foldio360(Stage):
     this driver.
 
     Only one BLE central may hold the link, so close the official app before
-    opening. See ``docs/hardware/foldio360.md`` for everything the driver
+    opening. See ``docs/hardware/foldio360/index.md`` for everything the driver
     relies on.
 
     Args:

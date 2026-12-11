@@ -7,5 +7,5 @@ details and run logs follow.
 
 | Model | Class | Notes |
 |---|---|---|
-| Foldio360 turntable and halo | [`Foldio360`](../../reference/stages.md#educelab.devices.stages.Foldio360) | [Foldio360](../foldio360.md) |
+| Foldio360 turntable and halo | [`Foldio360`](../../reference/stages.md#educelab.devices.stages.Foldio360) | [Foldio360](../foldio360/index.md) |
 | X-Carve gantry (GRBL) | [`XCarve`](../../reference/stages.md#educelab.devices.stages.XCarve) | [X-Carve](../xcarve-grbl.md) |

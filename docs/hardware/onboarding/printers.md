@@ -16,7 +16,7 @@ steps 2, 3 and 7 for each width (the PT-1950/1960 page lists them that way).
   *other* models are a starting point, not evidence. Say which model a cited meaning
   comes from, and mark it **assumed** until a step here verifies it on this one. The
   PT-1950/1960 differed from Brother's PT-P750W reference in `ESC i M 0x40`, `ESC i A`
-  and the status bytes ([pt-1950.md](../pt-1950.md)).
+  and the status bytes ([Brother PT-1950/1960](../pt-1950/index.md)).
 - **Expect to use media.** Every print uses media, and a tape printer feeds a leader
   before each job. Check new job code against a decoder before printing it (for
   Brother PT printers, [`pt-1950/decode_prn.py`](../pt-1950/decode_prn.py)), and keep the

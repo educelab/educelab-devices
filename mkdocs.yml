@@ -101,8 +101,8 @@ nav:
       - Stages:
           - hardware/stages/index.md
           - Foldio360:
-              - Overview: hardware/foldio360.md
-              - Protocol: hardware/foldio360-protocol.md
+              - hardware/foldio360/index.md
+              - Protocol: hardware/foldio360/protocol.md
           - X-Carve (GRBL): hardware/xcarve-grbl.md
       - Hubs:
           - hardware/hubs/index.md
@@ -110,8 +110,8 @@ nav:
       - Printers:
           - hardware/printers/index.md
           - Brother PT-1950/1960:
-              - Overview: hardware/pt-1950.md
-              - Protocol: hardware/pt-1950-protocol.md
+              - hardware/pt-1950/index.md
+              - Protocol: hardware/pt-1950/protocol.md
           - Onboarding a printer: hardware/onboarding/printers.md
   - Developers:
       - developers/index.md

@@ -10,7 +10,7 @@ if TYPE_CHECKING:
 
 # Wire direction values and firmware speeds, repeated here so parsing the
 # command line doesn't import the driver
-# (docs/hardware/foldio360-protocol.md, rotate).
+# (docs/hardware/foldio360/protocol.md, rotate).
 _CW, _CCW = "CW", "CCW"
 _SPEEDS = (1, 2, 3)
 

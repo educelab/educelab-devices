@@ -1,4 +1,7 @@
-"""The fake PT-1950/1960 behaves as the lab's unit did (docs/hardware/pt-1950.md)."""
+"""The fake PT-1950/1960 behaves as the lab's unit did.
+
+See docs/hardware/pt-1950/index.md.
+"""
 
 import pytest
 

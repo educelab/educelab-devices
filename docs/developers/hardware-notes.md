@@ -1,6 +1,6 @@
 # Writing hardware notes
 
-Everything the lab learns about a piece of hardware goes in its notes: one file per model in `docs/hardware/`, named `<model>.md` in lowercase (e.g. `foldio360.md`, `misha.md`). Developers write drivers against them, so a driver change isn't done until its notes reflect what the change taught us.
+Everything the lab learns about a piece of hardware goes in its notes: one file per model in `docs/hardware/`, named `<model>.md` in lowercase (e.g. `misha.md`). A model with a protocol page gets a folder instead: `<model>/index.md` and `<model>/protocol.md` (e.g. `foldio360/`). Developers write drivers against them, so a driver change isn't done until its notes reflect what the change taught us.
 
 A model has two kinds of record:
 
@@ -56,11 +56,11 @@ Use the headings that apply, in this order:
    to find the device.
 10. **Protocol**: commands and responses, the framing, and what an error looks like.
     For lab firmware, this follows ADR 0004 (one `OK` or `ERR <reason>` line per
-    command). A wire protocol too long for the page goes in `<model>-protocol.md` beside
-    it, with the captures it was decoded from, and the page's Protocol section links
-    there. In `mkdocs.yml`'s `nav` the model becomes a section, with its page as
-    "Overview" and the protocol as "Protocol". Behaviour sections stay on the page,
-    however long.
+    command). A wire protocol too long for the page goes on its own page, with the
+    captures it was decoded from, and the page's Protocol section links there. The
+    model's notes then move into a folder, `<model>/index.md` and `<model>/protocol.md`,
+    and the folder becomes a section in `mkdocs.yml`'s `nav` that opens on the model's
+    page. Behaviour sections stay on the page, however long.
 11. **Unknowns**: open questions that matter to a driver, each with what would settle it.
 12. **Hardware runs**: links to the model's evidence files, in date order, with a line
     on what each covers. The runs themselves go in the evidence files.

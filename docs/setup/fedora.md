@@ -255,7 +255,7 @@ el-devices xcarve status    # no motion, but resets the controller
 
 ## Foldio360 {#foldio360}
 
-Devices: the Foldio360 turntable, over Bluetooth LE. Hardware notes: [Foldio360](../hardware/foldio360.md).
+Devices: the Foldio360 turntable, over Bluetooth LE. Hardware notes: [Foldio360](../hardware/foldio360/index.md).
 
 This hasn't been tried on Linux.
 
@@ -282,7 +282,7 @@ el-devices foldio scan
 
 ## Brother PT-1950/1960 {#ptouch}
 
-Devices: the Brother PT-1950/1960 label printer. Hardware notes: [Brother PT-1950/1960](../hardware/pt-1950.md).
+Devices: the Brother PT-1950/1960 label printer. Hardware notes: [Brother PT-1950/1960](../hardware/pt-1950/index.md).
 
 ### Install
 

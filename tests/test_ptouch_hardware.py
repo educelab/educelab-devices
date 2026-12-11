@@ -41,7 +41,7 @@ class TestPTouchHardware(PrinterContract):
 
 
 def test_two_label_batch_over_4_kb_prints_both(attached):
-    # pt-1950-protocol.md, Sending a job: jobs over about 4 KB print only when
+    # pt-1950/protocol.md, Sending a job: jobs over about 4 KB print only when
     # status is read while they're sent. Random dots barely compress.
     with make() as printer:
         rows = printer.media().printable_height

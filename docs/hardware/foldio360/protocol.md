@@ -2,7 +2,7 @@
 
 The BLE protocol the Foldio360 turntable and halo speak, decoded from the vendor app's
 traffic (see [Capture provenance](#capture-provenance)). What the driver does with it,
-and what is known about the device, is in [foldio360.md](foldio360.md).
+and what is known about the device, is in [the Foldio360 page](index.md).
 
 ## Command reference
 
@@ -24,14 +24,14 @@ All commands go to handle 0x0011. All responses arrive as notifications on 0x000
 The last two appear in **no capture and no vendor documentation**, because the official app
 never sends them. Probing the firmware's vocabulary from a direct client found them.
 `get_position` in particular changes how you should build a client
-([Notes for a client](foldio360.md#notes-for-a-client)).
+([Notes for a client](index.md#notes-for-a-client)).
 
 The full vocabulary is exactly ten commands: the eight the app uses plus these two.
 Roughly forty other plausible names (`home`, `get_state`, `get_speed`, `info`, `version`,
 `reset`, and so on) all answer `FAIL`.
 
 The driver offers `run`, `ir_shutter`, and `set_signal` as Foldio360-only methods, outside
-the `Stage` role (see [Driver behavior](foldio360.md#driver-behavior)). Through the driver, only the
+the `Stage` role (see [Driver behavior](index.md#driver-behavior)). Through the driver, only the
 first frames of a `run` and `ir_shutter` without a signal have been run on hardware
 (2026-10-16). The official app and the original standalone client verified the rest of
 their sections. `Foldio360.set_signal()` has not been run on hardware.
@@ -44,12 +44,12 @@ their sections. `Foldio360.set_signal()` has not been run on hardware.
 |---|---|---|---|
 | `dir` | literal | `CW`, `CCW` | Direction. `CW` turns the platter clockwise and `CCW` counter-clockwise (verified 2026-10-16, firmware `V1.0.2_1712M02669`, the lab's unit). **The app's *Left* button emits `CW`, *Right* emits `CCW`.** |
 | `deg` | int | 1, 5, 10, 25, 30, 45, 60, 90, 380, and 0 (jog only) | Degrees to travel |
-| `speed` | int | 1, 2, 3 | See [Timing](foldio360.md#timing) |
+| `speed` | int | 1, 2, 3 | See [Timing](index.md#timing) |
 | `mode` | int | 0, 1 | `1` = travel a fixed angle and stop. `0` = run until cancelled (`deg` is then also 0) |
 
 The capture and the operator's own session notes from the reverse-engineering runs both
 confirm the Left/Right inversion: the notes record *right* as `CCW`. Keep this in mind
-when you read traces ([Notes for a client](foldio360.md#notes-for-a-client)).
+when you read traces ([Notes for a client](index.md#notes-for-a-client)).
 
 - `OK` fires when the motion **finishes**, not on receipt. A 380° move runs 52 s with no
     intermediate traffic.
@@ -63,7 +63,7 @@ when you read traces ([Notes for a client](foldio360.md#notes-for-a-client)).
 **A jog acks on spin-up, not on cancel (verified).** At t = 213.269 the app sends
 `rotate(CCW,0,3,0)` and `OK` arrives 142 ms later, while the platter is still turning.
 `cancel(0)` 1.6 s afterwards draws its own `OK`. The ~142 ms matches the
-[timing model](foldio360.md#timing) intercept (140 ms spin-up), so `mode = 0` acknowledges once the
+[timing model](index.md#timing) intercept (140 ms spin-up), so `mode = 0` acknowledges once the
 motor is running. A client can treat starting a jog as a fast, blocking call.
 
 At t = 211.251, `rotate(CCW,0,3,0)` and `cancel(0)` are sent 98 ms apart and **only one
@@ -116,7 +116,7 @@ shutter timing.
 ```
 
 - `frames` divides a full revolution: step angle = `360 / frames`. `speed` follows
-    the [timing](foldio360.md#timing) table.
+    the [timing](index.md#timing) table.
 - **`frames` is a whitelist, not an arbitrary integer (verified).** Only **24, 36 and 48**
     complete.
 
@@ -130,7 +130,7 @@ shutter timing.
         `continue` as the expected failure for an untried count.
 - Frame indices are returned as **bare decimal ASCII**, not `OK`.
 - `0` is the terminator, so indices are 1-based and `0` is never a valid frame.
-- Step timing tracks the same rate model as `rotate` ([Timing](foldio360.md#timing)).
+- Step timing tracks the same rate model as `rotate` ([Timing](index.md#timing)).
 - Steps turn clockwise (verified 2026-10-16, see above).
 
 With an IR-triggered camera the app inserts a shutter command per frame, which the device
@@ -224,7 +224,7 @@ other name tried. The counter is read-only, so to reach an angle you turn until 
 that angle. That is enough for repeatable homing.
 
 For why the counter re-zeros at power-on and doesn't sense the platter, see
-[State and recovery](foldio360.md#state-and-recovery).
+[State and recovery](index.md#state-and-recovery).
 
 ## Response grammar
 

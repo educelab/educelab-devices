@@ -2,7 +2,7 @@
 
 The USB raster protocol the PT-1950/1960 speaks: status, the job format, and how jobs are
 sent. What is known about the printer itself, and what the driver does, is in
-[pt-1950.md](pt-1950.md).
+[the PT-1950/1960 page](index.md).
 
 Brother's Windows driver produced the working job format, which we captured
 ([Capture provenance](#capture-provenance)). The prototype reproduces it, and labels

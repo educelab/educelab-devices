@@ -65,7 +65,7 @@ def test_raster_lines_refuse_images_off_the_head():
 
 
 def test_twelve_mm_geometry_is_the_measured_dots():
-    # pt-1950.md, Geometry: dots 13-96 printed fully on 12 mm tape.
+    # pt-1950/index.md, Geometry: dots 13-96 printed fully on 12 mm tape.
     assert TAPE_GEOMETRY[12] == TapeGeometry(first_dot=13, dots=84, verified=True)
 
 

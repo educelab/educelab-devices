@@ -14,7 +14,7 @@ The driver is `PTouchPrinter` in `educelab.devices.printers.ptouch`, a `Printer`
 - Only 12 mm laminated tape is verified. Other widths are assumed or unmeasured
   ([Geometry](#geometry)).
 - The printer reports tape width and type, but not color or an open cover
-  ([Status](pt-1950-protocol.md#status)).
+  ([Status](protocol.md#status)).
 - It cuts only at the end of a job, so a label that must come off on its own needs its
   own job ([Driver behavior](#driver-behavior)).
 - Every bad job wastes tape. Check new job code against the decoder first
@@ -24,8 +24,8 @@ The driver is `PTouchPrinter` in `educelab.devices.printers.ptouch`, a `Printer`
 **What to do first**
 
 1. Install the `[usb]` extra and libusb. On Linux, also install the udev rules
-   ([Linux access](#linux-access)). Full steps: [Fedora](../setup/fedora.md#ptouch),
-   [Ubuntu](../setup/ubuntu.md#ptouch).
+   ([Linux access](#linux-access)). Full steps: [Fedora](../../setup/fedora.md#ptouch),
+   [Ubuntu](../../setup/ubuntu.md#ptouch).
 2. Load 12 mm laminated tape. Run `el-devices ptouch list`, then `el-devices ptouch` to
    read the tape ([Manual check](#manual-check)).
 3. Run `el-devices ptouch test` and check that both edge lines are on the tape.
@@ -36,7 +36,7 @@ The driver is `PTouchPrinter` in `educelab.devices.printers.ptouch`, a `Printer`
 We learned everything from [Transport](#transport) on with a prototype, `pt.py`, on the
 lab's unit on macOS, 2026-12-03 and 2026-12-04. The driver replaced it. The prototype is
 in the repository's history up to commit `d8d7293` (`docs/hardware/pt-1950/pt.py`). Facts
-are marked as in [How sure we are](README.md#how-sure-we-are).
+are marked as in [How sure we are](../README.md#how-sure-we-are).
 
 ## Identity
 
@@ -49,7 +49,7 @@ are marked as in [How sure we are](README.md#how-sure-we-are).
 | USB strings | manufacturer `Brother`, product `PT-1950/1960` |
 | IEEE 1284 ID | `MFG:Brother;CMD:PT-CBP;MDL:PT-1950/1960;CLS:PRINTER;` |
 | Firmware | not reported over USB |
-| Model code | status bytes 2–5 are `42 30 35 30` ("B050"): Brother code `B`, series `0`, model `5`, country `0` in Brother's layout ([Status](pt-1950-protocol.md#status)) |
+| Model code | status bytes 2–5 are `42 30 35 30` ("B050"): Brother code `B`, series `0`, model `5`, country `0` in Brother's layout ([Status](protocol.md#status)) |
 
 All verified on the lab's unit. Brother sells the PT-1950 and PT-1960 as separate models.
 This unit reports both names and one USB ID, so treat them as the same hardware until
@@ -58,12 +58,12 @@ another unit says otherwise (**assumed**).
 ## Hazards
 
 - Every bad job uses tape: about 25 mm of leader plus the print. Check new job code
-  against the decoder ([`pt-1950/decode_prn.py`](pt-1950/decode_prn.py)) before you print.
+  against the decoder ([`pt-1950/decode_prn.py`](decode_prn.py)) before you print.
 - The status request starts with a reset, so sending one while a job is printing may
   break that job (**assumed**). Brother's reference for the PT-E550W/P750W/P710BT, a
   different model, says not to send `ESC i S` (the status request) while printing.
 - `ESC i A` (cut every n labels) is refused and wastes the job
-  ([Several labels in one job](pt-1950-protocol.md#several-labels-in-one-job)).
+  ([Several labels in one job](protocol.md#several-labels-in-one-job)).
 
 ## Manual check
 
@@ -126,10 +126,10 @@ reference (another model), centred where 12 mm tape is. They are marked unverifi
 Each job starts with 25–27 mm of blank leader before the print. With `ESC i M 02` (the job's
 mode byte, which sets cut marks and margins), the job ends about 2 mm after the print,
 then cuts (**verified**, 2026-12-04, measured from photos). Margin bits in `ESC i M` lengthen
-both ([Several labels in one job](pt-1950-protocol.md#several-labels-in-one-job)).
+both ([Several labels in one job](protocol.md#several-labels-in-one-job)).
 
 With `ESC i M 42`, the printer also prints two short dashes about 2 mm before each label:
-cut marks ([Cut marks and copies](pt-1950-protocol.md#cut-marks-and-copies)). Jobs with `ESC i M 02` print
+cut marks ([Cut marks and copies](protocol.md#cut-marks-and-copies)). Jobs with `ESC i M 02` print
 none (**verified**). Marks also appeared on early jobs without any `ESC i M`, so they are
 probably the printer's default (**assumed**).
 
@@ -149,7 +149,7 @@ The lab's own detector hasn't been tried.
 
 ## Linux access
 
-Setup steps: [Fedora](../setup/fedora.md#ptouch), [Ubuntu](../setup/ubuntu.md#ptouch).
+Setup steps: [Fedora](../../setup/fedora.md#ptouch), [Ubuntu](../../setup/ubuntu.md#ptouch).
 They install the package's udev rules (`el-devices setup install-rules`). The rules cover
 `04f9:2019` only, not Brother's other devices.
 
@@ -189,16 +189,16 @@ sections of this page they come from.
 - **Capabilities.** 180 × 180 dpi (`DPI`, the head pitch across the tape and the line
   pitch along it), bilevel images only, and every cut mode. A `True` pixel is a black
   dot.
-- **Media.** `media()` reads status ([Status](pt-1950-protocol.md#status)). The tape width picks a row of
+- **Media.** `media()` reads status ([Status](protocol.md#status)). The tape width picks a row of
   `TAPE_GEOMETRY`, which gives `printable_height`. The tape type gives `kind`
   (`TAPE_TYPES`). No cassette reports `None`. A width with no row in the table raises
   `PrintError`. `Media` has no color, because the printer reports none
-  ([Status](pt-1950-protocol.md#status)).
+  ([Status](protocol.md#status)).
 - **Where an image lands.** Row 0 of an image prints on the width's `first_dot`, the top
   of the printable area, and rows run down the tape. Images shorter than the printable
   height leave the rest blank. Columns run along the tape, one raster line each.
 - **Cuts.** The printer cuts only at the end of a job
-  ([Several labels in one job](pt-1950-protocol.md#several-labels-in-one-job)).
+  ([Several labels in one job](protocol.md#several-labels-in-one-job)).
 
 
     | Mode | Jobs sent | Leader ([Geometry](#geometry)) | Between labels | `ESC i M` |
@@ -210,7 +210,7 @@ sections of this page they come from.
     All three use `ESC i K 08`, so there is no chaining (`MODE`, `ADVANCED`).
 
 - **Sending.** A thread reads the status endpoint while the job is written
-  ([Sending a job](pt-1950-protocol.md#sending-a-job)). `print()` returns after one "printing completed" per
+  ([Sending a job](protocol.md#sending-a-job)). `print()` returns after one "printing completed" per
   label.
 
     - Each job's timeout is 15 s per label plus its length at 4 mm/s, half the measured
@@ -227,7 +227,7 @@ sections of this page they come from.
   starts with a reset ([Hazards](#hazards)).
 - **Opening** picks the printer by USB serial number and refuses to guess when several are
   attached. It reads status. A latched communication error (`04` in byte 9) is read once
-  more and clears ([Status](pt-1950-protocol.md#status)). Opening with no cassette succeeds. Any other
+  more and clears ([Status](protocol.md#status)). Opening with no cassette succeeds. Any other
   printer error raises `PrintError` and releases the printer.
 - **Edge test.** `print_across_head()` prints a 112-row image on the head's own dots,
   ignoring the printable area, for measuring a tape width (`el-devices ptouch edges`). It
@@ -243,16 +243,16 @@ sections of this page they come from.
 
 ## Onboarding
 
-Where each step of the [printer checklist](onboarding/printers.md) stands, for the lab's
+Where each step of the [printer checklist](../onboarding/printers.md) stands, for the lab's
 unit on 12 mm laminated tape:
 
 | Step | 12 mm | Recorded in |
 |---|---|---|
-| 1. Identity and status | Done, 2026-12-04: tape in, no cassette, cover open (not reported), each read twice | [Identity](#identity), [Status](pt-1950-protocol.md#status) |
-| 2. Media detection | Done for white and clear tape, which read the same: width and type, no color. The driver's `media()` was run on white only. | [Status](pt-1950-protocol.md#status) |
+| 1. Identity and status | Done, 2026-12-04: tape in, no cassette, cover open (not reported), each read twice | [Identity](#identity), [Status](protocol.md#status) |
+| 2. Media detection | Done for white and clear tape, which read the same: width and type, no color. The driver's `media()` was run on white only. | [Status](protocol.md#status) |
 | 3. Geometry | Done, 2026-12-07: dots 13–96, `TAPE_GEOMETRY[12]` verified | [Geometry](#geometry) |
 | 4. Resolution | Done, 2026-12-07: the calibration strip's ticks matched a steel rule to well under 1 mm along the strip, so 180 dpi along the tape holds | [Manual check](#manual-check) |
-| 5. Cutting and leader | Done: prototype 2026-12-04, the driver's `EACH` and `END` 2026-12-07, `MARKS` 2026-12-09 | [Several labels in one job](pt-1950-protocol.md#several-labels-in-one-job), [Geometry](#geometry) |
+| 5. Cutting and leader | Done: prototype 2026-12-04, the driver's `EACH` and `END` 2026-12-07, `MARKS` 2026-12-09 | [Several labels in one job](protocol.md#several-labels-in-one-job), [Geometry](#geometry) |
 | 6. Large jobs | Done, 2026-12-07: 6.4 KB as one image and as a two-label batch | [Driver behavior](#driver-behavior) |
 | 7. Hardware tests | Done, 2026-12-09: 27 passed, 2 skipped | [Hardware runs](#hardware-runs) |
 
@@ -263,11 +263,11 @@ lab has those cassettes. Steps 4–6 don't depend on the tape width.
 
 | Symptom | Cause | Recovery |
 |---|---|---|
-| INTERFACE ERROR on the display | A command or line the printer can't parse, or a job left unfinished for 10.4 s ([Status](pt-1950-protocol.md#status)) | Read status twice to clear the latched flag (verified). After an unfinished job, the next job printed and cleared the message (verified once, 2026-12-07). Whether a key press clears it is untested |
-| INTERFACE RECEIVING for a few seconds | The driver is ending an unfinished job with NULs ([Status](pt-1950-protocol.md#status)) | None. It clears by itself (verified, 2026-12-07) |
+| INTERFACE ERROR on the display | A command or line the printer can't parse, or a job left unfinished for 10.4 s ([Status](protocol.md#status)) | Read status twice to clear the latched flag (verified). After an unfinished job, the next job printed and cleared the message (verified once, 2026-12-07). Whether a key press clears it is untested |
+| INTERFACE RECEIVING for a few seconds | The driver is ending an unfinished job with NULs ([Status](protocol.md#status)) | None. It clears by itself (verified, 2026-12-07) |
 | INTERFACE WAITING on the display | The job didn't end (no `1A`) | Send `1A` (verified); resetting and resending is untested |
-| Status byte 9 = `04` | Usually a broken or unfinished job ([Status](pt-1950-protocol.md#status)) | Read status again. It clears after one read (verified) |
-| Nothing prints, no message | The job was sent without reading status ([Sending a job](pt-1950-protocol.md#sending-a-job)) | Resend, and read status while you send (verified, 2026-12-04) |
+| Status byte 9 = `04` | Usually a broken or unfinished job ([Status](protocol.md#status)) | Read status again. It clears after one read (verified) |
+| Nothing prints, no message | The job was sent without reading status ([Sending a job](protocol.md#sending-a-job)) | Resend, and read status while you send (verified, 2026-12-04) |
 
 Causes are **verified** unless a row says otherwise.
 
@@ -283,7 +283,7 @@ and on Fedora with a udev rule. That Linux needs the rule for non-root access is
 
 The printer applies flow control, so writes block while it is busy. Brother's software
 wrote a 25.8 KB job in four writes of about 6.4 KB, about 0.3 s each, roughly 21 KB/s
-(**verified**, [USB capture](pt-1950-protocol.md#capture-provenance)).
+(**verified**, [USB capture](protocol.md#capture-provenance)).
 
 One status request, sent while the printer was waiting in the middle of a job, timed out
 after 5 s (**verified**). Use generous write timeouts.
@@ -291,7 +291,7 @@ after 5 s (**verified**). Use generous write timeouts.
 ## Protocol
 
 The status replies, job format and sending rules are in
-[PT-1950/1960 protocol](pt-1950-protocol.md), with Brother's references and the captures
+[PT-1950/1960 protocol](protocol.md), with Brother's references and the captures
 they were decoded from.
 
 ## Hardware runs

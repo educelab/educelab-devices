@@ -3,7 +3,7 @@
 **Track ID:** hardware-notes-split_20261211
 **Spec:** [spec.md](./spec.md)
 **Created:** 2026-12-11
-**Status:** [x] Complete
+**Status:** [x] Complete (archived)
 
 **Hardware:** none.
 

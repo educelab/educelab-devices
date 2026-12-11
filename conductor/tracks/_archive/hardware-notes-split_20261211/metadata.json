@@ -18,5 +18,8 @@
   "issues": [
     75,
     76
-  ]
+  ],
+  "archived": true,
+  "archived_at": "2026-12-11T00:00:00Z",
+  "archive_reason": "Completed"
 }

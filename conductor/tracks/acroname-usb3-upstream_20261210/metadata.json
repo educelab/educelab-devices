@@ -1,0 +1,13 @@
+{
+  "id": "acroname-usb3-upstream_20261210",
+  "title": "Acroname Hub Upstream Link Warning",
+  "type": "feature",
+  "status": "pending",
+  "created": "2026-12-10T00:00:00Z",
+  "updated": "2026-12-10T00:00:00Z",
+  "current_phase": 1,
+  "current_task": null,
+  "phases": { "total": 3, "completed": 0 },
+  "tasks": { "total": 9, "completed": 0 },
+  "issues": [79]
+}

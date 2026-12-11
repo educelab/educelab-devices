@@ -57,9 +57,10 @@ Use the headings that apply, in this order:
 10. **Protocol**: commands and responses, the framing, and what an error looks like.
     For lab firmware, this follows ADR 0004 (one `OK` or `ERR <reason>` line per
     command). A wire protocol too long for the page goes in `<model>-protocol.md` beside
-    it, with the captures it was decoded from and its own `nav` entry. The page's
-    Protocol section then links there. Behaviour sections stay on the page, however
-    long.
+    it, with the captures it was decoded from, and the page's Protocol section links
+    there. In `mkdocs.yml`'s `nav` the model becomes a section, with its page as
+    "Overview" and the protocol as "Protocol". Behaviour sections stay on the page,
+    however long.
 11. **Unknowns**: open questions that matter to a driver, each with what would settle it.
 12. **Hardware runs**: links to the model's evidence files, in date order, with a line
     on what each covers. The runs themselves go in the evidence files.

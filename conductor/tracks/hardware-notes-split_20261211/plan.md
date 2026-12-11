@@ -33,7 +33,9 @@
 - [x] Task 4.1: `xlc2.md` (version history stays: it states device facts)
 - [x] Task 4.2: `xcarve-grbl.md`
 - [x] Task 4.3: `acroname-usbhub3p.md`
-- [~] Task 4.4: `misha.md`: full pass; it has evidence files but isn't fully compliant.
+- [x] Task 4.4: `misha.md`: full pass; it has evidence files but isn't fully compliant.
+    - Four evidence files for investigations recorded only on the page (2026-10-13 naming, 2026-10-14 boot time and flicker, 2026-11-23 Windows and Linux). Verified claims link their evidence, and unit names moved there except in the lab's panel list and unit-specific unknowns. "Sources" became "Where the facts come from", and the hardware-test description moved to Manual check.
+    - Acroname's Protocol (BrainStem SDK calls) stays on its ~410-line page.
 
 ## Phase 5: Docs site
 

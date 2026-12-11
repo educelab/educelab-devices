@@ -9,7 +9,7 @@ GenTL and Aravis on Linux with the IDS camera: the proxy producer and a USB 2 ad
 
 ## What was done
 
-The IDS camera: see [ids-u3-36p0xcp.md](../../hardware/ids-u3-36p0xcp.md#gentl-on-linux). In short, over USB 3 GenTL works but can't time the camera's frames. Aravis in sync USB mode got only incomplete frames. Rerun in async mode, it passed 22 tests with 2 skipped.
+The IDS camera: see [ids-u3-36p0xcp.md](../ids-u3-36p0xcp/2026-10-22-linux-asahi.md#gentl-on-linux). In short, over USB 3 GenTL works but can't time the camera's frames. Aravis in sync USB mode got only incomplete frames. Rerun in async mode, it passed 22 tests with 2 skipped.
 
 ## Results
 

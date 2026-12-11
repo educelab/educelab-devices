@@ -42,7 +42,7 @@ This section covers genicam 1.6.0 in a Python 3.12 venv on the same Mac, 2026-10
 - XML loaded with `load_xml_from_string`, from a `local:` URL (NUL-padded, or zipped), works with a `genapi.AbstractPort` subclass passed to `connect()`.
 - `gentl.BufferToken` accepts a `bytearray`.
 
-The GenTL hardware run on FLIR's producer checked the stream lifecycle, `TLParamsLocked` and `timestamp_ns` ([GenTL on macOS](2026-10-22-macos-gentl.md)). On IDS's producer, busy detection worked (Linux, 2026-10-22; [ids-u3-36p0xcp.md](../../hardware/ids-u3-36p0xcp.md#gentl-on-linux)). Not recorded for IDS's producer:
+The GenTL hardware run on FLIR's producer checked the stream lifecycle, `TLParamsLocked` and `timestamp_ns` ([GenTL on macOS](2026-10-22-macos-gentl.md)). On IDS's producer, busy detection worked (Linux, 2026-10-22; [ids-u3-36p0xcp.md](../ids-u3-36p0xcp/2026-10-22-linux-asahi.md#gentl-on-linux)). Not recorded for IDS's producer:
 
 - the `StreamBufferHandlingMode` node on IDS's data stream
 - `TLParamsLocked` on the IDS camera

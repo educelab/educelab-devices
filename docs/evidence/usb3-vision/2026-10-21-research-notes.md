@@ -282,7 +282,7 @@ Setup steps: [Fedora](../../setup/fedora.md#gentl) (archive), [Ubuntu](../../set
 - The archive also needs `LD_LIBRARY_PATH` for IDS libs. Scripts in `share/ids-peak/scripts` cover the udev rule (`ids_install_udev_rule.sh`) and usbfs (`ids_set_usb_mem_size.sh`). [V]
 
 ### Windows
-Setup steps: [Windows](../../setup/windows.md#gentl). IDS's producer ran on Windows on 2026-10-23 ([ids-u3-36p0xcp.md](../../hardware/ids-u3-36p0xcp.md#last-run)).
+Setup steps: [Windows](../../setup/windows.md#gentl). IDS's producer ran on Windows on 2026-10-23 ([ids-u3-36p0xcp.md](../../hardware/ids-u3-36p0xcp.md#hardware-runs)).
 
 - The installer offers runtime, standard and extended setups. All of them include "USB3 Vision camera drivers" and the **U3VK** transport layer, described as "GenTL Producer for IDS USB3 Vision cameras ... **including a driver** to improve USB performance". [V] (26.06 Windows readme)
 - **CTI path:** `C:\Program Files\IDS\ids_peak\ids_u3vgentl\64\ids_u3vgentlk.cti`. [V] IDS's own `ids-imaging/ids-peak-examples` repo prints this key (csharp/Reconnect/README.md), and it matches other users' DLL dumps.

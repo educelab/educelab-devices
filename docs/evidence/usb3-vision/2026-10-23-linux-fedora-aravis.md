@@ -28,4 +28,4 @@ A CM3-U3-50S5M through Aravis on Linux: usbfs memory, and stream restarts that b
     - Mono8 and Mono16 both captured, there were no incomplete frames, and the offset spread over 5 measurements was 10 µs.
     - 300 `not_before` captures met 600 stale frames, at 11.9 captures per second.
     - Switching to software trigger took 1.25 s, with a 57 ms turnaround. The 20 triggered exposures began 9–133 ms after the request, none needing a second trigger.
-    - The IDS camera, rerun on the same machine with the fix, passed too (see [ids-u3-36p0xcp.md](../../hardware/ids-u3-36p0xcp.md#last-run)).
+    - The IDS camera, rerun on the same machine with the fix, passed too (see [ids-u3-36p0xcp.md](../../hardware/ids-u3-36p0xcp.md#hardware-runs)).

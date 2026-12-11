@@ -8,3 +8,6 @@
 .pytest_cache/
 .ruff_cache/
 .coverage
+
+# Docs site build output
+site/

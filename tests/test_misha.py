@@ -10,9 +10,9 @@ from educelab.devices.errors import (
     DeviceNotFound,
     DeviceTimeout,
 )
-from educelab.devices.lights import misha
-from educelab.devices.lights.misha import MishaLight
-from fakes.misha import IDENTITY, MishaFirmware
+from educelab.devices.lights import ChannelConcurrency, misha
+from educelab.devices.lights.misha import MishaLight, MishaVisNirLight
+from fakes.misha import IDENTITY, VISNIR_IDENTITY, MishaFirmware
 from fakes.serial_port import ScriptedSerial
 
 
@@ -56,6 +56,16 @@ class TestMishaContract(LightContract):
         return lambda: make_light(emulated()[0])
 
 
+class TestMishaVisNirContract(LightContract):
+    @pytest.fixture(autouse=True)
+    def no_ports(self, monkeypatch):
+        monkeypatch.setattr(_serial, "list_ports", list)
+
+    @pytest.fixture
+    def make_device(self):
+        return lambda: make_visnir(emulated(MishaFirmware("visnir"))[0])
+
+
 def test_firmware_emulation_matches_the_documented_protocol():
     firmware = MishaFirmware()
     assert firmware("600,50") == ["ERR unknown wavelength"]
@@ -66,6 +76,32 @@ def test_firmware_emulation_matches_the_documented_protocol():
     assert firmware("STATE") == ["OK 590,50"]
     firmware("OFF")
     assert firmware("STATE") == ["OK 0,0"]
+
+
+def test_original_firmware_emulation_knows_no_visnir_keys():
+    firmware = MishaFirmware()
+    assert firmware("1040,50") == ["ERR unknown wavelength"]
+    assert firmware("WHITE,50") == ["ERR invalid command"]
+
+
+def test_visnir_firmware_emulation_matches_the_documented_protocol():
+    firmware = MishaFirmware("visnir")
+    assert firmware("ID") == [VISNIR_IDENTITY]
+    for nm in (365, 385, 395):
+        assert firmware(f"{nm},50") == ["ERR unknown wavelength"]
+    assert firmware("FOO,50") == ["ERR invalid command"]
+    assert firmware("1040,50") == ["OK"]
+    assert firmware("STATE") == ["OK 1040,50"]
+    assert firmware("white , 40") == ["OK"]
+    assert firmware("STATE") == ["OK WHITE,40"]
+    assert firmware("1040,0") == ["OK"]
+    assert firmware("STATE") == ["OK WHITE,40"]
+    assert firmware("WHITE,101") == ["ERR intensity out of range"]
+    assert firmware("White,0") == ["OK"]
+    assert firmware("STATE") == ["OK 0,0"]
+    firmware("420,10")
+    assert firmware("0,0") == ["OK"]
+    assert firmware.lit == (0, 0)
 
 
 # Opening
@@ -108,9 +144,11 @@ def test_default_transport_uses_the_misha_port_settings():
 )
 def test_open_fails_unless_a_misha_answers(replies):
     fake = ScriptedSerial([("ID", replies)])
-    with pytest.raises(DeviceNotFound, match="ttyMISHA"):
+    with pytest.raises(DeviceNotFound, match="ttyMISHA") as raised:
         opened(fake)
     assert not fake.is_open
+    assert "no MISHA panel answered" in str(raised.value)
+    assert "9 V supply" in str(raised.value)
 
 
 @pytest.mark.parametrize("version", ["1.0.0", "1.9", "dev"])
@@ -242,6 +280,110 @@ def test_unknown_band_is_rejected_before_sending():
     assert fake.written == ["ID", "STATE"]
 
 
+# The VIS-NIR LED set
+
+
+def make_visnir(fake, port="/dev/ttyMISHA"):
+    return MishaVisNirLight(port, transport=make_transport(fake, port))
+
+
+def opened_visnir(fake):
+    light = make_visnir(fake)
+    light.open()
+    return light
+
+
+def scripted_visnir(*steps):
+    """A VIS-NIR panel that opens with everything off, then expects ``steps``."""
+    return ScriptedSerial([("ID", [VISNIR_IDENTITY]), ("STATE", ["OK 0,0"]), *steps])
+
+
+def test_visnir_channels_are_its_bands_in_order():
+    light = make_visnir(ScriptedSerial())
+    expected = [f"{nm}nm" for nm in misha.VISNIR_WAVELENGTHS_NM] + ["white"]
+    assert [c.id for c in light.channels] == expected
+    assert expected[0] == "420nm" and expected[-2] == "1040nm"
+    assert light.channels[-2].wavelength_nm == 1040.0
+    assert light.channels[-1].wavelength_nm is None
+    assert light.concurrency is ChannelConcurrency.EXCLUSIVE
+
+
+def test_visnir_info_names_its_backend_and_model():
+    light = opened_visnir(scripted_visnir())
+    info = light.info
+    assert (info.backend, info.model) == ("misha-visnir", "MISHA VIS-NIR")
+    assert info.firmware_version == "2.1.0"
+    assert light.hardware_version == "1.1"
+    assert repr(light) == "<MishaVisNirLight /dev/ttyMISHA>"
+
+
+def test_visnir_sends_band_keys():
+    fake = scripted_visnir(
+        ("1040,50", ["OK"]), ("WHITE,40", ["OK"]), ("WHITE,0", ["OK"])
+    )
+    light = opened_visnir(fake)
+    light.set_level("1040nm", 0.5)
+    light.set_level("white", 0.4)
+    light.set_level("white", 0.0)
+    fake.assert_done()
+
+
+def test_visnir_reads_the_lit_band_by_key():
+    fake, firmware = emulated(MishaFirmware("visnir"))
+    light = opened_visnir(fake)
+    light.set_level("1040nm", 0.5)
+    assert light.level("1040nm") == 0.5
+    light.set_level("white", 0.4)
+    assert light.level("white") == 0.4
+    assert light.level("1040nm") == 0.0
+    firmware.lit = (420, 10)
+    assert light.level("420nm") == 0.1
+    assert light.level("white") == 0.0
+
+
+def test_visnir_has_no_ultraviolet_bands():
+    fake = scripted_visnir()
+    light = opened_visnir(fake)
+    with pytest.raises(KeyError):
+        light.set_level("365nm", 0.5)
+    assert fake.written == ["ID", "STATE"]
+
+
+@pytest.mark.parametrize(
+    ("make", "identity", "right_class"),
+    [
+        (make_light, VISNIR_IDENTITY, "MishaVisNirLight"),
+        (make_visnir, IDENTITY, "MishaLight"),
+        (make_visnir, "MISHA LED Panels,1.1,1.0.0", "MishaLight"),
+    ],
+    ids=["visnir panel as original", "original panel as visnir", "old original"],
+)
+def test_opening_the_other_led_set_is_refused(make, identity, right_class):
+    fake = ScriptedSerial([("ID", [identity])])
+    light = make(fake)
+    with pytest.raises(DeviceError, match=right_class) as raised:
+        light.open()
+    assert not isinstance(raised.value, DeviceNotFound)
+    assert raised.value.led_class.__name__ == right_class
+    assert fake.written == ["ID"]
+    assert not fake.is_open
+    assert not light.is_open
+
+
+def test_visnir_needs_firmware_2_1_0():
+    fake = ScriptedSerial([("ID", ["MISHA LED Panels (VIS-NIR),1.1,2.0.9"])])
+    with pytest.raises(DeviceError, match="needs 2.1.0 or newer"):
+        opened_visnir(fake)
+    assert not fake.is_open
+
+
+@pytest.mark.parametrize("state", ["OK 365,50", "OK BLUE,50", "OK WHITE,101"])
+def test_visnir_rejects_a_state_it_cannot_read(state):
+    fake = ScriptedSerial([("ID", [VISNIR_IDENTITY]), ("STATE", [state])])
+    with pytest.raises(DeviceError, match="state"):
+        opened_visnir(fake)
+
+
 # Closing
 
 
@@ -282,6 +424,13 @@ UNNAMED = PortInfo(
     description="CP2102N USB to UART Bridge Controller",
 )
 ARDUINO = PortInfo("/dev/cu.usbmodem1", vid=0x2341, pid=0x0043, serial_number="MISHA")
+VISNIR = PortInfo(
+    "/dev/cu.usbserial-150",
+    vid=0x10C4,
+    pid=0xEA60,
+    serial_number="MISHA_VISNIR_1a2b3c4d",
+    description="MISHA LED Panels (VIS-NIR)",
+)
 
 
 def attach(monkeypatch, boards):
@@ -396,3 +545,52 @@ def test_reopening_without_a_port_sticks_to_the_panel_it_found(monkeypatch):
     attach(monkeypatch, {OTHER_NAMED: untouched()})
     with pytest.raises(DeviceNotFound, match="MISHA_3f9a2c7e"):
         light.open()
+
+
+def test_each_led_set_discovers_only_its_own_panels(monkeypatch):
+    attach(
+        monkeypatch,
+        {NAMED: untouched(), VISNIR: untouched(), UNNAMED: untouched()},
+    )
+    assert [info.serial_number for info in MishaLight.discover()] == ["MISHA_3f9a2c7e"]
+    assert MishaVisNirLight.discover() == [
+        DeviceInfo(
+            "misha-visnir", "MISHA VIS-NIR", VISNIR.device, "MISHA_VISNIR_1a2b3c4d"
+        )
+    ]
+
+
+@pytest.mark.parametrize(
+    ("name", "led_set"),
+    [
+        ("MISHA_3f9a2c7e", MishaLight),
+        ("MISHA_VISNIR_1a2b3c4d", MishaVisNirLight),
+        ("misha_visnir_1a2b3c4d", MishaVisNirLight),
+        ("MISHA-VISNIR-1a2b", MishaVisNirLight),
+        ("VISNIR_MISHA_1a2b", MishaVisNirLight),
+    ],
+)
+def test_every_named_panel_belongs_to_exactly_one_led_set(monkeypatch, name, led_set):
+    port = PortInfo("/dev/cu.usbserial-150", vid=0x10C4, pid=0xEA60, serial_number=name)
+    attach(monkeypatch, {port: untouched()})
+    other = MishaVisNirLight if led_set is MishaLight else MishaLight
+    assert [info.serial_number for info in led_set.discover()] == [name]
+    assert other.discover() == []
+    assert misha.is_visnir_name(name) is (led_set is MishaVisNirLight)
+
+
+def test_open_without_a_port_picks_its_own_led_set(monkeypatch):
+    attach(
+        monkeypatch,
+        {NAMED: untouched(), VISNIR: ScriptedSerial(respond=MishaFirmware("visnir"))},
+    )
+    with MishaLight() as light:
+        assert light.info.address == NAMED.device
+    with MishaVisNirLight() as light:
+        assert light.info.address == VISNIR.device
+
+
+def test_visnir_open_without_a_port_fails_when_none_is_attached(monkeypatch):
+    attach(monkeypatch, {NAMED: untouched()})
+    with pytest.raises(DeviceNotFound, match="no named MISHA VIS-NIR panel"):
+        MishaVisNirLight().open()

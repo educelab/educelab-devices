@@ -9,7 +9,7 @@
 | [x] | [xlc-xcarve_20261012](./tracks/_archive/xlc-xcarve_20261012/index.md) | XLC Lights and X-Carve Stage | 2026-10-12 | 2026-10-29 |
 | [x] | [spinnaker-camera_20261012](./tracks/_archive/spinnaker-camera_20261012/index.md) | Spinnaker Camera | 2026-10-12 | 2026-10-21 |
 | [x] | [acroname-hub_20261012](./tracks/_archive/acroname-hub_20261012/index.md) | Acroname USB Hub | 2026-10-12 | 2026-10-21 |
-| [ ] | [docs-site_20261012](./tracks/docs-site_20261012/index.md) | Documentation Site and Machine Setup | 2026-10-12 | 2026-10-23 |
+| [x] | [docs-site_20261012](./tracks/_archive/docs-site_20261012/index.md) | Documentation Site and Machine Setup | 2026-10-12 | 2026-12-10 |
 | [x] | [usb3-vision-camera_20261021](./tracks/_archive/usb3-vision-camera_20261021/index.md) | USB3 Vision Camera | 2026-10-21 | 2026-10-23 |
 | [x] | [preview-mode_20261102](./tracks/_archive/preview-mode_20261102/index.md) | Camera Preview Mode | 2026-11-02 | 2026-11-16 |
 | [x] | [gphoto2-single-setting_20261102](./tracks/_archive/gphoto2-single-setting_20261102/index.md) | gphoto2 Single-Setting Reads | 2026-11-02 | 2026-11-04 |
@@ -24,7 +24,8 @@
 | [x] | [color-cameras_20261119](./tracks/_archive/color-cameras_20261119/index.md) | Color GenICam Cameras | 2026-11-19 | 2026-11-20 |
 | [x] | [cm3-exposure_20261120](./tracks/_archive/cm3-exposure_20261120/index.md) | Exposure Integrity Across Capture Modes | 2026-11-20 | 2026-12-04 |
 | [x] | [label-printer_20261204](./tracks/_archive/label-printer_20261204/index.md) | Printers and the Brother PT-1950/1960 | 2026-12-04 | 2026-12-07 |
-| [x] | [camera-processing_20261207](./tracks/camera-processing_20261207/index.md) | On-Camera Processing, Black Level and Chunk Data | 2026-12-07 | 2026-12-08 |
+| [x] | [camera-processing_20261207](./tracks/_archive/camera-processing_20261207/index.md) | On-Camera Processing, Black Level and Chunk Data | 2026-12-07 | 2026-12-08 |
+| [x] | [misha-visnir_20261207](./tracks/_archive/misha-visnir_20261207/index.md) | MISHA VIS-NIR Panels | 2026-12-07 | 2026-12-10 |
 | [ ] | [acroname-usb3-upstream_20261210](./tracks/acroname-usb3-upstream_20261210/index.md) | Acroname Hub Upstream Link Warning | 2026-12-10 | 2026-12-10 |
 
 <!-- Tracks registered by /conductor:new-track. Planned order is in product.md. -->

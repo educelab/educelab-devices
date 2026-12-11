@@ -65,6 +65,14 @@ _Avoid_: Band (except for a MISHA panel's spectral bands)
 **Exclusive light**:
 A light that can light only one channel at a time; lighting one turns off the others. Every other light is independent.
 
+**LED set**:
+Which LEDs are fitted to a MISHA panel's 16 positions, which decides its bands. A panel's firmware is built for its LED set, and each LED set has its own driver class (ADR 0011). An unqualified "MISHA" means the original LED set: 16 bands from 365 nm to 940 nm.
+_Avoid_: Variant, model, layout (that's the PCB layout)
+
+**VIS-NIR panel**:
+A MISHA panel with the VIS-NIR LED set: bands from 420 nm to 940 nm, a 1040 nm band, and a white working light, in place of the original set's three ultraviolet bands.
+_Avoid_: IR panel, NIR MISHA, IR1050 variant
+
 **Stage**:
 A role that positions something along one or more axes.
 _Avoid_: Motor, motion controller, gantry (except for the specific X-Carve device)

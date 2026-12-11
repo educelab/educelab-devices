@@ -1,0 +1,128 @@
+site_name: EduceLab Devices
+site_description: Python APIs for EduceLab's imaging hardware
+site_url: https://educelab.github.io/educelab-devices/
+repo_url: https://github.com/educelab/educelab-devices
+repo_name: educelab/educelab-devices
+edit_uri: edit/main/docs/
+copyright: Copyright EduceLab, University of Kentucky. AGPL-3.0-or-later.
+
+# Built with Zensical, Material for MkDocs' successor, which reads this file.
+theme:
+  name: material
+  variant: modern
+  features:
+    - content.action.edit
+    - navigation.indexes
+    - navigation.top
+    - content.code.copy
+    - search.highlight
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      toggle:
+        icon: lucide/sun
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      toggle:
+        icon: lucide/moon
+        name: Switch to light mode
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - tables
+  - toc:
+      permalink: true
+      # GitHub's heading anchors, so in-page links work on GitHub and here.
+      slugify: !!python/object/apply:pymdownx.slugs.slugify
+        kwds:
+          case: lower
+  - pymdownx.highlight
+  - pymdownx.superfences
+
+plugins:
+  - search
+  - mkdocstrings:
+      handlers:
+        python:
+          paths: [src]
+          options:
+            docstring_style: google
+            show_source: false
+            show_root_heading: true
+            show_root_full_path: false
+            members_order: source
+            separate_signature: true
+            show_signature_annotations: true
+            filters: ["!^_"]
+
+# `zensical build --strict` fails on either.
+validation:
+  invalid_links: true
+  invalid_link_anchors: true
+
+nav:
+  - Home: index.md
+  - Setup:
+      - setup/index.md
+      - macOS: setup/macos.md
+      - Fedora: setup/fedora.md
+      - Ubuntu: setup/ubuntu.md
+      - Windows: setup/windows.md
+  - Get started:
+      - get-started/index.md
+      - Basics: basics.md
+  - Cameras:
+      - cameras/index.md
+      - Frames: cameras/frames.md
+      - Live preview: cameras/preview.md
+      - Focus: cameras/focus.md
+      - GenICam cameras: cameras/genicam.md
+      - Exposure: cameras/exposure.md
+      - Several cameras: cameras/multi-camera.md
+  - Lights: lights.md
+  - Stages: stages.md
+  - Hubs: hubs.md
+  - Printers: printers.md
+  - Hardware:
+      - hardware/README.md
+      - Cameras:
+          - hardware/cameras/index.md
+          - Spinnaker cameras: hardware/spinnaker.md
+          - USB3 Vision: hardware/usb3-vision.md
+          - IDS U3-36P0XCP: hardware/ids-u3-36p0xcp.md
+          - gphoto2 cameras: hardware/gphoto2-cameras.md
+          - Onboarding a GenICam camera: hardware/onboarding/genicam-cameras.md
+      - Lights:
+          - hardware/lights/index.md
+          - MISHA LED panels: hardware/misha.md
+          - XLC2: hardware/xlc2.md
+      - Stages:
+          - hardware/stages/index.md
+          - Foldio360: hardware/foldio360.md
+          - X-Carve (GRBL): hardware/xcarve-grbl.md
+      - Hubs:
+          - hardware/hubs/index.md
+          - Acroname USBHub3p: hardware/acroname-usbhub3p.md
+      - Printers:
+          - hardware/printers/index.md
+          - Brother PT-1950/1960: hardware/pt-1950.md
+          - Onboarding a printer: hardware/onboarding/printers.md
+  - Developers:
+      - developers/index.md
+      - Simulated devices: developers/simulated.md
+      - Writing a driver: developers/drivers.md
+      - Writing hardware notes: developers/hardware-notes.md
+      - ADRs: adr/README.md
+  - API reference:
+      - reference/index.md
+      - Devices and errors: reference/devices.md
+      - Cameras: reference/cameras.md
+      - Lights: reference/lights.md
+      - Stages: reference/stages.md
+      - Hubs: reference/hubs.md
+      - Printers: reference/printers.md
+
+exclude_docs: |
+  evidence/

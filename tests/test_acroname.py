@@ -285,7 +285,7 @@ def test_error_message_explains_the_code(hub, unit):
 
 def test_permission_error_points_to_udev_rules(hub, unit):
     unit.failures["setPortEnable"] = fakes.brainstem.PERMISSION_ERROR
-    with pytest.raises(DeviceError, match="udev"):
+    with pytest.raises(DeviceError, match="el-devices setup install-rules"):
         hub.power_on(0)
 
 

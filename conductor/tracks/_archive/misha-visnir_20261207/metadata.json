@@ -1,0 +1,39 @@
+{
+  "id": "misha-visnir_20261207",
+  "title": "MISHA VIS-NIR Panels",
+  "type": "feature",
+  "status": "complete",
+  "created": "2026-12-07T00:00:00Z",
+  "updated": "2026-12-10T20:00:00Z",
+  "phases": {
+    "total": 4,
+    "completed": 4
+  },
+  "tasks": {
+    "total": 19,
+    "completed": 19
+  },
+  "current_phase": 4,
+  "current_task": null,
+  "commits": [
+    "96ff81b: Emulate the VIS-NIR LED set in the MISHA fake firmware (misha-visnir_20261207)",
+    "48f3d06: Make the MISHA firmware table-driven with a VIS-NIR LED set (misha-visnir_20261207)",
+    "05c100b: Document the MISHA LED sets and firmware 2.1.0 (misha-visnir_20261207)",
+    "e905435: Move MishaLight onto a base shared by the MISHA LED sets (misha-visnir_20261207)",
+    "5fffe81: Add MishaVisNirLight for the VIS-NIR LED set (misha-visnir_20261207)",
+    "bab11e5: Refuse a MISHA panel opened with the other LED set's class (misha-visnir_20261207)",
+    "f01914e: Discover each MISHA LED set's panels by name (misha-visnir_20261207)",
+    "fdeb09a: Run the light contract on the VIS-NIR MISHA (misha-visnir_20261207)",
+    "f5a92ec: Check either MISHA LED set with el-devices misha (misha-visnir_20261207)",
+    "5f81b1d: Run the MISHA hardware tests on either LED set (misha-visnir_20261207)",
+    "d431613: Document the MISHA LED sets in the hardware doc (misha-visnir_20261207)",
+    "3028b4f: List the VIS-NIR MISHA in the README (misha-visnir_20261207)",
+    "df7b5c1: Record ADR 0011: MISHA LED sets share a firmware and differ by driver class (misha-visnir_20261207)",
+    "ee18cbe: Tell the MISHA LED sets apart by one rule everywhere (misha-visnir_20261207)"
+  ],
+  "issues": [
+    82,
+    83,
+    84
+  ]
+}

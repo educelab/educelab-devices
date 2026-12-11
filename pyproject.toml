@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "educelab-devices"
-version = "0.7.0"
+version = "0.8.0"
 description = "Python APIs for EduceLab imaging hardware"
 readme = "README.md"
 authors = [{ name = "Seth Parker", email = "c.seth.parker@uky.edu" }]
@@ -31,7 +31,7 @@ foldio360 = ["bleak>=3.0.2"]
 gentl = ["genicam>=1.6"]
 gphoto2 = ["gphoto2>=2.5; sys_platform != 'win32'", "Pillow>=10"]
 serial = ["pyserial>=3.5"]
-# pyusb needs libusb, installed separately (Homebrew, apt, dnf). See docs/hardware/pt-1950.md.
+# pyusb needs libusb, installed separately (Homebrew, apt, dnf). See docs/setup/.
 usb = ["pyusb>=1.2.1"]
 # For `el-devices preview`, a development tool; not part of [all].
 viewer = ["opencv-python>=4.8"]
@@ -42,10 +42,13 @@ el-devices = "educelab.devices.app.cli:main"
 
 [project.urls]
 Homepage = "https://github.com/educelab/educelab-devices"
+Documentation = "https://educelab.github.io/educelab-devices/"
 Repository = "https://github.com/educelab/educelab-devices"
 
 [dependency-groups]
 dev = ["mypy>=1.11", "Pillow>=10", "pytest>=8", "pytest-cov>=5", "ruff>=0.6"]
+# The documentation site: `zensical serve` to preview, `zensical build --strict` as CI does.
+docs = ["zensical>=0.1.6", "mkdocstrings-python>=1.10"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -54,6 +57,8 @@ namespaces = true
 
 [tool.setuptools.package-data]
 "*" = ["py.typed"]
+# Installed by `el-devices setup install-rules`.
+"educelab.devices.app._files" = ["*.rules", "*.conf"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -23,8 +23,8 @@
 ## Phase 3: IDS, gphoto2, Foldio360, PT-1950
 
 - [x] Task 3.1: `ids-u3-36p0xcp.md`
-- [ ] Task 3.2: `gphoto2-cameras.md`
-- [ ] Task 3.3: `foldio360.md` (protocol to `foldio360-protocol.md` if long and a real protocol; capture provenance to evidence)
+- [x] Task 3.2: `gphoto2-cameras.md`
+- [~] Task 3.3: `foldio360.md` (protocol to `foldio360-protocol.md` if long and a real protocol; capture provenance to evidence)
 - [ ] Task 3.4: `pt-1950.md` (same)
 
 ## Phase 4: XLC2, X-Carve, Acroname, MISHA

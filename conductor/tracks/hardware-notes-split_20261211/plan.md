@@ -39,5 +39,5 @@
 
 ## Phase 5: Docs site
 
-- [ ] Task 5.1: Section order per `hardware-notes.md` on every page; `mkdocs.yml` nav.
-- [ ] Task 5.2: Review the docs site as CLAUDE.md ("Docs site") describes; `zensical build --strict`.
+- [x] Task 5.1: Section order per `hardware-notes.md` on every page; `mkdocs.yml` nav.
+- [~] Task 5.2: Review the docs site as CLAUDE.md ("Docs site") describes; `zensical build --strict`.

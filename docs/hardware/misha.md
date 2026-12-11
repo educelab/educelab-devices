@@ -214,6 +214,30 @@ description. **Verified** 2026-11-23 ([evidence](https://github.com/educelab/edu
 - **Locking the bridge's configuration** in Xpress Configurator is permanent (see
   [Naming a panel](#naming-a-panel)).
 
+## Manual check
+
+`el-devices misha` identifies the panel, steps through every band, and turns everything
+off. It checks that the panel reports each level it set, and exits 1 on a mismatch.
+`--level` (0.01 to 1, default 0.25) and `--dwell` (default 1 s) set how bright and how
+long. With no `--port` or `--serial-number`, it uses the one named panel attached.
+
+- It reads back what the panel was told, not what lit, so it passes with the 9 V supply
+  off. Watch the panel to see each band light. Use a camera for 1040 nm, and don't look
+  straight at the UV bands ([Hazards](#hazards)).
+- It takes the LED set from the serial number: one containing `VISNIR` is VIS-NIR. Add
+  `--visnir` for a VIS-NIR panel opened with `--port`, or with a serial number that
+  doesn't contain `VISNIR`.
+- A wrong guess is refused, not retried. The error says what to do: add or leave out
+  `--visnir`, open the panel by port, or reflash it.
+- With several named panels attached, it lists them and stops. Run it again with
+  `--serial-number`.
+
+The hardware tests run with `pytest -m hardware tests/test_misha_hardware.py`, once per
+LED set. For each set they use the attached named panel of that set, or the panel
+`MISHA_SERIAL_NUMBER` names. They skip a set with no panel, and fail if it has several.
+They light bands at 25%, and one test at 50%. They also check that the panel rejects
+the other set's band keys, and that the other set's class refuses to open it.
+
 ## Naming a panel
 
 Name each panel so discovery can find it without opening its port. `discover()` and
@@ -263,30 +287,6 @@ product string after it was first programmed;
 
 The name lives in the bridge chip, so it stays with the board through power cycles and
 firmware reflashes. Write the name on the panel's housing too.
-
-## Manual check
-
-`el-devices misha` identifies the panel, steps through every band, and turns everything
-off. It checks that the panel reports each level it set, and exits 1 on a mismatch.
-`--level` (0.01 to 1, default 0.25) and `--dwell` (default 1 s) set how bright and how
-long. With no `--port` or `--serial-number`, it uses the one named panel attached.
-
-- It reads back what the panel was told, not what lit, so it passes with the 9 V supply
-  off. Watch the panel to see each band light. Use a camera for 1040 nm, and don't look
-  straight at the UV bands ([Hazards](#hazards)).
-- It takes the LED set from the serial number: one containing `VISNIR` is VIS-NIR. Add
-  `--visnir` for a VIS-NIR panel opened with `--port`, or with a serial number that
-  doesn't contain `VISNIR`.
-- A wrong guess is refused, not retried. The error says what to do: add or leave out
-  `--visnir`, open the panel by port, or reflash it.
-- With several named panels attached, it lists them and stops. Run it again with
-  `--serial-number`.
-
-The hardware tests run with `pytest -m hardware tests/test_misha_hardware.py`, once per
-LED set. For each set they use the attached named panel of that set, or the panel
-`MISHA_SERIAL_NUMBER` names. They skip a set with no panel, and fail if it has several.
-They light bands at 25%, and one test at 50%. They also check that the panel rejects
-the other set's band keys, and that the other set's class refuses to open it.
 
 ## LED sets
 

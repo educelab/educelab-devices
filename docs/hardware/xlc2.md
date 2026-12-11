@@ -153,6 +153,34 @@ Issue #39 tracks these.
     X-Carve ports.
 - Record the VID:PID of any unit with a CH340.
 
+## Flashing
+
+Open `firmware/xlc2/XLC2_firmware/` in the Arduino IDE, or use
+[`arduino-cli`](https://arduino.github.io/arduino-cli/). The sketch needs the
+**Adafruit DotStar** library. The board is an **Arduino Nano** (maintainer, 2026-10-29).
+The maintainer flashed 2.0.0 to it from the Arduino IDE. The `arduino-cli` route is
+untried:
+
+```shell
+arduino-cli lib install "Adafruit DotStar"
+arduino-cli compile -b arduino:avr:nano firmware/xlc2/XLC2_firmware
+arduino-cli upload -b arduino:avr:nano -p <port> firmware/xlc2/XLC2_firmware
+```
+
+Nanos with the old bootloader need `arduino:avr:nano:cpu=atmega328old` instead. Which
+bootloader this board has is **unknown**.
+
+## Compatibility with `pgs-scan` `dev`
+
+Checked by reading `pgs_scan/components/lights.py` on `dev` against the 2.0.0 replies,
+2026-10-29:
+
+- **Handshake**: `XLC2` matches `EduceLab XLC2 (FW 1.\d.\d)`. The 2.0.0 reply doesn't
+    match, so `dev` logs `Invalid handshake response` and disconnects.
+- **Commands**: `dev` sends only `<B,…>` and `<X,…>`, and both are still valid. It never
+    reads replies after the handshake, so it would ignore the `OK` lines, as it ignored
+    the old debug lines.
+
 ## State and recovery
 
 - Nothing persists. Both outputs are off after a reset, including the reset that opening
@@ -300,6 +328,17 @@ This firmware has two hazards, both fixed in 2.0.0:
     probes so far can't tell. This doesn't matter while the transport never changes the
     timeout.
 
+## Hardware runs
+
+Each run is in its own file in
+[`docs/evidence/xlc2/`](https://github.com/educelab/educelab-devices/tree/main/docs/evidence/xlc2),
+in date order:
+
+- [2026-10-29: first run on firmware 2.0.0](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/xlc2/2026-10-29-firmware-2-0-0.md)
+- [2026-11-02: Windows, with the fixed serial timeout](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/xlc2/2026-11-02-windows.md)
+- [2026-11-18: probing, exclusive open and the unit ID](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/xlc2/2026-11-18-unit-id.md)
+- [2026-11-19: white and 940 nm lit together](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/xlc2/2026-11-19-channels-together.md)
+
 ## Version history
 
 - **2.1.0**: adds a unit ID. `<U,id>` stores it in EEPROM, and the handshake reports it
@@ -313,42 +352,3 @@ This firmware has two hazards, both fixed in 2.0.0:
     `educelab-devices` driver requires this version.
 - **1.2.0**: as used by `pgs-scan` `dev` (see
     [Protocol before 2.0.0](#protocol-before-200-fw-120)).
-
-## Flashing
-
-Open `firmware/xlc2/XLC2_firmware/` in the Arduino IDE, or use
-[`arduino-cli`](https://arduino.github.io/arduino-cli/). The sketch needs the
-**Adafruit DotStar** library. The board is an **Arduino Nano** (maintainer, 2026-10-29).
-The maintainer flashed 2.0.0 to it from the Arduino IDE. The `arduino-cli` route is
-untried:
-
-```shell
-arduino-cli lib install "Adafruit DotStar"
-arduino-cli compile -b arduino:avr:nano firmware/xlc2/XLC2_firmware
-arduino-cli upload -b arduino:avr:nano -p <port> firmware/xlc2/XLC2_firmware
-```
-
-Nanos with the old bootloader need `arduino:avr:nano:cpu=atmega328old` instead. Which
-bootloader this board has is **unknown**.
-
-## Compatibility with `pgs-scan` `dev`
-
-Checked by reading `pgs_scan/components/lights.py` on `dev` against the 2.0.0 replies,
-2026-10-29:
-
-- **Handshake**: `XLC2` matches `EduceLab XLC2 (FW 1.\d.\d)`. The 2.0.0 reply doesn't
-    match, so `dev` logs `Invalid handshake response` and disconnects.
-- **Commands**: `dev` sends only `<B,…>` and `<X,…>`, and both are still valid. It never
-    reads replies after the handshake, so it would ignore the `OK` lines, as it ignored
-    the old debug lines.
-
-## Hardware runs
-
-Each run is in its own file in
-[`docs/evidence/xlc2/`](https://github.com/educelab/educelab-devices/tree/main/docs/evidence/xlc2),
-in date order:
-
-- [2026-10-29: first run on firmware 2.0.0](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/xlc2/2026-10-29-firmware-2-0-0.md)
-- [2026-11-02: Windows, with the fixed serial timeout](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/xlc2/2026-11-02-windows.md)
-- [2026-11-18: probing, exclusive open and the unit ID](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/xlc2/2026-11-18-unit-id.md)
-- [2026-11-19: white and 940 nm lit together](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/xlc2/2026-11-19-channels-together.md)

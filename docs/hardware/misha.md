@@ -475,9 +475,9 @@ the ~1% spread at 100%. With 10 frames, differences under about 1% are within no
 
 - **Power-up and reset**: every band is off (the firmware's `setup()`). Any reconnect
   that resets the board leaves it dark, and most reconnects reset it (see
-  [Hazards](#hazards)). **Verified** on `MISHA_2108d7a8` and `MISHA_e6a00ad8`, firmware 2.0.0,
-  macOS, 2026-10-20:
-  a band lit at 25%, then the port closed without `OFF` and reopened, read back dark.
+  [Hazards](#hazards)). **Verified** on firmware 2.0.0, macOS, 2026-10-20: a band lit at
+  25%, then the port closed without `OFF` and reopened, read back dark
+  ([evidence](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/misha/2026-10-20-original-firmware-2-0-0.md)).
 - **`STATE`** reports what the firmware last commanded, not what the LEDs are doing. A
   failed LED, a loose cable or a driver in thermal shutdown still reads as lit.
 - **`open()`** reads `STATE` and changes nothing. Reconnecting to a board that didn't
@@ -614,33 +614,15 @@ LED set. For each set they use the attached named panel of that set, or the pane
 They light bands at 25%, and one test at 50%. They also check that the panel rejects
 the other set's band keys, and that the other set's class refuses to open it.
 
-Runs from 2026-12-09 on are in
-[`docs/evidence/misha/`](https://github.com/educelab/educelab-devices/tree/main/docs/evidence/misha):
+Each run is in its own file in
+[`docs/evidence/misha/`](https://github.com/educelab/educelab-devices/tree/main/docs/evidence/misha),
+in date order:
 
+- [2026-10-20: original panels on firmware 2.0.0](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/misha/2026-10-20-original-firmware-2-0-0.md)
+  on `MISHA_2108d7a8` and `MISHA_e6a00ad8`.
 - [2026-12-09: VIS-NIR hardware checks](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/misha/2026-12-09-visnir-hardware-checks.md)
   on `MISHA_VISNIR_bc4a3981`, firmware 2.1.0.
 - [2026-12-09 and 10: VIS-NIR hold tests](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/misha/2026-12-09-visnir-hold-tests.md):
   thermal shutdown and band brightness.
 - [2026-12-10: original set on firmware 2.1.0](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/misha/2026-12-10-original-firmware-2-1-0.md)
   on `MISHA_5d5bbef1`.
-
-### 2026-10-20: original panels on firmware 2.0.0
-
-**2026-10-20**, macOS (Apple Silicon), Python 3.14. Two panels, both firmware 2.0.0,
-hardware 1.1: `MISHA_2108d7a8` and `MISHA_e6a00ad8`. Raw logs: `misha-1-check.log`,
-`misha-2-tests*.log`.
-
-- `el-devices misha` on `MISHA_2108d7a8` (`/dev/cu.usbserial-MISHA_2108d7a8`): nothing
-  lit when opened, every band from 365 to 940 nm acknowledged at 25%, nothing lit after
-  all off.
-- Hardware tests: 25 of 25 passed on each panel, about 23 s per run. They cover:
-
-    - identification on current firmware
-    - every band lit alone and turned off
-    - lighting a band turning off the lit one
-    - changing the lit band's level
-    - zeroing an unlit band
-    - all off
-    - `ERR` for an unknown wavelength, an intensity over 100 and a malformed command,
-      each changing nothing
-    - a reopened panel resetting dark

@@ -25,7 +25,8 @@
 - [x] Task 3.1: `ids-u3-36p0xcp.md`
 - [x] Task 3.2: `gphoto2-cameras.md`
 - [x] Task 3.3: `foldio360.md` (protocol to `foldio360-protocol.md` if long and a real protocol; capture provenance to evidence)
-- [~] Task 3.4: `pt-1950.md` (same)
+- [x] Task 3.4: `pt-1950.md` (same)
+    - Foldio360 and PT-1950 protocols moved to `-protocol.md` pages with their capture provenance, which documents the protocol and is page content under `hardware-notes.md`, not evidence.
 
 ## Phase 4: XLC2, X-Carve, Acroname, MISHA
 

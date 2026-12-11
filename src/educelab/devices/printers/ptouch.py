@@ -1,7 +1,8 @@
 """Brother PT-1950/1960 label printer over raw USB.
 
 The protocol was worked out from Brother's own jobs and test prints; see
-docs/hardware/pt-1950.md, which every constant here links to.
+docs/hardware/pt-1950.md and pt-1950-protocol.md, which every constant here
+links to.
 """
 
 import errno
@@ -53,14 +54,16 @@ logger = logging.getLogger(__name__)
 MODEL = "PT-1950/1960"
 VENDOR_ID, PRODUCT_ID = 0x04F9, 0x2019
 OUT_ENDPOINT, IN_ENDPOINT = 0x02, 0x81  # pt-1950.md, Transport
-HEAD_DOTS = 112  # pt-1950.md, Job format: 14-byte raster lines
+HEAD_DOTS = 112  # pt-1950-protocol.md, Job format: 14-byte raster lines
 LINE_BYTES = HEAD_DOTS // 8
-DPI = 180.0  # along the tape, pt-1950.md, Job format; across, the head pitch
+# Along the tape, pt-1950-protocol.md, Job format; across, the head pitch.
+DPI = 180.0
 
-# pt-1950.md, Job format: what Brother's driver sends. ESC i M 02 without cut
-# marks; ESC i K 08 so the last label is fed and cut, not chained.
+# pt-1950-protocol.md, Job format: what Brother's driver sends. ESC i M 02
+# without cut marks; ESC i K 08 so the last label is fed and cut, not chained.
 MODE = 0x02
-CUT_MARKS = 0x40  # ESC i M: dashes before each label (pt-1950.md, Cut marks and copies)
+# ESC i M: dashes before each label (pt-1950-protocol.md, Cut marks and copies).
+CUT_MARKS = 0x40
 ADVANCED = 0x08
 PACKBITS = 2
 PAGE_END = b"\x0c"  # more labels follow in this job
@@ -151,8 +154,8 @@ def encode_jobs(
 ) -> list[tuple[bytes, int]]:
     """Encode bilevel ``images`` as print jobs, each with its number of labels.
 
-    The printer cuts only at the end of a job (pt-1950.md, Several labels in one
-    job), so `CutMode.EACH` makes one job per image and `CutMode.END` one job
+    The printer cuts only at the end of a job (pt-1950-protocol.md, Several
+    labels in one job), so `CutMode.EACH` makes one job per image and `CutMode.END` one job
     of every image, which repeats the controls for each label and ends all but
     the last with ``0C``. `CutMode.MARKS` is `CutMode.END` with cut marks on.
     """
@@ -167,7 +170,7 @@ def encode_jobs(
 
 
 class StatusType(IntEnum):
-    """Status byte 18 (pt-1950.md, Status)."""
+    """Status byte 18 (pt-1950-protocol.md, Status)."""
 
     REPLY = 0x00
     COMPLETED = 0x01
@@ -182,7 +185,7 @@ STATUS_HEADER = b"\x80\x20"
 NO_MEDIA = 0x01  # error information 1
 COMMUNICATION_ERROR = 0x04  # error information 2; latches until read
 
-# Error bits from Brother's references for other PT models (pt-1950.md,
+# Error bits from Brother's references for other PT models (pt-1950-protocol.md,
 # Status); only "no media" and "communication error" are seen on this printer.
 ERROR_1 = {
     0x01: "no tape cassette",
@@ -288,11 +291,12 @@ def media_from_status(status: Status) -> Media | None:
 
 
 STATUS_REQUEST = b"\x1b@\x1biS"  # initialize, then request status, as Brother does
-INVALIDATE = b"\x00" * 100  # pt-1950.md, Status: finishes a half-received job
+INVALIDATE = b"\x00" * 100  # pt-1950-protocol.md, Status: finishes a half-received job
 
-# Seconds. pt-1950.md, Transport and Sending a job: writes block while the printer
-# prints; a 310 mm label took about 36 s (8.6 mm/s). Jobs get JOB_TIMEOUT per label
-# for leader, cut and messages, plus their length at half the measured speed.
+# Seconds. pt-1950.md, Transport, and pt-1950-protocol.md, Sending a job: writes
+# block while the printer prints; a 310 mm label took about 36 s (8.6 mm/s).
+# Jobs get JOB_TIMEOUT per label for leader, cut and messages, plus their
+# length at half the measured speed.
 JOB_TIMEOUT = 15.0
 PRINT_SPEED = 4.0  # mm/s
 STATUS_TIMEOUT = 2.0
@@ -387,7 +391,7 @@ class _Link:
         """One packet from the status endpoint, or ``None`` if none came.
 
         With nothing queued, the printer answers a read at once with an empty
-        packet instead of letting it time out (pt-1950.md, Status), so poll.
+        packet instead of letting it time out (pt-1950-protocol.md, Status), so poll.
         """
         deadline = time.monotonic() + timeout
         while True:
@@ -422,7 +426,7 @@ class _Link:
             return None
 
     def drain(self) -> None:
-        """Discard messages left from earlier jobs (pt-1950.md, Status)."""
+        """Discard messages left from earlier jobs (pt-1950-protocol.md, Status)."""
         for _ in range(DRAIN_LIMIT):
             if self.read_raw(READ_POLL / 5) is None:
                 return
@@ -449,7 +453,7 @@ class _Link:
 
         A thread reads the status endpoint while the job is written, as
         Brother's software does: a job over about 4 KB doesn't print otherwise
-        (pt-1950.md, Sending a job).
+        (pt-1950-protocol.md, Sending a job).
 
         Returns:
             The number of labels the printer confirmed, always ``labels``.

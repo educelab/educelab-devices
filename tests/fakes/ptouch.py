@@ -148,7 +148,7 @@ class FakePTouch:
         self.configured = False
         self.kernel_driver_active = False
         # The unit answers a read at once with an empty packet when nothing is
-        # queued, and its status reply came after four (pt-1950.md, Status).
+        # queued, and its status reply came after four (pt-1950-protocol.md, Status).
         self.empty_when_idle = True
         self.reply_delay = 4  # empty packets before a status reply
         self.block_limit = 0.02  # seconds a read waits when not empty_when_idle

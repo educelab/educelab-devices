@@ -250,7 +250,7 @@ Verified 2026-11-04 (unless a bullet gives another date) with `arv-tool-0.8` on 
     - IDS's producer opens only IDS cameras. On Windows, IDS's kernel driver claims the camera, so Aravis can't open it there.
 - **GenTL can't date frames.** genicam's buffers carry no host arrival time, and this camera has no timestamp latch, so `GenTLCamera` can't relate frames to host time. It refuses `not_before` on this camera. Verified on Linux: every `not_before` capture was refused.
 - **USB 3 only.** IDS's readme says uEye XCP models don't work on USB 2.0. Assumed (IDS readme). A USB 2 link also failed; see [GenTL on Linux](#gentl-on-linux).
-- **Linux needs more usbfs memory.** Raise it with `usbfs_memory_mb=1000`. One Mono8 frame is 19.6 MB, more than the kernel's 16 MB default. At the default, CM3-U3-50S5Ms got only incomplete frames on Fedora, and 1000 fixed it (verified, [usb3-vision.md](usb3-vision.md#usbfs-memory)). On this camera it's assumed. Setup steps: [Fedora](../setup/fedora.md#machine-prep), [Ubuntu](../setup/ubuntu.md#machine-prep).
+- **Linux needs more usbfs memory.** Raise it with `usbfs_memory_mb=1000`. One Mono8 frame is 19.6 MB, more than the kernel's 16 MB default. At the default, CM3-U3-50S5Ms got only incomplete frames on Fedora, and 1000 fixed it (verified, [usb3-vision.md](usb3-vision.md#hazards)). On this camera it's assumed. Setup steps: [Fedora](../setup/fedora.md#machine-prep), [Ubuntu](../setup/ubuntu.md#machine-prep).
 
 ### GenTL on Linux
 

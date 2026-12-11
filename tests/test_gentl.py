@@ -322,7 +322,8 @@ def test_grab_returns_the_newest_frame_and_requeues_older_ones(camera, genicam, 
 
 
 def test_the_fake_event_gives_a_fresh_wrapper_like_genicam(camera, genicam):
-    # Verified on FLIR's producer (usb3-vision.md, GenTL on macOS).
+    # Verified on FLIR's producer
+    # (docs/evidence/usb3-vision/2026-11-09-macos-gentl-buffer-events.md).
     stream = genicam.streams()[0]
     stream.arrive()
     events = connection_of(camera)._events

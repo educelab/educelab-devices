@@ -15,8 +15,10 @@
 
 - [x] Task 2.1: `spinnaker.md`: hardware runs (#59, CM3 runs, the 2026-10 runs, Last run) to evidence; Protocol section to `spinnaker-protocol.md`.
     - Deviation (maintainer, 2026-12-11): the "Protocol" section is behaviour, not a protocol, so it stays on the page, promoted to top-level sections before State and recovery. `-protocol.md` pages are only for real protocols.
-- [ ] Task 2.2: `usb3-vision.md`: hardware runs, "Checked on a lab Mac" and research notes to evidence; settle conflicting figures into one stated fact linking each run.
-- [ ] Task 2.3: Fix the links between these pages and `cameras/preview.md`.
+- [x] Task 2.2: `usb3-vision.md`: hardware runs, "Checked on a lab Mac" and research notes to evidence; settle conflicting figures into one stated fact linking each run.
+    - 16 evidence files; the research notes are one of them. The page gained an Unknowns section (moved from the runs), and Sharing a USB link now precedes Timing. The 190.9 vs 180.864 MB/s figures are Mono16 and Mono8 maxima, now stated as such.
+- [x] Task 2.3: Fix the links between these pages and `cameras/preview.md`.
+    - Only `ids-u3-36p0xcp.md` needed a fix; `zensical build --strict` passes.
 
 ## Phase 3: IDS, gphoto2, Foldio360, PT-1950
 

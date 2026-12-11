@@ -433,7 +433,7 @@ _TRIGGER_SETTLE_S = 0.01
 # frame can be in flight across.
 _FIRES_KEPT = 16
 # A wall clock coarser than this is too coarse for timestamp offsets: before
-# Python 3.13, Windows' ticks every 15.6 ms (usb3-vision.md, Hardware runs).
+# Python 3.13, Windows' ticks every 15.6 ms (usb3-vision.md, How the drivers differ).
 _COARSE_CLOCK_S = 0.001
 # How long to wait for a coarse wall clock to tick, and how often to line the
 # fine counter up with it again, so the two don't drift apart.

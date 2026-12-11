@@ -418,7 +418,7 @@ Kernel 6.8.0-40 and later broke large USB3 Vision transfers until a fix in 4.2.0
 ### Windows
 
 Spinnaker runs on the lab's Windows rig (Windows 11, Python 3.12.10; see the 2026-11-09
-runs in [usb3-vision.md](usb3-vision.md#2026-11-09-windows-gentl-five-cameras-stall-runs)).
+runs in [usb3-vision.md](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/usb3-vision/2026-11-09-windows-gentl-stall.md)).
 The steps used to install it there weren't recorded. For setup, see the
 [setup page](../setup/windows.md#spinnaker).
 
@@ -745,9 +745,9 @@ bandwidth(in bps) of the data that will be streamed out by the device".
 
     - On the CM3-U3-50S5M the write succeeds while acquiring (hardware test, 2026-10-19
         and 2026-10-20). Which path it took wasn't logged.
-- **Ranges on the CM3-U3-50S5M** (firmware 1.12.3.00, verified 2026-10-19): 10.048 to
-    190.912 MB/s in steps of 10.048 on a USB 3 link. On a USB 2 link the maximum drops to
-    50.24 MB/s.
+- **Ranges on the CM3-U3-50S5M** (firmware 1.12.3.00, verified 2026-10-19): in Mono16,
+    10.048 to 190.912 MB/s in steps of 10.048 on a USB 3 link. On a USB 2 link the maximum
+    drops to 50.24 MB/s. In Mono8 it is 5.024 to 180.864 in steps of 5.024 (2026-10-22).
 
     - Other models are unknown.
     - If a camera lacks the node, the setting isn't listed, and `el-devices spinnaker

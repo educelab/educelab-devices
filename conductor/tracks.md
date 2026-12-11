@@ -27,5 +27,6 @@
 | [x] | [camera-processing_20261207](./tracks/_archive/camera-processing_20261207/index.md) | On-Camera Processing, Black Level and Chunk Data | 2026-12-07 | 2026-12-08 |
 | [x] | [misha-visnir_20261207](./tracks/_archive/misha-visnir_20261207/index.md) | MISHA VIS-NIR Panels | 2026-12-07 | 2026-12-10 |
 | [ ] | [acroname-usb3-upstream_20261210](./tracks/acroname-usb3-upstream_20261210/index.md) | Acroname Hub Upstream Link Warning | 2026-12-10 | 2026-12-10 |
+| [~] | [hardware-notes-split_20261211](./tracks/hardware-notes-split_20261211/index.md) | Split the Hardware Pages into Knowledge, Reference and Evidence | 2026-12-11 | 2026-12-11 |
 
 <!-- Tracks registered by /conductor:new-track. Planned order is in product.md. -->

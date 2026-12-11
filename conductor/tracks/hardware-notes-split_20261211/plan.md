@@ -1,0 +1,37 @@
+# Implementation Plan: Split the Hardware Pages into Knowledge, Reference and Evidence
+
+**Track ID:** hardware-notes-split_20261211
+**Spec:** [spec.md](./spec.md)
+**Created:** 2026-12-11
+**Status:** [~] In Progress
+
+**Hardware:** none.
+
+## Phase 1: Link check
+
+- [x] Task 1.1: Test that every `docs/evidence/` link in `docs/hardware/`, `src/` and `tests/` points at an existing file, and that the hardware-doc anchors code and tests link to still exist.
+
+## Phase 2: Spinnaker and USB3 Vision
+
+- [ ] Task 2.1: `spinnaker.md`: hardware runs (#59, CM3 runs, the 2026-10 runs, Last run) to evidence; Protocol section to `spinnaker-protocol.md`.
+- [ ] Task 2.2: `usb3-vision.md`: hardware runs, "Checked on a lab Mac" and research notes to evidence; settle conflicting figures into one stated fact linking each run.
+- [ ] Task 2.3: Fix the links between these pages and `cameras/preview.md`.
+
+## Phase 3: IDS, gphoto2, Foldio360, PT-1950
+
+- [ ] Task 3.1: `ids-u3-36p0xcp.md`
+- [ ] Task 3.2: `gphoto2-cameras.md`
+- [ ] Task 3.3: `foldio360.md` (protocol to `foldio360-protocol.md` if long; capture provenance to evidence)
+- [ ] Task 3.4: `pt-1950.md` (same)
+
+## Phase 4: XLC2, X-Carve, Acroname, MISHA
+
+- [ ] Task 4.1: `xlc2.md` (version history stays: it states device facts)
+- [ ] Task 4.2: `xcarve-grbl.md`
+- [ ] Task 4.3: `acroname-usbhub3p.md`
+- [ ] Task 4.4: `misha.md`: full pass; it has evidence files but isn't fully compliant.
+
+## Phase 5: Docs site
+
+- [ ] Task 5.1: Section order per `hardware-notes.md` on every page; `mkdocs.yml` nav.
+- [ ] Task 5.2: Review the docs site as CLAUDE.md ("Docs site") describes; `zensical build --strict`.

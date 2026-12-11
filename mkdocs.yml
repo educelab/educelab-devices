@@ -101,6 +101,7 @@ nav:
       - Stages:
           - hardware/stages/index.md
           - Foldio360: hardware/foldio360.md
+          - Foldio360 protocol: hardware/foldio360-protocol.md
           - X-Carve (GRBL): hardware/xcarve-grbl.md
       - Hubs:
           - hardware/hubs/index.md

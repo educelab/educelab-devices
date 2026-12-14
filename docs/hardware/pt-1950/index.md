@@ -11,7 +11,7 @@ The driver is `PTouchPrinter` in `educelab.devices.printers.ptouch`, a `Printer`
 
 **What to expect**
 
-- Only 12 mm laminated tape is verified. Other widths are assumed or unmeasured
+- Only 12 and 18 mm laminated tape are verified. 6 and 9 mm are assumed
   ([Geometry](#geometry)).
 - The printer reports tape width and type, but not color or an open cover
   ([Status](protocol.md#status)).
@@ -26,7 +26,7 @@ The driver is `PTouchPrinter` in `educelab.devices.printers.ptouch`, a `Printer`
 1. Install the `[usb]` extra and libusb. On Linux, also install the udev rules
    ([Linux access](#linux-access)). Full steps: [Fedora](../../setup/fedora.md#ptouch),
    [Ubuntu](../../setup/ubuntu.md#ptouch).
-2. Load 12 mm laminated tape. Run `el-devices ptouch list`, then `el-devices ptouch` to
+2. Load 12 or 18 mm laminated tape. Run `el-devices ptouch list`, then `el-devices ptouch` to
    read the tape ([Manual check](#manual-check)).
 3. Run `el-devices ptouch test` and check that both edge lines are on the tape.
 4. If a message shows on the display, see [State and recovery](#state-and-recovery).
@@ -116,12 +116,15 @@ tape's wander.
 - So the tape's edge sits about a dot differently from one job to the next, and dots
   13–96 landed on both (**verified**).
 
-On **18 mm tape** the whole head should land on the tape (18 mm is about 127 dots), giving
-112 printable dots (**assumed**; no 18 mm cassette yet). 6 and 9 mm tape are unmeasured.
+On **18 mm tape** all 112 dots (15.8 mm) print on the tape, with slightly more than 1 mm
+of blank tape past dot 0 and past dot 111. So the head sits about centred on the tape
+(**verified**, 2026-12-14, white tape, [18 mm tape](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/pt-1950/2026-12-14-18mm-tape.md)). The tape is wider than the
+head, so the edge test can't find its edges. The driver uses the whole head
+(`TAPE_GEOMETRY[18]`).
 
-The driver's entries for 6, 9 and 18 mm take their heights from Brother's PT-P750W
-reference (another model), centred where 12 mm tape is. They are marked unverified
-(**assumed**).
+6 and 9 mm tape are unmeasured. The driver's entries for them take their heights from
+Brother's PT-P750W reference (another model), centred where 12 mm tape is. They are
+marked unverified (**assumed**).
 
 Each job starts with 25–27 mm of blank leader before the print. With `ESC i M 02` (the job's
 mode byte, which sets cut marks and margins), the job ends about 2 mm after the print,
@@ -244,20 +247,20 @@ sections of this page they come from.
 ## Onboarding
 
 Where each step of the [printer checklist](../onboarding/printers.md) stands, for the lab's
-unit on 12 mm laminated tape:
+unit on laminated tape. Steps 2, 3 and 7 were repeated on 18 mm tape:
 
-| Step | 12 mm | Recorded in |
+| Step | Status | Recorded in |
 |---|---|---|
 | 1. Identity and status | Done, 2026-12-04: tape in, no cassette, cover open (not reported), each read twice | [Identity](#identity), [Status](protocol.md#status) |
-| 2. Media detection | Done for white and clear tape, which read the same: width and type, no color. The driver's `media()` was run on white only. | [Status](protocol.md#status) |
-| 3. Geometry | Done, 2026-12-07: dots 13–96, `TAPE_GEOMETRY[12]` verified | [Geometry](#geometry) |
+| 2. Media detection | Done for 12 mm white and clear tape, which read the same: width and type, no color. The driver's `media()` was run on white only. 18 mm white done, 2026-12-14. | [Status](protocol.md#status) |
+| 3. Geometry | Done: 12 mm, 2026-12-07, dots 13–96. 18 mm, 2026-12-14, dots 0–111. Both verified in `TAPE_GEOMETRY` | [Geometry](#geometry) |
 | 4. Resolution | Done, 2026-12-07: the calibration strip's ticks matched a steel rule to well under 1 mm along the strip, so 180 dpi along the tape holds | [Manual check](#manual-check) |
 | 5. Cutting and leader | Done: prototype 2026-12-04, the driver's `EACH` and `END` 2026-12-07, `MARKS` 2026-12-09 | [Several labels in one job](protocol.md#several-labels-in-one-job), [Geometry](#geometry) |
 | 6. Large jobs | Done, 2026-12-07: 6.4 KB as one image and as a two-label batch | [Driver behavior](#driver-behavior) |
-| 7. Hardware tests | Done, 2026-12-09: 27 passed, 2 skipped | [Hardware runs](#hardware-runs) |
+| 7. Hardware tests | Done: 12 mm, 2026-12-09, and 18 mm, 2026-12-14. 27 passed, 2 skipped on each | [Hardware runs](#hardware-runs) |
 
-Left for other widths: steps 2, 3 and 7 for 18 mm (issue #61), and for 6 and 9 mm when the
-lab has those cassettes. Steps 4–6 don't depend on the tape width.
+Left for other widths: steps 2, 3 and 7 for 6 and 9 mm, when the lab has those
+cassettes. Steps 4–6 don't depend on the tape width.
 
 ## State and recovery
 
@@ -307,3 +310,5 @@ in date order:
 - [2026-12-07: hardware tests](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/pt-1950/2026-12-07-hardware-tests.md): 26 passed, 2 skipped.
 - [2026-12-09: hardware tests with cut marks](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/pt-1950/2026-12-09-hardware-tests-cut-marks.md):
     27 passed, 2 skipped.
+- [2026-12-14: 18 mm tape](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/pt-1950/2026-12-14-18mm-tape.md): media, edge test, calibration strip and hardware
+    tests on the first 18 mm cassette.

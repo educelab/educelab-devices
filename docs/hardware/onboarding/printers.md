@@ -37,6 +37,15 @@ steps 2, 3 and 7 for each width (the PT-1950/1960 page lists them that way).
    Done when the first and last dots that land on the media are recorded for this width,
    and the driver's table (`TAPE_GEOMETRY` for PT printers) uses them, marked verified.
    Then print `el-devices <printer> test` and check both edge lines are on the media.
+
+    Before marking the width verified, check it against the vendor's own driver at the
+    same width. Capture a job to a file (for Brother, P-touch Editor printing to
+    `FILE:`), decode it, and compare its line length and commands with the other
+    widths'. Then print content stretched past the vendor's canvas, and measure where
+    it's clipped. Done when the doc says whether the vendor's driver sends anything
+    different at this width, and where its printable area falls compared with the edge
+    test.
+
 4. **Resolution along the media.** Print a ruler of known spacing (the calibration
    strip's 5 mm ticks) and measure it over at least 40 mm. Done when the measured pitch
    matches `capabilities.resolution_dpi` to within 1 %. The PT-1950/1960 page records

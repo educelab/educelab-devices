@@ -13,6 +13,8 @@ The driver is `PTouchPrinter` in `educelab.devices.printers.ptouch`, a `Printer`
 
 - Only 12 and 18 mm laminated tape are verified. 6 and 9 mm are assumed
   ([Geometry](#geometry)).
+- 18 mm labels always have a blank border of about 1.1 mm along each edge, since the
+  tape is wider than the head ([Geometry](#geometry)).
 - The printer reports tape width and type, but not color or an open cover
   ([Status](protocol.md#status)).
 - It cuts only at the end of a job, so a label that must come off on its own needs its
@@ -121,6 +123,13 @@ of blank tape past dot 0 and past dot 111. So the head sits about centred on the
 (**verified**, 2026-12-14, white tape, [18 mm tape](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/pt-1950/2026-12-14-18mm-tape.md)). The tape is wider than the
 head, so the edge test can't find its edges. The driver uses the whole head
 (`TAPE_GEOMETRY[18]`).
+
+So 18 mm labels can't print edge to edge, with this driver or Brother's. Brother's driver
+also sends 112-dot lines on 18 mm tape. Text stretched past its canvas in P-touch Editor
+was clipped to a band 15.6–16.0 mm tall, starting about 1.1 mm from the top edge
+(**verified**, 2026-12-14, [P-touch Editor on 6–18 mm tape](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/pt-1950/2026-12-14-ptouch-editor-18mm.md)). 180 dpi across the
+tape is still **assumed**. The band agrees with it to about a dot, but only if the clip
+falls exactly on the 112 dots.
 
 6 and 9 mm tape are unmeasured. The driver's entries for them take their heights from
 Brother's PT-P750W reference (another model), centred where 12 mm tape is. They are
@@ -312,3 +321,5 @@ in date order:
     27 passed, 2 skipped.
 - [2026-12-14: 18 mm tape](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/pt-1950/2026-12-14-18mm-tape.md): media, edge test, calibration strip and hardware
     tests on the first 18 mm cassette.
+- [2026-12-14: P-touch Editor on 6–18 mm tape](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/pt-1950/2026-12-14-ptouch-editor-18mm.md): Brother's captures on four widths,
+    and where its driver clips on 18 mm.

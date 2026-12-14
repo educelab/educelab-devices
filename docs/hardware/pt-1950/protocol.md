@@ -106,7 +106,8 @@ Z                     one blank raster line
 A job of several labels repeats everything from `ESC i M` for each label. Each label but
 the last ends with `0C` ([Several labels in one job](#several-labels-in-one-job)).
 
-- **112-dot lines** (**verified**). Every line unpacks to exactly 14 bytes. Byte 0's most
+- **112-dot lines** (**verified**). Every line unpacks to exactly 14 bytes, on 6, 9, 12
+  and 18 mm tape alike. No command in the job carries the tape width. Byte 0's most
   significant bit is dot 0. Read the label so that printing starts on the left, and dot 0
   is at the top.
 - **180 dpi along the tape** (**verified**: 5 mm ticks measured 4.97 mm). One raster line
@@ -278,16 +279,19 @@ PNG.
 | | |
 |---|---|
 | Source | P-touch Editor on Windows, Brother driver for the PT-1950, printer port set to `FILE:` |
-| Files | "ABC 123" text; a QR code of "ABC 123", 0.42 in square, 0.25 in from the left, 0.03 in from the top (both 2026-12-03); 309.9 mm of `--ABC…XYZabc…xyz0123456789--`, one and two copies, with and without cut marks (2026-12-04) |
-| Tape | 12 mm, set by hand (printer not connected) |
+| Files | "ABC 123" text; a QR code of "ABC 123", 0.42 in square, 0.25 in from the left, 0.03 in from the top (both 2026-12-03); 309.9 mm of `--ABC…XYZabc…xyz0123456789--`, one and two copies, with and without cut marks (2026-12-04); the same long label once for each of 6, 9, 12 and 18 mm (2026-12-14) |
+| Tape | 12 mm, set by hand (printer not connected), except the 2026-12-14 files |
 
 The long-label files differ only in `ESC i M` and the copies byte of the header
 ([Cut marks and copies](#cut-marks-and-copies)).
 
 Each file starts with a 58-byte Brother header that isn't sent to the printer. It holds a
 32-bit header length (58), the 32-bit file length, the copy count at byte 12, the driver
-name `PT19r.dll` in UTF-16, and tape width (`0c`) and type (`01`) in its last bytes. The
-printer commands follow, starting at `ESC i M`.
+name `PT19r.dll` in UTF-16, and tape width (`0c` for 12 mm, `12` for 18 mm) and type
+(`01`) in its last bytes. Byte 8 differed between the 2026-12-14 files, and its meaning is
+unknown. The printer commands follow, starting at `ESC i M`. The 2026-12-14 files are
+compared in
+[P-touch Editor on 6–18 mm tape](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/pt-1950/2026-12-14-ptouch-editor-18mm.md).
 
 ## USB capture
 

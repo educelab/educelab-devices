@@ -26,8 +26,8 @@ Manual check: `el-devices misha`.
   ultraviolet bands too ([Manual check](#manual-check)).
 - **For captures, run bands at 100% and set exposure with the camera.** Dimming makes
   the light flicker ([Brightness and exposure](#brightness-and-exposure)). Keep the
-  white working light at 60% or less, and don't leave 1040 nm on between captures
-  ([Thermal shutdown](#thermal-shutdown)).
+  white working light at 70% or less in an open room, and don't leave 1040 nm on
+  between captures ([Thermal shutdown](#thermal-shutdown)).
 - **Allow about 2 s to open a panel.** Opening usually resets the board, so every band
   starts off ([Timing](#timing)).
 
@@ -352,6 +352,18 @@ forward voltage) × 0.5 A:
 
 A change to R1 or to the supply voltage changes every figure in this table.
 
+**The drivers as built** (**verified** on the VIS-NIR panel's boards, 2026-12-14,
+[evidence](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/misha/2026-12-14-visnir-driver-temperature.md)):
+
+- Each driver is an STCS2ASPR in a PowerSO-10. Its heat slug is soldered to ground
+  copper, which shows as tinned pads above and below the package. That copper is the
+  driver's only heatsink.
+- R1 is marked `R200`: 0.2 Ω.
+- The silkscreen names each driver block after the band its position drove on the
+  original panels: white's driver is `U3_LEDs_395`.
+- R39 (120 Ω) and D2 feed the driver's own supply pin. They carry no LED current, so a
+  hot R39 is heated by the driver beside it (from the schematic).
+
 **The supply can't go much below 9 V.** The two-LED strings need most of it. The bill
 of materials measured them at 5.3–6.2 V at 173 mA (530 nm highest), and they need more
 at 500 mA. The driver needs about 0.35 V on top: its 0.1 V sense voltage and its
@@ -380,9 +392,12 @@ instead, because single captures at 100% are safe and the fix belongs in the har
 
 How to use the panel:
 
-- **The working light**: hold white at 60% or less. 70% held for 20 minutes, but how
-  much margin it leaves isn't known. Below 100% the light flickers at about 60 Hz, so
-  frame and focus under it with exposures of 1/60 s or longer
+- **The working light**: hold white at 70% or less in an open room. At 70% the drivers
+  stop heating within about 10 minutes, and 20 minutes brought no dropouts, so a longer
+  hold shouldn't trip (**verified** 2026-12-10 and 14, the second time in a 22 °C room;
+  [evidence](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/misha/2026-12-14-visnir-driver-temperature.md)). The margin in degrees isn't known, so in a warm room or an
+  enclosure, keep to 60%. Below 100% the light flickers at about 60 Hz, so frame and
+  focus under it with exposures of 1/60 s or longer
   ([Brightness and exposure](#brightness-and-exposure)).
 - **1040 nm captures**: a single exposure at 100% is safe. Even 5 s is well inside the
   33 s before the first dropout. Don't hold 1040 nm on for framing or focusing, and let
@@ -411,12 +426,20 @@ cool panel; the 33 s run started straight after a 2-minute hold at 25%
 | White at 60% | about 1.8 W | 20 min | none |
 
 - **One board always tripped first**, for both bands, so the two boards' cooling
-  differs.
+  differs. It was probably the main board, the one with the Nano (**assumed**, recalled
+  after the panel was remounted). At 70% the two boards' drivers read within about
+  1.5 °C of each other ([evidence](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/misha/2026-12-14-visnir-driver-temperature.md)).
 - **The trips fit a thermal resistance of about 50 °C/W**, from the driver's junction
   to the air (**assumed**, fitted to the trips). That is the datasheet's figure for the
   recommended footprint with no extra copper. By that figure, white's drivers reach
   about 115 °C at 60% and about 130 °C at 70% (**assumed**, not measured). The datasheet
   specifies operation up to 125 °C.
+- **At 70% the top of the white driver read a steady 82–84 °C** from 10 to 20 minutes,
+  on both boards, in a 22 °C room (**verified** 2026-12-14,
+  [evidence](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/misha/2026-12-14-visnir-driver-temperature.md)). That is a floor: the IR thermometer's spot took in some of the
+  tinned pads beside the chip, which read low, and the junction is hotter than the
+  package. Aimed by its laser, the thermometer read the chip at only 33–52 °C, because
+  the laser and the sensor don't point at the same spot up close.
 
 ## Brightness and exposure
 
@@ -582,10 +605,12 @@ unknown wavelength silently turned everything off. The driver refuses it.
 
 ## Unknowns
 
-- **How hot the drivers actually get.** The working-light limit rests on dropouts, not
-  temperatures. Reading the hotter board's white STCS2A after 20 minutes at 70% would
-  show its margin: under about 120 °C, 70% is comfortable; near 140 °C, keep to 60%.
-  Tracked in [#82](https://github.com/educelab/educelab-devices/issues/82).
+- **How much margin 70% white leaves, in degrees.** The top of the driver read a steady
+  83 °C, but that is a floor ([Thermal shutdown](#thermal-shutdown)), so the 70% limit
+  holds only for an open room. A thermocouple on the tinned pad beside the white
+  driver, which is joined to its heat slug, would give the junction to within a few
+  degrees. So would Kapton tape over the pad, read with the IR thermometer lined up by
+  its body.
 - **Whether a fan stops the dropouts.** A blower beside the first column of drivers,
   blowing across them, then the 100% holds of 1040 nm and white repeated with a camera,
   would settle it ([#82](https://github.com/educelab/educelab-devices/issues/82)).
@@ -633,3 +658,5 @@ in date order:
   thermal shutdown and band brightness.
 - [2026-12-10: original set on firmware 2.1.0](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/misha/2026-12-10-original-firmware-2-1-0.md)
   on `MISHA_5d5bbef1`.
+- [2026-12-14: VIS-NIR white driver temperature](https://github.com/educelab/educelab-devices/blob/main/docs/evidence/misha/2026-12-14-visnir-driver-temperature.md)
+  at 70%, with an IR thermometer, and the drivers as built.

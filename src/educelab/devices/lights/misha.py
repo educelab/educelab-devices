@@ -328,7 +328,7 @@ class MishaVisNirLight(_MishaPanels):
 
     At 100%, the 1040 nm and white bands overheat their LED drivers within a
     minute (1040 nm) or a few minutes (white) and blink off. Single captures
-    are fine; for a working light, keep white at 60% or less
+    are fine; for a working light, keep white at 70% or less in an open room
     (https://educelab.github.io/educelab-devices/hardware/misha/#thermal-shutdown).
 
     Args:

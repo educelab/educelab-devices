@@ -69,6 +69,11 @@ def test_twelve_mm_geometry_is_the_measured_dots():
     assert TAPE_GEOMETRY[12] == TapeGeometry(first_dot=13, dots=84, verified=True)
 
 
+def test_eighteen_mm_geometry_is_the_whole_head():
+    # pt-1950/index.md, Geometry: all 112 dots printed on 18 mm tape.
+    assert TAPE_GEOMETRY[18] == TapeGeometry(first_dot=0, dots=112, verified=True)
+
+
 def test_every_tape_fits_the_head():
     for tape in TAPE_GEOMETRY.values():
         assert 0 <= tape.first_dot and tape.first_dot + tape.dots <= HEAD_DOTS
